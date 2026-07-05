@@ -1,0 +1,187 @@
+= Use Case UC-11: Diagnose Versions and Unavailable Features
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+Either actor opens the About or Diagnostics area to resolve confusion completely:
+the app shows the semantic app version and the integer protocol version, and
+explains unavailable states such as disabled JAB, missing camera or Web APIs, or a
+stale offline cache. This is a cross-cutting User Goal.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (sender or receiver device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Sender* or *Receiver* — either actor diagnosing versions and features.
+
+== Stakeholders and Interests
+
+* *Sender / Receiver*: Wants a single place that explains versions and every
+  unavailable state, with recovery actions.
+* *Browser / PWA runtime* (offstage): Signals when a newer app version is
+  available.
+* *Project / product*: Wants transparency so stale caches and disabled features do
+  not cause silent confusion.
+
+== Trigger
+
+The actor opens the About or Diagnostics area, or the app surfaces an unavailable
+state.
+
+== Preconditions
+
+* The app is loaded or installed and running.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The actor sees the app version (semantic) and the protocol version (integer),
+  represented separately.
+* Every relevant unavailable state is explained, with a recovery action when one
+  exists.
+
+=== Minimal Guarantee (Postcondition always)
+
+* Offline caching never hides a version mismatch.
+* No diagnostics action interrupts an active transfer.
+
+== Main Success Scenario
+
+. The actor opens the About or Diagnostics area.
+. The app shows the app version using semantic versioning.
+. The app shows the protocol version as a single integer, separate from the app
+  version.
+. The app lists the state of key capabilities: camera access, required Web APIs,
+  QR support, and JAB (shown as disabled/future).
+. For each unavailable capability, the app explains why and, if possible, the
+  recovery action.
+. The actor reads the diagnostics and resolves the confusion.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 4a
+| JAB is selected or referenced: it is shown as disabled with a note that it will
+  arrive in a later version (BR-003).
+
+| 4b
+| Camera access is missing or blocked: the app explains the state and shows
+  recovery instructions (BR-004).
+
+| 5a
+| A newer app version is available: the app offers a non-blocking update action and
+  does not interrupt an active transfer (BR-005).
+
+| 5b
+| The offline PWA cache is stale: the app surfaces the app version so the user can
+  diagnose the stale cache and does not obscure any mismatch (BR-002).
+
+| 6a
+| A protocol mismatch is present: the diagnostics link to the compatibility
+  explanation (UC-10) with both observed versions (BR-006).
+|===
+
+== Business Rules
+
+* *BR-001*: The app version (semantic) and the protocol version (integer) are
+  represented separately and both shown in an About or Diagnostics area.
+* *BR-002*: The app exposes the app version so users can diagnose stale offline PWA
+  caches; caching must not obscure version mismatch.
+* *BR-003*: JAB is visible but disabled in v1, with an explanation that it will
+  arrive later; unavailable or unsupported formats are explained.
+* *BR-004*: When a feature is unavailable, the app explains the unavailable state
+  and, if possible, the recovery action.
+* *BR-005*: When a newer app version is available, the PWA offers a non-blocking
+  update and must not interrupt an active transfer.
+* *BR-006*: Protocol mismatch is explained with both observed protocol versions
+  (see UC-10).
+
+== Activity Diagram
+
+[plantuml, target=uc-11-activity, format=svg]
+....
+@startuml
+start
+:Open About / Diagnostics;
+:Show app version (semantic);
+:Show protocol version (integer, separate);
+:List capability states
+(camera, Web APIs, QR, JAB);
+if (JAB referenced?) then (yes)
+  :Show JAB disabled / future;
+endif
+if (Any capability unavailable?) then (yes)
+  :Explain state + recovery action;
+endif
+if (Newer app version available?) then (yes)
+  :Offer non-blocking update;
+  :Do not interrupt active transfer;
+endif
+if (Offline cache stale?) then (yes)
+  :Surface app version;
+  :Do not obscure mismatch;
+endif
+if (Protocol mismatch present?) then (yes)
+  :Link to compatibility explanation (UC-10);
+endif
+:Actor resolves the confusion;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Diagnose versions and unavailable features
+
+  Scenario: Show app and protocol versions separately
+    When the actor opens the About or Diagnostics area
+    Then it shows the app version using semantic versioning
+    And it shows the protocol version as a single integer
+    And the two versions are represented separately
+
+  Scenario: JAB shown as disabled
+    When the actor views barcode capabilities
+    Then JAB is shown as disabled
+    And a note explains it will arrive in a later version
+
+  Scenario: Explain an unavailable capability
+    Given camera access is blocked
+    When the actor opens Diagnostics
+    Then the app explains that camera access is unavailable
+    And it shows recovery instructions
+
+  Scenario: Non-blocking update offer
+    Given a newer app version is available
+    And a transfer is active
+    When the update is offered
+    Then it is offered as a non-blocking action
+    And it does not interrupt the active transfer
+
+  Scenario: Stale offline cache is not hidden
+    Given the offline PWA cache is stale
+    When the actor opens Diagnostics
+    Then the app surfaces the app version
+    And it does not obscure any version mismatch
+
+  Scenario: Protocol mismatch is explained
+    Given the sender and receiver protocol versions differ
+    When the actor opens Diagnostics
+    Then it links to the compatibility explanation
+    And it shows both observed protocol versions
+----

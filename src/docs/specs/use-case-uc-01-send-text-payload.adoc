@@ -1,0 +1,273 @@
+= Use Case UC-01: Send a Text Payload to Another Device
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+The Sender enters Unicode text and transmits it over the visual channel as a
+stream of QR frames so that a Receiver can reconstruct and verify it. This is a
+sea-level User Goal: the Sender goes home happy once the chosen text is flashing
+on screen for a Receiver to capture.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (sender device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Sender* — the person operating the sender device who has text to move.
+
+== Stakeholders and Interests
+
+* *Sender*: Wants the exact text transmitted faithfully, with a clear preview and
+  progress, and without assuming the Receiver is finished.
+* *Receiver* (offstage): Wants repeated header frames and integrity data so it can
+  join and verify the payload.
+* *Browser / PWA runtime* (offstage): Provides offline caching and clipboard, and
+  renders the flashing frames.
+* *Project / product*: Wants a neutral, reliable transfer utility that never
+  implies confidentiality and warns about rapid flashing.
+
+== Trigger
+
+The Sender chooses to send text and starts the transfer.
+
+== Preconditions
+
+* The app is loaded or installed and running (online or offline).
+* The Sender device can display QR frames.
+* The protocol compatibility version is known to the app.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* A uniquely identified transfer is streaming QR frames for the chosen UTF-8 text.
+* Repeated header frames carry the transfer ID, protocol version, payload type,
+  byte size, text metadata, total source-symbol count, and the SHA-256 of the
+  full payload.
+* The Sender sees live progress and a theoretical estimated remaining time.
+* No payload is persisted on the sender device.
+
+=== Minimal Guarantee (Postcondition always)
+
+* If the transfer never starts, no frames are emitted and the entered text remains
+  editable.
+* Active transfer state is held in memory only and is reset by reload or restart.
+* The app never implies confidentiality and shows the rapid-flashing note.
+
+== Main Success Scenario
+
+. The Sender chooses Sender mode.
+. The Sender chooses Text mode.
+. The Sender enters or pastes Unicode text.
+. The app encodes the text as UTF-8 bytes with no app-level normalization.
+. The app computes the SHA-256 over the full payload bytes.
+. The app generates a random transfer ID with sufficient entropy.
+. The Sender reviews the payload: type, character count, byte size, hash status,
+  transfer ID, and protocol version, plus the rapid-flashing note.
+. The Sender selects settings, starting from presets (Balanced by default).
+. The app shows a theoretical preflight estimate of remaining time.
+. The Sender starts the transfer.
+. The app begins displaying barcode frames, interleaving repeated header frames
+  with data frames, each carrying a per-frame checksum.
+. The app continues streaming and updating progress until the Sender stops or
+  aborts, without assuming the Receiver is finished.
+. About 20% after the estimated finish time, the app shows an unobtrusive message
+  that the Receiver may be done and that only the Receiver can confirm success.
+. The Sender stops the transfer when finished.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 3a
+| Text is empty: the app keeps the Start action disabled until non-empty text is
+  entered.
+
+| 4a
+| Text contains mixed line endings: the app preserves them exactly and performs no
+  conversion (BR-004).
+
+| 8a
+| The Sender opens Manual settings and changes a value: the app marks the
+  configuration as Custom rather than keeping the original preset selected
+  (BR-005).
+
+| 8b
+| The Sender selects a disabled format (for example JAB): the app keeps it
+  disabled and explains it will arrive in a later version (BR-006).
+
+| 9a
+| The estimate exceeds one minute: the app warns the Sender before or during the
+  transfer (BR-007).
+
+| 10a
+| The Sender edits the text before starting: the app recomputes the SHA-256,
+  keeps the same transfer ID, and refreshes the preview.
+
+| 11a
+| The device cannot sustain the selected frame rate: the app continues at the best
+  achievable rate and reflects it in progress; the Sender may lower settings.
+
+| 12a
+| The Sender aborts mid-stream: control passes to UC-03 (Abort and restart under a
+  new transfer ID).
+
+| 12b
+| The Sender reloads or the PWA restarts: active transfer state is reset and no
+  payload persists (BR-008).
+
+| *a (any step)
+| The PWA detects a newer app version: it offers a non-blocking update and does
+  not interrupt an active transfer (BR-009).
+|===
+
+== Business Rules
+
+* *BR-001*: A transfer contains exactly one payload — here, one text payload.
+* *BR-002*: Text is transmitted as the entered Unicode encoded to UTF-8 bytes.
+* *BR-003*: The Sender computes SHA-256 over the full payload bytes and carries it
+  in the header.
+* *BR-004*: The app performs no app-level normalization after input and must not
+  convert line endings between operating systems.
+* *BR-005*: Any deviation from a preset is treated as Custom.
+* *BR-006*: JAB and other unavailable formats stay disabled with an explanation.
+* *BR-007*: If the estimate exceeds one minute, the app warns the user.
+* *BR-008*: Active transfer state is in memory only; reload or PWA restart resets
+  it; nothing persists unless the user explicitly copies, saves, or downloads.
+* *BR-009*: A newer app version is offered non-blocking and never interrupts an
+  active transfer.
+* *BR-010*: Transfer IDs are random with enough entropy to avoid accidental
+  collision.
+* *BR-011*: Header frames repeat throughout the stream.
+* *BR-012*: The app shows the rapid-flashing note and never implies
+  confidentiality.
+
+== Activity Diagram
+
+[plantuml, target=uc-01-activity, format=svg]
+....
+@startuml
+start
+:Choose Sender mode;
+:Choose Text mode;
+:Enter or paste Unicode text;
+if (Text non-empty?) then (no)
+  :Keep Start disabled;
+  stop
+else (yes)
+endif
+:Encode as UTF-8 (no normalization);
+:Compute SHA-256 over full payload;
+:Generate random transfer ID;
+:Show payload review
+(type, chars, bytes, hash,
+transfer ID, protocol version,
+flashing note);
+:Select settings (presets first);
+if (Changed from preset?) then (yes)
+  :Mark as Custom;
+else (no)
+endif
+if (Selected format disabled?) then (yes)
+  :Explain unavailable; keep disabled;
+endif
+:Show theoretical preflight estimate;
+if (Estimate > 1 minute?) then (yes)
+  :Warn user;
+else (no)
+endif
+:Start transfer;
+repeat
+  :Display data + repeated header frames
+  (per-frame checksums);
+  :Update progress and ETA;
+  if (20% past estimated finish?) then (yes)
+    :Show "receiver may be done"
+    (only receiver confirms);
+  endif
+  if (Sender aborts?) then (yes)
+    :Go to UC-03 (restart, new ID);
+    stop
+  endif
+  if (Reload / PWA restart?) then (yes)
+    :Reset transfer state; no persistence;
+    stop
+  endif
+repeat while (Sender still streaming?) is (yes)
+->no;
+:Stop transfer;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Send a text payload over the visual channel
+
+  Background:
+    Given the app is loaded and running
+    And the Sender is in Sender mode
+
+  Scenario: Transmit entered text as UTF-8
+    Given the Sender is in Text mode
+    And the Sender has entered "hello=café\n"
+    When the Sender reviews the payload
+    Then the review shows payload type Text
+    And it shows the character count and byte size
+    And it shows a SHA-256 verification status
+    And it shows a random transfer ID and the protocol version
+    And it shows a note that rapid flashing may occur
+
+  Scenario: No normalization of line endings
+    Given the Sender enters text containing both "\r\n" and "\n"
+    When the app encodes the payload
+    Then the encoded bytes preserve every line ending exactly
+    And no operating-system line-ending conversion is applied
+
+  Scenario: Start streaming with repeated headers
+    Given the Sender has reviewed a non-empty text payload
+    When the Sender starts the transfer
+    Then the app displays barcode frames
+    And header frames repeat throughout the stream
+    And each frame carries a per-frame checksum
+
+  Scenario: Empty text blocks the transfer
+    Given the Text input is empty
+    Then the Start action is disabled
+
+  Scenario: Changing a preset becomes Custom
+    Given the Sender selected the Balanced preset
+    When the Sender changes a manual setting
+    Then the configuration is shown as Custom
+
+  Scenario: Warn when the estimate exceeds one minute
+    Given the selected settings yield a preflight estimate above 1 minute
+    When the review is shown
+    Then the app warns the Sender about the long estimated time
+
+  Scenario: Sender does not assume receiver completion
+    Given a transfer has been streaming past 20% beyond the estimated finish
+    When the reminder appears
+    Then it states the receiver may be done
+    And it states that only the receiver can confirm successful completion
+    And the stream continues until the Sender stops it
+
+  Scenario: Reload resets transfer state
+    Given a text transfer is streaming
+    When the Sender reloads the app
+    Then the active transfer state is reset
+    And no payload is persisted
+----

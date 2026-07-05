@@ -1,0 +1,192 @@
+= Use Case UC-10: Confirm Sender/Receiver Compatibility
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+Before or during a transfer, either actor confirms whether the sender and receiver
+can interoperate. Exact protocol-version match is required; a mismatch blocks
+receiving and explains which settings to choose. This is a cross-cutting User
+Goal: the actor goes home knowing whether a transfer can succeed.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (sender or receiver device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Sender* or *Receiver* — either actor checking interoperability.
+
+== Stakeholders and Interests
+
+* *Sender / Receiver*: Wants a clear yes/no on compatibility and actionable
+  guidance when blocked, rather than a silent failure.
+* *Project / product*: Wants exact integer protocol-version matching and clear
+  messaging for unavailable or future features.
+
+== Trigger
+
+The actor reviews compatibility, or the receiver reads a header whose protocol
+version it can compare.
+
+== Preconditions
+
+* The app is loaded or installed and running.
+* The app knows its own protocol version and, for the receiver, can read the
+  sender's protocol version from a header.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* When the protocol versions match exactly, the transfer is allowed to proceed.
+* When they differ, receiving is blocked and the app explains both observed
+  versions and how to reach a matching configuration.
+
+=== Minimal Guarantee (Postcondition always)
+
+* A protocol mismatch never silently produces a partial or corrupt result.
+* Unavailable or future features are explained rather than failing silently.
+
+== Main Success Scenario
+
+. The actor opens the compatibility or details area, or the receiver reads a
+  header.
+. The app reads its own protocol version and the counterpart's protocol version.
+. The app compares the two integer protocol versions.
+. The versions are exactly equal.
+. The app indicates that the sender and receiver are compatible and the transfer
+  may proceed.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 2a
+| The receiver has not yet read a header: the app shows the counterpart version as
+  unknown and keeps waiting for a header (BR-005).
+
+| 4a
+| The protocol versions differ: the app blocks receiving and explains that both
+  devices need a matching protocol version, showing both observed versions
+  (BR-002).
+
+| 4b
+| The app versions differ but the protocol versions match: the app allows the
+  transfer, since only the protocol version governs compatibility (BR-003).
+
+| 5a
+| The sender selected a feature the receiver does not support (for example a future
+  barcode format): the app tells the user which compatible sender settings to
+  choose (BR-004).
+
+| 5b
+| A required Web API, camera, or QR support is unavailable: the app explains the
+  unavailable state and, if possible, the action needed to recover (BR-006).
+
+| *a (any step)
+| An offline PWA cache is stale: the app must not obscure a version mismatch and
+  should surface the app-version diagnostic (see UC-11) (BR-007).
+|===
+
+== Business Rules
+
+* *BR-001*: The protocol uses a single integer compatibility version.
+* *BR-002*: Exact protocol-version match is required; a mismatch blocks receiving
+  and explains both observed versions.
+* *BR-003*: Sender and receiver app versions may differ as long as their protocol
+  versions match exactly.
+* *BR-004*: If the receiver does not support a sender-selected feature, the app
+  must tell the user which compatible sender settings to choose.
+* *BR-005*: Both app version and protocol version are exposed in a details or
+  diagnostics area.
+* *BR-006*: When a feature is unavailable, the app explains the unavailable state
+  and, if possible, the recovery action.
+* *BR-007*: Offline PWA caching must not obscure app-version or protocol-version
+  mismatch.
+
+== Activity Diagram
+
+[plantuml, target=uc-10-activity, format=svg]
+....
+@startuml
+start
+:Open compatibility view or read header;
+if (Counterpart protocol version known?) then (no)
+  :Show counterpart version as unknown;
+  :Wait for a header;
+  stop
+else (yes)
+endif
+:Compare integer protocol versions;
+if (Protocol versions equal?) then (no)
+  :Block receiving;
+  :Explain both observed versions;
+  :Advise matching protocol version;
+  stop
+else (yes)
+endif
+if (Sender feature unsupported by receiver?) then (yes)
+  :Tell user which compatible
+  sender settings to choose;
+endif
+if (Required API / camera / QR available?) then (no)
+  :Explain unavailable state + recovery;
+  stop
+endif
+:Indicate compatible; allow transfer;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Confirm sender/receiver compatibility
+
+  Scenario: Matching protocol versions are compatible
+    Given the sender protocol version equals the receiver protocol version
+    When the app compares the protocol versions
+    Then it indicates the devices are compatible
+    And the transfer is allowed to proceed
+
+  Scenario: Protocol mismatch blocks receiving
+    Given the sender protocol version differs from the receiver protocol version
+    When the receiver reads the header
+    Then receiving is blocked
+    And the app explains that both devices need a matching protocol version
+    And it shows both observed protocol versions
+
+  Scenario: Different app versions still compatible
+    Given the sender and receiver app versions differ
+    And their protocol versions are exactly equal
+    When the app checks compatibility
+    Then the transfer is allowed to proceed
+
+  Scenario: Unsupported sender feature guidance
+    Given the sender selected a feature the receiver does not support
+    When the receiver reports the incompatibility
+    Then it tells the user which compatible sender settings to choose
+
+  Scenario: Unavailable required capability
+    Given a required Web API or QR support is unavailable
+    When the actor checks compatibility
+    Then the app explains the unavailable state
+    And, when possible, it explains the recovery action
+
+  Scenario: Counterpart version not yet known
+    Given the receiver has not yet read a header
+    When the actor opens the compatibility view
+    Then the counterpart protocol version is shown as unknown
+    And the app keeps waiting for a header
+----

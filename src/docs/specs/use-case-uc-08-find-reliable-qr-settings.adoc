@@ -1,0 +1,220 @@
+= Use Case UC-08: Find Reliable QR Settings for the Current Conditions
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+The Calibrator runs a sweep across presets, frame rates, and ECC levels using the
+current sender/receiver pair, so the app can measure decode rate and goodput and
+recommend one prominent preset or settings tuple, plus an optional table of
+alternatives. This is a sea-level User Goal.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (sender and receiver working as a pair).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Calibrator* — a person operating a sender/receiver pair to find reliable QR
+  settings for the current devices and conditions.
+
+== Stakeholders and Interests
+
+* *Calibrator*: Wants a trustworthy recommendation for the current camera,
+  display, lighting, and distance without manual trial and error.
+* *Sender/Receiver* (offstage roles): The same person typically plays both to run
+  the sweep.
+* *Project / product*: Wants QR-only calibration in v1, display-only results, and
+  no automatic sender configuration.
+
+== Trigger
+
+The Calibrator starts calibration.
+
+== Preconditions
+
+* The app is loaded or installed and running on both devices.
+* Camera access is granted on the receiver device.
+* The current protocol version is known.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The sweep completes and the app shows one prominent recommended preset or
+  settings tuple, naming a preset when the recommendation matches one.
+* An optional detailed table of alternatives is available.
+* Results are display-only; the app does not configure the sender automatically.
+
+=== Minimal Guarantee (Postcondition always)
+
+* No calibration payload content, real transfer metadata, or camera frames are
+  stored.
+* If the sweep is interrupted, partial results are not presented as a final
+  recommendation.
+
+== Main Success Scenario
+
+. The Calibrator starts calibration on the sender/receiver pair.
+. The app confirms QR-only calibration and shows JAB as unavailable or future.
+. The app sweeps presets, frame rates, and ECC levels where supported.
+. The receiver measures the correct decode rate and effective goodput for each
+  swept configuration.
+. The app determines the fastest reliable configuration from the measurements.
+. The app shows one prominent recommended preset or settings tuple; if it matches
+  a preset, it recommends that preset by name.
+. The app offers an optional detailed table of alternatives.
+. The Calibrator reviews the recommendation, which remains display-only.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 1a
+| Camera access is denied on the receiver: calibration cannot run; the app shows
+  recovery instructions (BR-006).
+
+| 2a
+| The Calibrator selects JAB: it stays unavailable with an explanation; only QR is
+  swept (BR-001).
+
+| 3a
+| Some ECC levels are unsupported for a format: the app skips them and sweeps the
+  supported combinations (BR-002).
+
+| 4a
+| No configuration achieves a reliable decode rate: the app reports that no
+  reliable setting was found under current conditions and suggests improving
+  lighting or distance (BR-004).
+
+| 5a
+| Two configurations are close: the app still surfaces one prominent recommendation
+  and lists the near-alternatives in the table (BR-003).
+
+| 6a
+| The recommendation does not match any preset: the app recommends the explicit
+  settings tuple instead of a preset name (BR-003).
+
+| *a (any step)
+| The Calibrator cancels the sweep: partial results are discarded and no final
+  recommendation is presented (BR-005).
+|===
+
+== Business Rules
+
+* *BR-001*: Calibration is QR-only in v1; JAB appears as unavailable or future.
+* *BR-002*: The sweep covers presets, frame rates, and ECC levels where supported.
+* *BR-003*: Calibration produces one prominent recommended preset or settings
+  tuple, naming a preset when the recommendation matches one, plus an optional
+  table of alternatives.
+* *BR-004*: The receiver measures correct decode rate and effective goodput, which
+  drive the recommendation.
+* *BR-005*: Results are display-only; the app must not automatically configure the
+  sender; an interrupted sweep yields no final recommendation.
+* *BR-006*: Calibration requires camera access on the receiver.
+* *BR-007*: Calibration stores no payload content, real transfer metadata, camera
+  frames, or decoded real-transfer content.
+
+== Activity Diagram
+
+[plantuml, target=uc-08-activity, format=svg]
+....
+@startuml
+start
+:Start calibration;
+if (Camera access granted?) then (no)
+  :Show recovery instructions;
+  stop
+else (yes)
+endif
+:QR-only; show JAB as unavailable;
+repeat
+  :Select next config
+  (preset / frame rate / ECC);
+  if (ECC/format supported?) then (yes)
+    :Sweep this configuration;
+    :Measure decode rate + goodput;
+  else (no)
+    :Skip unsupported combo;
+  endif
+  if (Calibrator cancels?) then (yes)
+    :Discard partial results;
+    :No final recommendation;
+    stop
+  endif
+repeat while (More configs to sweep?) is (yes)
+->no;
+if (Any reliable config found?) then (no)
+  :Report no reliable setting;
+  :Suggest improving conditions;
+  stop
+else (yes)
+endif
+:Determine fastest reliable config;
+if (Matches a preset?) then (yes)
+  :Recommend that preset by name;
+else (no)
+  :Recommend explicit settings tuple;
+endif
+:Offer optional table of alternatives;
+:Show display-only recommendation;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Find reliable QR settings for the current conditions
+
+  Background:
+    Given the app is running on a sender/receiver pair
+    And camera access is granted on the receiver
+
+  Scenario: QR-only sweep with JAB unavailable
+    When the Calibrator starts calibration
+    Then only QR configurations are swept
+    And JAB is shown as unavailable or future functionality
+
+  Scenario: Sweep and measure
+    When calibration runs
+    Then it sweeps presets, frame rates, and ECC levels where supported
+    And the receiver measures the correct decode rate and effective goodput
+
+  Scenario: One prominent recommendation matching a preset
+    Given calibration has measured all swept configurations
+    When the fastest reliable configuration matches a preset
+    Then the app recommends that preset by name
+    And it offers an optional detailed table of alternatives
+
+  Scenario: Recommendation as a settings tuple
+    Given the fastest reliable configuration matches no preset
+    When the recommendation is shown
+    Then the app recommends the explicit settings tuple
+
+  Scenario: Results are display-only
+    Given a recommendation has been produced
+    Then the app does not automatically configure the sender
+
+  Scenario: No reliable configuration found
+    Given no swept configuration achieves a reliable decode rate
+    When calibration finishes
+    Then the app reports that no reliable setting was found
+    And it suggests improving lighting or distance
+
+  Scenario: Cancelled sweep yields no recommendation
+    Given calibration is running
+    When the Calibrator cancels the sweep
+    Then partial results are discarded
+    And no final recommendation is presented
+----

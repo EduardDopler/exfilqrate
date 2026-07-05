@@ -1,0 +1,268 @@
+= Use Case UC-02: Send a Single File to Another Device
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+The Sender selects one file and transmits its exact bytes, name, and MIME type
+over the visual channel as a stream of QR frames so that a Receiver can
+reconstruct and verify it. This is a sea-level User Goal: the Sender goes home
+happy once the file is flashing on screen for a Receiver to capture.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (sender device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Sender* — the person operating the sender device who has a file to move.
+
+== Stakeholders and Interests
+
+* *Sender*: Wants the exact file bytes preserved, the original name and MIME type
+  carried, an image thumbnail to confirm content, and clear progress.
+* *Receiver* (offstage): Wants repeated header frames, file metadata, and the hash
+  to reconstruct and verify the file and suggest its original name.
+* *Browser / PWA runtime* (offstage): Provides file selection, offline caching,
+  and rendering of the flashing frames.
+* *Operating system* (offstage): May sanitize the suggested file name later during
+  save or download.
+
+== Trigger
+
+The Sender chooses to send a file and starts the transfer.
+
+== Preconditions
+
+* The app is loaded or installed and running (online or offline).
+* The Sender device can display QR frames and select a file.
+* The protocol compatibility version is known to the app.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* A uniquely identified transfer is streaming QR frames for the exact file bytes.
+* Repeated header frames carry the transfer ID, protocol version, payload type,
+  byte size, file name, MIME type when available, total source-symbol count, and
+  the SHA-256 of the full payload.
+* The Sender sees live progress and a theoretical estimated remaining time.
+* No payload is persisted on the sender device.
+
+=== Minimal Guarantee (Postcondition always)
+
+* If the transfer never starts, no frames are emitted and the selected file can be
+  replaced.
+* Active transfer state is held in memory only and is reset by reload or restart.
+* The app never implies confidentiality and shows the rapid-flashing note.
+
+== Main Success Scenario
+
+. The Sender chooses Sender mode.
+. The Sender chooses File mode.
+. The Sender selects one file.
+. The app reads the file bytes exactly and captures file name and MIME type when
+  available.
+. The app computes the SHA-256 over the full payload bytes.
+. The app generates a random transfer ID with sufficient entropy.
+. The Sender reviews the payload: type, file name, byte size, MIME type when
+  available, hash status, transfer ID, and protocol version; for an image, a
+  thumbnail preview appears; the rapid-flashing note is shown.
+. The Sender selects settings, starting from presets (Balanced by default).
+. The app shows a theoretical preflight estimate of remaining time.
+. The Sender starts the transfer.
+. The app begins displaying barcode frames, interleaving repeated header frames
+  with data frames, each carrying a per-frame checksum.
+. The app continues streaming and updating progress until the Sender stops or
+  aborts, without assuming the Receiver is finished.
+. About 20% after the estimated finish time, the app shows an unobtrusive message
+  that the Receiver may be done and that only the Receiver can confirm success.
+. The Sender stops the transfer when finished.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 3a
+| No file is selected: the app keeps the Start action disabled until a file is
+  chosen.
+
+| 4a
+| The file name or MIME type is unavailable: the app transmits the bytes exactly
+  and omits the missing metadata field (BR-004).
+
+| 7a
+| The file is not an image: no thumbnail is shown; the review still lists name,
+  size, and MIME type when available.
+
+| 8a
+| The Sender opens Manual settings and changes a value: the app marks the
+  configuration as Custom (BR-006).
+
+| 8b
+| The Sender selects a disabled format (for example JAB): the app keeps it
+  disabled and explains it will arrive in a later version (BR-007).
+
+| 9a
+| The estimate exceeds one minute: the app warns the Sender before or during the
+  transfer (BR-008).
+
+| 12a
+| The Sender aborts mid-stream: control passes to UC-03 (Abort and restart under a
+  new transfer ID).
+
+| 12b
+| The Sender reloads or the PWA restarts: active transfer state is reset and no
+  payload persists (BR-009).
+
+| *a (any step)
+| The PWA detects a newer app version: it offers a non-blocking update and does
+  not interrupt an active transfer (BR-010).
+|===
+
+== Business Rules
+
+* *BR-001*: A transfer contains exactly one payload — here, one file.
+* *BR-002*: File bytes are preserved exactly, byte for byte.
+* *BR-003*: The Sender computes SHA-256 over the full payload bytes and carries it
+  in the header.
+* *BR-004*: File name and MIME type are carried as Unicode metadata when
+  available; the OS may sanitize the name later during save or download.
+* *BR-005*: For image files, a thumbnail preview is shown on the sender before
+  sending.
+* *BR-006*: Any deviation from a preset is treated as Custom.
+* *BR-007*: JAB and other unavailable formats stay disabled with an explanation.
+* *BR-008*: If the estimate exceeds one minute, the app warns the user.
+* *BR-009*: Active transfer state is in memory only; reload or PWA restart resets
+  it; nothing persists unless the user explicitly copies, saves, or downloads.
+* *BR-010*: A newer app version is offered non-blocking and never interrupts an
+  active transfer.
+* *BR-011*: Transfer IDs are random with enough entropy to avoid accidental
+  collision.
+* *BR-012*: Header frames repeat throughout the stream.
+* *BR-013*: The app shows the rapid-flashing note and never implies
+  confidentiality.
+
+== Activity Diagram
+
+[plantuml, target=uc-02-activity, format=svg]
+....
+@startuml
+start
+:Choose Sender mode;
+:Choose File mode;
+:Select one file;
+if (File selected?) then (no)
+  :Keep Start disabled;
+  stop
+else (yes)
+endif
+:Read file bytes exactly;
+:Capture name and MIME type if available;
+:Compute SHA-256 over full payload;
+:Generate random transfer ID;
+if (Image file?) then (yes)
+  :Show thumbnail preview;
+else (no)
+endif
+:Show payload review
+(type, name, bytes, MIME,
+hash, transfer ID, protocol version,
+flashing note);
+:Select settings (presets first);
+if (Changed from preset?) then (yes)
+  :Mark as Custom;
+endif
+if (Selected format disabled?) then (yes)
+  :Explain unavailable; keep disabled;
+endif
+:Show theoretical preflight estimate;
+if (Estimate > 1 minute?) then (yes)
+  :Warn user;
+endif
+:Start transfer;
+repeat
+  :Display data + repeated header frames
+  (per-frame checksums);
+  :Update progress and ETA;
+  if (20% past estimated finish?) then (yes)
+    :Show "receiver may be done"
+    (only receiver confirms);
+  endif
+  if (Sender aborts?) then (yes)
+    :Go to UC-03 (restart, new ID);
+    stop
+  endif
+  if (Reload / PWA restart?) then (yes)
+    :Reset transfer state; no persistence;
+    stop
+  endif
+repeat while (Sender still streaming?) is (yes)
+->no;
+:Stop transfer;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Send a single file over the visual channel
+
+  Background:
+    Given the app is loaded and running
+    And the Sender is in Sender mode
+
+  Scenario: Preserve exact file bytes and metadata
+    Given the Sender is in File mode
+    And the Sender selects a file named "config.bin" with a MIME type
+    When the app prepares the payload
+    Then the file bytes are read exactly with no modification
+    And the header carries the file name and MIME type
+    And the header carries the SHA-256 of the full payload
+
+  Scenario: Show a thumbnail for an image file
+    Given the Sender selects an image file
+    When the Sender reviews the payload
+    Then a thumbnail preview of the image is shown
+    And the review lists the file name, byte size, and MIME type
+
+  Scenario: Non-image file review
+    Given the Sender selects a non-image file
+    When the Sender reviews the payload
+    Then no thumbnail is shown
+    And the review still lists the file name and byte size
+
+  Scenario: Missing metadata is omitted
+    Given the selected file has no available MIME type
+    When the app prepares the payload
+    Then the file bytes are still transmitted exactly
+    And the MIME type field is omitted from the header
+
+  Scenario: No file selected blocks the transfer
+    Given no file has been selected
+    Then the Start action is disabled
+
+  Scenario: Start streaming with repeated headers
+    Given the Sender has reviewed a selected file
+    When the Sender starts the transfer
+    Then the app displays barcode frames
+    And header frames repeat throughout the stream
+    And each frame carries a per-frame checksum
+
+  Scenario: Reload resets transfer state
+    Given a file transfer is streaming
+    When the Sender reloads the app
+    Then the active transfer state is reset
+    And no payload is persisted
+----

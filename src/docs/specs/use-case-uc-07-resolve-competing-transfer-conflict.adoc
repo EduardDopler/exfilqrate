@@ -1,0 +1,186 @@
+= Use Case UC-07: Resolve a Competing-Transfer Conflict
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+While receiving, the app detects frames from a different transfer. The Receiver
+decides whether to continue the current transfer or switch to the new one, without
+silently losing progress. This is a User Goal: the Receiver resolves the ambiguity
+deliberately.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (receiver device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Receiver* — the person operating the receiver device during an active receive.
+
+== Stakeholders and Interests
+
+* *Receiver*: Wants control over which transfer to keep and protection against
+  losing progress to stray frames.
+* *Sender(s)* (offstage): Each stream is identified by its transfer ID so the app
+  can tell them apart.
+* *Project / product*: Wants meaningful choices only, and no silent data loss.
+
+== Trigger
+
+During an active receive, the app decodes frames whose transfer ID differs from
+the transfer currently in progress.
+
+== Preconditions
+
+* A transfer is actively being received.
+* The app can read transfer IDs and protocol versions from frames.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The Receiver's decision is honored: either the current transfer continues with
+  its progress intact, or the app switches to the new transfer deliberately.
+* Progress is never silently discarded.
+
+=== Minimal Guarantee (Postcondition always)
+
+* Brief accidental frames from another transfer do not discard current progress.
+* A choice is presented only when a meaningful choice exists.
+
+== Main Success Scenario
+
+. The app is receiving a transfer with transfer ID A.
+. The app decodes one or more frames carrying a different transfer ID B.
+. The app treats brief, incidental B frames as noise and keeps collecting A.
+. The app determines that B is a sustained, repeated transfer, so a meaningful
+  choice exists.
+. The app warns the Receiver that another transfer is in view and offers a choice:
+  continue A or switch to B.
+. The Receiver chooses to continue A.
+. The app keeps A's progress and continues collecting A, ignoring B frames.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 3a
+| The B frames stop quickly: the app never presents a choice and A continues
+  uninterrupted (BR-001).
+
+| 4a
+| B is only briefly present and does not repeat: no choice is offered (BR-002).
+
+| 5a
+| B has a mismatching protocol version: switching to B would be blocked; the app
+  explains the version issue rather than offering a normal switch (BR-004);
+  see UC-10.
+
+| 6a
+| The Receiver chooses to switch to B: the app starts collecting B under its own
+  transfer ID; A's partial progress is set aside, not silently corrupted into B
+  (BR-003).
+
+| 6b
+| The Receiver dismisses the warning without choosing: A continues and the warning
+  can reappear if B persists.
+
+| 7a
+| The Receiver reloads or chooses New Transfer: all in-memory progress resets and
+  nothing persists (BR-005).
+|===
+
+== Business Rules
+
+* *BR-001*: The app offers a choice only when a meaningful choice exists, such as
+  continue the current transfer or switch to a newly repeated transfer.
+* *BR-002*: Brief accidental frames from another transfer must not silently discard
+  current progress and must not, on their own, trigger a switch.
+* *BR-003*: Switching sets aside the current transfer's progress deliberately;
+  frames from different transfer IDs are never merged.
+* *BR-004*: A switch target with a mismatching protocol version is blocked with an
+  explanation.
+* *BR-005*: Active transfer state is in memory only; reload, restart, or New
+  Transfer resets it; nothing persists unless the user explicitly acts.
+* *BR-006*: Transfers are distinguished by their random transfer IDs.
+
+== Activity Diagram
+
+[plantuml, target=uc-07-activity, format=svg]
+....
+@startuml
+start
+:Receiving transfer A;
+:Decode frames with transfer ID B;
+if (B sustained and repeated?) then (no)
+  :Treat B as noise;
+  :Keep collecting A (progress intact);
+  stop
+else (yes)
+endif
+:Warn: another transfer in view;
+:Offer choice: continue A or switch to B;
+if (Receiver choice?) then (Continue A)
+  :Keep A progress; ignore B frames;
+  stop
+else (Switch to B)
+endif
+if (B protocol version matches?) then (no)
+  :Block switch; explain versions;
+  stop
+else (yes)
+endif
+:Set A progress aside (not merged);
+:Start collecting B under its own ID;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Resolve a competing-transfer conflict
+
+  Background:
+    Given the app is receiving a transfer with transfer ID "A"
+
+  Scenario: Brief stray frames do not disrupt progress
+    When a few frames with transfer ID "B" appear briefly and then stop
+    Then the app keeps collecting transfer "A"
+    And transfer "A" progress is not discarded
+    And no choice is presented to the Receiver
+
+  Scenario: Meaningful choice on a sustained competing transfer
+    When frames with transfer ID "B" appear and repeat consistently
+    Then the app warns that another transfer is in view
+    And it offers a choice to continue "A" or switch to "B"
+
+  Scenario: Continue the current transfer
+    Given the app has offered a continue-or-switch choice
+    When the Receiver chooses to continue "A"
+    Then the app keeps transfer "A" progress
+    And it ignores transfer "B" frames
+
+  Scenario: Switch without merging
+    Given the app has offered a continue-or-switch choice
+    When the Receiver chooses to switch to "B"
+    Then the app sets aside transfer "A" progress
+    And it starts collecting transfer "B" under its own transfer ID
+    And frames from "A" and "B" are never merged
+
+  Scenario: Switch target protocol mismatch
+    Given transfer "B" has a non-matching protocol version
+    When the Receiver chooses to switch to "B"
+    Then the switch is blocked
+    And the app explains the protocol version issue
+----

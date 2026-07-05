@@ -1,0 +1,206 @@
+= Use Case UC-06: Join a Transfer That Is Already in Progress
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+A Receiver that starts aiming after the Sender has already begun still obtains the
+complete, verified payload, because header frames repeat throughout the stream and
+the fountain coding lets any sufficient set of symbols reconstruct the whole. This
+is a standalone User Goal enabled by the repeated-header design.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (receiver device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Receiver* — the person operating the receiver device who joins late.
+
+== Stakeholders and Interests
+
+* *Receiver*: Wants to obtain metadata and complete the transfer without asking the
+  Sender to restart.
+* *Sender* (offstage): Wants its repeated headers and continued streaming to serve
+  late joiners without a back-channel.
+* *Project / product*: Wants late-join success as a core resilience property.
+
+== Trigger
+
+The Receiver aims the camera at a stream that is already underway.
+
+== Preconditions
+
+* The app is loaded or installed and running.
+* Camera access is granted.
+* The Sender is actively streaming and repeating header frames.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The Receiver reads a repeated header, collects enough symbols, reconstructs the
+  full payload, and verifies it against the header hash.
+* Delivery actions become available exactly as in UC-04 or UC-05.
+
+=== Minimal Guarantee (Postcondition always)
+
+* Missed early frames do not prevent completion as long as the Sender keeps
+  streaming and repeating headers.
+* Nothing is reported as verified unless the hash matches exactly.
+
+== Main Success Scenario
+
+. The Receiver chooses Receiver mode with camera access granted.
+. The Receiver aims at a stream already in progress.
+. The app decodes compatible frames and begins collecting automatically.
+. The app reads the next repeated header frame and shows transfer metadata.
+. The app collects data frames, rejecting corrupted ones by checksum, without
+  requiring the frames the Receiver missed before it started.
+. The app shows progress and an estimate from the observed decode rate; for files
+  it shows the progress grid.
+. The app reconstructs the full payload once enough symbols are collected.
+. The app verifies the SHA-256 against the header hash and, on a match, marks the
+  transfer Verified.
+. The app offers the delivery actions for the payload type (UC-04 or UC-05).
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 4a
+| No header has repeated yet: the app keeps collecting and shows "detecting"; once
+  a header repeats, metadata appears (BR-001).
+
+| 4b
+| The header shows a protocol version mismatch: receiving is blocked with an
+  explanation of both versions (BR-004); see UC-10.
+
+| 5a
+| Frames from another transfer appear: control passes to UC-07; brief accidental
+  frames must not discard current progress (BR-003).
+
+| 6a
+| The Sender stops streaming before enough symbols are collected: the transfer
+  cannot complete; the app keeps partial progress in memory and shows guidance
+  (BR-005).
+
+| 7a
+| The estimate exceeds one minute from the late-join point: the app warns the
+  Receiver (BR-006).
+
+| 8a
+| The computed hash does not match: the app reports failure and offers no delivery
+  action (BR-002).
+|===
+
+== Business Rules
+
+* *BR-001*: Header frames repeat throughout the stream, so metadata can appear to a
+  late joiner without a restart.
+* *BR-002*: Success is reported only on an exact SHA-256 match with the header
+  hash.
+* *BR-003*: Brief accidental frames from another transfer must not silently discard
+  current progress.
+* *BR-004*: Protocol version must match exactly; mismatch blocks receiving with an
+  explanation.
+* *BR-005*: Active transfer state is in memory only; without enough symbols the
+  transfer stays incomplete and resets on reload or restart.
+* *BR-006*: If the estimate exceeds one minute, the app warns the user.
+* *BR-007*: The coding layer tolerates missing, duplicate, and out-of-order
+  symbols, which makes late joining possible.
+
+== Activity Diagram
+
+[plantuml, target=uc-06-activity, format=svg]
+....
+@startuml
+start
+:Receiver mode; camera granted;
+:Aim at stream already in progress;
+:Collect automatically;
+repeat
+  :Wait for repeated header;
+repeat while (Header seen?) is (no)
+->yes;
+:Show transfer metadata;
+if (Protocol version matches?) then (no)
+  :Block receiving; explain versions;
+  stop
+else (yes)
+endif
+repeat
+  :Collect data frames;
+  :Reject corrupted frames (checksums);
+  :Update progress / grid + ETA;
+  if (Frames from another transfer?) then (yes)
+    :Go to UC-07;
+  endif
+  if (Sender stopped early?) then (yes)
+    :Keep partial progress; show guidance;
+    stop
+  endif
+repeat while (Enough symbols collected?) is (no)
+->yes;
+:Reconstruct full payload;
+:Verify SHA-256 vs header hash;
+if (Hash matches?) then (no)
+  :Report failure; no delivery;
+  stop
+else (yes)
+endif
+:Mark Verified;
+:Offer delivery actions (UC-04 / UC-05);
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Join a transfer that is already in progress
+
+  Background:
+    Given the app is in Receiver mode
+    And camera access is granted
+    And the Sender is already streaming and repeating headers
+
+  Scenario: Late joiner reads a repeated header
+    When the Receiver aims at the ongoing stream
+    Then the app collects automatically
+    And it shows transfer metadata once a header repeats
+
+  Scenario: Complete without the missed early frames
+    Given the Receiver missed the first frames of the stream
+    When enough symbols are collected from the ongoing stream
+    Then the app reconstructs the full payload
+    And it verifies the SHA-256 against the header hash
+
+  Scenario: Verified delivery after late join
+    Given a late-joined transfer has collected enough symbols
+    When the computed SHA-256 matches the header hash
+    Then the app marks the transfer Verified
+    And it offers the delivery actions for the payload type
+
+  Scenario: Sender stops before completion
+    Given the Receiver joined late and has partial progress
+    When the Sender stops streaming before enough symbols arrive
+    Then the transfer stays incomplete
+    And the app keeps partial progress in memory and shows guidance
+
+  Scenario: Protocol mismatch on late join
+    Given the repeated header shows a non-matching protocol version
+    When the header is read
+    Then receiving is blocked
+    And the app explains both observed protocol versions
+----

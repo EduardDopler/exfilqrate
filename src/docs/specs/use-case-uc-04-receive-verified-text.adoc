@@ -1,0 +1,245 @@
+= Use Case UC-04: Receive and Obtain a Verified Text Payload
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+The Receiver aims the camera at the sender's flashing QR frames, collects them
+automatically, reconstructs the text, verifies it against the header hash, and
+then copies, saves, or downloads it. This is a sea-level User Goal: the Receiver
+goes home happy with verified text in hand.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (receiver device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Receiver* — the person operating the receiver device who wants the text.
+
+== Stakeholders and Interests
+
+* *Receiver*: Wants the exact text, reconstructed and hash-verified, with clear
+  aiming guidance, progress, and explicit delivery actions.
+* *Sender* (offstage): Wants its repeated header frames and integrity data honored.
+* *Browser / PWA runtime* (offstage): Provides camera access, clipboard, and save
+  or download facilities.
+* *Project / product*: Wants verification before delivery and no auto-save.
+
+== Trigger
+
+The Receiver enters Receiver mode and aims the camera at the sender's screen.
+
+== Preconditions
+
+* The app is loaded or installed and running.
+* Camera access is granted (see UC-11 and the camera-access subfunction).
+* The sender's protocol version matches the receiver's (see UC-10).
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The full text payload is reconstructed and its SHA-256 matches the header hash.
+* The verified text is shown read-only, and Copy, Save, and Download actions are
+  available.
+* Nothing is persisted unless the Receiver explicitly copies, saves, or downloads.
+
+=== Minimal Guarantee (Postcondition always)
+
+* Corrupted or partial data is never reported as verified.
+* Copy remains disabled until final hash verification succeeds.
+* Active transfer state is in memory only and resets on reload or restart.
+
+== Main Success Scenario
+
+. The Receiver chooses Receiver mode.
+. The app confirms camera access and starts the live camera view.
+. The Receiver aims the camera at the sender's flashing frames.
+. The app decodes compatible frames and begins collecting automatically, with no
+  accept step.
+. The app reads a header frame and shows transfer metadata (type Text, byte size,
+  transfer ID, protocol version, expected hash).
+. The app rejects corrupted frames early using per-frame checksums.
+. The app shows progress, estimated remaining time from the observed decode rate,
+  and a provisional partial-text preview with placeholders for missing ranges.
+. The app reconstructs the full text once enough symbols are collected.
+. The app computes the SHA-256 over the reconstructed bytes and compares it to the
+  header hash.
+. On an exact match, the app marks the transfer Verified and shows the text
+  read-only.
+. The app shows explicit Copy, Save, and Download actions.
+. The Receiver copies, saves, or downloads the text.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 2a
+| Camera access is denied or unavailable: receiving is impossible; the app shows
+  recovery instructions and no upload fallback is offered (BR-006).
+
+| 5a
+| The header shows a protocol version mismatch: receiving is blocked and the app
+  explains both observed versions (BR-007); see UC-10.
+
+| 5b
+| No compatible frames are detected yet: the app shows "not detected" and aiming
+  guidance such as move closer, move farther, hold steady, or reduce glare.
+
+| 6a
+| Frames are corrupted: they are rejected early by checksum and do not corrupt the
+  reconstruction (BR-003).
+
+| 7a
+| The estimate exceeds one minute: the app warns the Receiver (BR-008).
+
+| 7b
+| The decode rate stalls: the app offers practical guidance while progress holds.
+
+| 7c
+| Frames from another transfer appear: control passes to UC-07 (resolve a
+  competing-transfer conflict); brief accidental frames must not discard progress.
+
+| 9a
+| The computed hash does not match the header hash: the app reports failure, does
+  not expose the text as verified, and keeps Copy disabled (BR-002).
+
+| 11a
+| The Receiver chooses New Transfer or reloads: transfer state is reset and nothing
+  persists (BR-005).
+|===
+
+== Business Rules
+
+* *BR-001*: Collection starts automatically on compatible frames, with no accept
+  step; metadata appears as soon as a header is readable.
+* *BR-002*: Success is reported only when the recomputed SHA-256 exactly matches
+  the header hash.
+* *BR-003*: Per-frame checksums reject corrupted frames early.
+* *BR-004*: Copy stays disabled until final hash verification succeeds; delivery
+  actions appear only after verification; the app never auto-saves.
+* *BR-005*: Active transfer state is in memory only; reload, restart, or New
+  Transfer resets it; nothing persists unless the user explicitly copies, saves,
+  or downloads.
+* *BR-006*: Receiving requires camera access; there is no v1 upload or recorded
+  media fallback.
+* *BR-007*: Protocol version must match exactly; mismatch blocks receiving with an
+  explanation.
+* *BR-008*: If the estimate exceeds one minute, the app warns the user.
+* *BR-009*: Header frames repeat, so metadata can appear even when the Receiver
+  joins late.
+
+== Activity Diagram
+
+[plantuml, target=uc-04-activity, format=svg]
+....
+@startuml
+start
+:Choose Receiver mode;
+if (Camera access granted?) then (no)
+  :Show recovery instructions;
+  :No upload fallback;
+  stop
+else (yes)
+endif
+:Start live camera view;
+:Aim at sender frames;
+if (Compatible frames detected?) then (no)
+  :Show "not detected" + aiming guidance;
+endif
+:Collect automatically (no accept step);
+:Read header; show metadata;
+if (Protocol version matches?) then (no)
+  :Block receiving; explain versions;
+  stop
+else (yes)
+endif
+repeat
+  :Reject corrupted frames (checksums);
+  :Update progress + ETA (observed rate);
+  :Show partial-text preview (placeholders);
+  if (Frames from another transfer?) then (yes)
+    :Go to UC-07 (competing conflict);
+  endif
+repeat while (Enough symbols collected?) is (no)
+->yes;
+:Reconstruct full text;
+:Compute SHA-256 over reconstructed bytes;
+if (Hash matches header?) then (no)
+  :Report failure; keep Copy disabled;
+  stop
+else (yes)
+endif
+:Mark Verified; show read-only text;
+:Show Copy / Save / Download;
+:Receiver copies, saves, or downloads;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Receive and obtain a verified text payload
+
+  Background:
+    Given the app is in Receiver mode
+    And camera access is granted
+    And the sender protocol version matches the receiver
+
+  Scenario: Automatic collection without an accept step
+    When the app decodes compatible transfer frames
+    Then it begins collecting automatically
+    And it shows the transfer metadata as soon as a header is readable
+    And it does not require an explicit accept step
+
+  Scenario: Provisional partial preview before verification
+    Given a text transfer is in progress
+    When some byte ranges are still missing
+    Then the app shows a provisional partial-text preview
+    And missing ranges are shown with placeholders
+    And the Copy action is disabled
+
+  Scenario: Verified delivery on hash match
+    Given the full text has been reconstructed
+    When the computed SHA-256 matches the header hash
+    Then the app marks the transfer Verified
+    And it shows the text in a read-only box
+    And it offers Copy, Save, and Download
+
+  Scenario: Hash mismatch blocks delivery
+    Given the full text has been reconstructed
+    When the computed SHA-256 does not match the header hash
+    Then the app reports verification failure
+    And it does not expose the text as verified
+    And the Copy action stays disabled
+
+  Scenario: Corrupted frames rejected early
+    Given incoming frames include a frame with an invalid checksum
+    When the app processes the stream
+    Then the corrupted frame is rejected early
+    And it does not corrupt the reconstruction
+
+  Scenario: Camera access unavailable
+    Given camera access is denied
+    When the Receiver tries to receive
+    Then receiving is impossible
+    And the app shows recovery instructions
+    And no upload fallback is offered
+
+  Scenario: No auto-save
+    Given a text transfer has been verified
+    Then the app does not automatically save or download the payload
+    And nothing is persisted until the Receiver acts explicitly
+----

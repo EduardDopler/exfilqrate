@@ -1,0 +1,247 @@
+= Use Case UC-05: Receive and Obtain a Verified File
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+The Receiver aims the camera at the sender's flashing QR frames, collects them
+automatically, reconstructs the file, verifies it against the header hash, and
+then saves or downloads it under its original name. This is a sea-level User Goal:
+the Receiver goes home happy with a verified file in hand.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (receiver device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Receiver* — the person operating the receiver device who wants the file.
+
+== Stakeholders and Interests
+
+* *Receiver*: Wants the exact file bytes, reconstructed and hash-verified, a clear
+  binary progress grid, and explicit save or download actions with the original
+  name suggested.
+* *Sender* (offstage): Wants its repeated header frames, file metadata, and
+  integrity data honored.
+* *Browser / PWA runtime* (offstage): Provides camera access and save or download
+  facilities.
+* *Operating system* (offstage): May sanitize the suggested file name during save
+  or download.
+
+== Trigger
+
+The Receiver enters Receiver mode and aims the camera at the sender's screen.
+
+== Preconditions
+
+* The app is loaded or installed and running.
+* Camera access is granted.
+* The sender's protocol version matches the receiver's (see UC-10).
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The full file payload is reconstructed and its SHA-256 matches the header hash.
+* Save and Download actions are available, suggesting the original file name; for
+  images, a verified preview and Copy (when supported) are shown.
+* Nothing is persisted unless the Receiver explicitly saves, downloads, or copies.
+
+=== Minimal Guarantee (Postcondition always)
+
+* Corrupted or partial data is never reported as verified.
+* No delivery action is offered until final hash verification succeeds.
+* Active transfer state is in memory only and resets on reload or restart.
+
+== Main Success Scenario
+
+. The Receiver chooses Receiver mode.
+. The app confirms camera access and starts the live camera view.
+. The Receiver aims the camera at the sender's flashing frames.
+. The app decodes compatible frames and begins collecting automatically, with no
+  accept step.
+. The app reads a header frame and shows transfer metadata (type File, file name,
+  byte size, MIME type when available, transfer ID, protocol version, expected
+  hash).
+. The app rejects corrupted frames early using per-frame checksums.
+. The app shows a color-coded progress grid — grey for missing, blue for directly
+  received source symbols, green for reconstructed symbols — plus progress and an
+  estimate from the observed decode rate.
+. The app reconstructs the full file once enough symbols are collected.
+. The app computes the SHA-256 over the reconstructed bytes and compares it to the
+  header hash.
+. On an exact match, the app marks the transfer Verified.
+. The app shows explicit Save and Download actions, suggesting the original file
+  name; for images, it shows a verified preview and Copy when supported.
+. The Receiver saves or downloads the file.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 2a
+| Camera access is denied or unavailable: receiving is impossible; the app shows
+  recovery instructions and no upload fallback is offered (BR-007).
+
+| 5a
+| The header shows a protocol version mismatch: receiving is blocked and the app
+  explains both observed versions (BR-008); see UC-10.
+
+| 6a
+| Frames are corrupted: they are rejected early by checksum and do not corrupt the
+  reconstruction (BR-003).
+
+| 7a
+| A non-systematic coding mode is in use: the grid may degrade to grey/green
+  progress only (BR-005).
+
+| 7b
+| Frames from another transfer appear: control passes to UC-07 (resolve a
+  competing-transfer conflict); brief accidental frames must not discard progress.
+
+| 7c
+| The estimate exceeds one minute: the app warns the Receiver (BR-009).
+
+| 9a
+| The computed hash does not match the header hash: the app reports failure and
+  offers no delivery action (BR-002).
+
+| 11a
+| The file name is unavailable: Save or Download proceeds with a browser or OS
+  default name (BR-006).
+
+| 11b
+| The Receiver chooses New Transfer or reloads: transfer state is reset and nothing
+  persists (BR-004).
+|===
+
+== Business Rules
+
+* *BR-001*: Collection starts automatically on compatible frames, with no accept
+  step; metadata appears as soon as a header is readable.
+* *BR-002*: Success is reported only when the recomputed SHA-256 exactly matches
+  the header hash.
+* *BR-003*: Per-frame checksums reject corrupted frames early.
+* *BR-004*: Delivery actions appear only after verification; the app never
+  auto-saves; active transfer state is in memory only and resets on reload,
+  restart, or New Transfer.
+* *BR-005*: Binary and file transfers show a color-coded progress grid (grey
+  missing, blue directly received, green reconstructed); a non-systematic mode may
+  degrade to grey/green only; image previews appear only after verification.
+* *BR-006*: Save or Download suggests the original file name when available,
+  subject to browser or OS sanitization.
+* *BR-007*: Receiving requires camera access; there is no v1 upload or recorded
+  media fallback.
+* *BR-008*: Protocol version must match exactly; mismatch blocks receiving with an
+  explanation.
+* *BR-009*: If the estimate exceeds one minute, the app warns the user.
+* *BR-010*: Header frames repeat, so metadata can appear even when the Receiver
+  joins late.
+
+== Activity Diagram
+
+[plantuml, target=uc-05-activity, format=svg]
+....
+@startuml
+start
+:Choose Receiver mode;
+if (Camera access granted?) then (no)
+  :Show recovery instructions;
+  :No upload fallback;
+  stop
+else (yes)
+endif
+:Start live camera view;
+:Aim at sender frames;
+:Collect automatically (no accept step);
+:Read header; show file metadata;
+if (Protocol version matches?) then (no)
+  :Block receiving; explain versions;
+  stop
+else (yes)
+endif
+repeat
+  :Reject corrupted frames (checksums);
+  :Update progress grid
+  (grey/blue/green) + ETA;
+  if (Frames from another transfer?) then (yes)
+    :Go to UC-07 (competing conflict);
+  endif
+repeat while (Enough symbols collected?) is (no)
+->yes;
+:Reconstruct full file;
+:Compute SHA-256 over reconstructed bytes;
+if (Hash matches header?) then (no)
+  :Report failure; no delivery action;
+  stop
+else (yes)
+endif
+:Mark Verified;
+if (Image file?) then (yes)
+  :Show verified preview + Copy (if supported);
+endif
+:Show Save / Download (suggest original name);
+:Receiver saves or downloads;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Receive and obtain a verified file
+
+  Background:
+    Given the app is in Receiver mode
+    And camera access is granted
+    And the sender protocol version matches the receiver
+
+  Scenario: Binary progress grid during collection
+    Given a file transfer is in progress
+    When the app collects symbols
+    Then it shows a color-coded progress grid
+    And grey means missing
+    And blue means directly received source symbols
+    And green means reconstructed symbols
+
+  Scenario: Verified delivery on hash match
+    Given the full file has been reconstructed
+    When the computed SHA-256 matches the header hash
+    Then the app marks the transfer Verified
+    And it offers Save and Download
+    And it suggests the original file name when available
+
+  Scenario: Image preview only after verification
+    Given an image file transfer is in progress
+    Then no image preview is shown before verification
+    When the computed SHA-256 matches the header hash
+    Then a verified image preview is shown
+    And Copy is offered when the browser supports it
+
+  Scenario: Hash mismatch blocks delivery
+    Given the full file has been reconstructed
+    When the computed SHA-256 does not match the header hash
+    Then the app reports verification failure
+    And it offers no Save or Download action
+
+  Scenario: Missing file name uses default
+    Given the header carries no file name
+    When the Receiver saves the verified file
+    Then the browser or operating system default name is used
+
+  Scenario: No auto-save
+    Given a file transfer has been verified
+    Then the app does not automatically save or download the file
+    And nothing is persisted until the Receiver acts explicitly
+----

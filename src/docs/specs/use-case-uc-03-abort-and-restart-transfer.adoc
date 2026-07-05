@@ -1,0 +1,189 @@
+= Use Case UC-03: Abort and Restart a Transfer Under a New Transfer ID
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+When conditions change mid-stream, the Sender abandons the current attempt and
+begins a fresh transfer under a new, unique transfer ID. This is a User Goal: the
+outcome is a cleanly abandoned old attempt and a distinctly identified new one, so
+a Receiver cannot confuse frames from the two.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application (sender device).
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Sender* — the person operating the sender device during an active or paused
+  transfer.
+
+== Stakeholders and Interests
+
+* *Sender*: Wants to change settings or payload cleanly without corrupting the new
+  attempt with stale frames.
+* *Receiver* (offstage): Wants a new transfer ID so it can distinguish the restart
+  from the old stream and not merge incompatible frames.
+* *Project / product*: Wants unique, random transfer IDs to prevent accidental
+  collision.
+
+== Trigger
+
+The Sender aborts the current transfer, or changes payload or settings that
+require a fresh transfer.
+
+== Preconditions
+
+* A transfer is active, paused, or was just configured on the sender device.
+* The app holds the current transfer state in memory.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The previous attempt is stopped and its frames are no longer emitted.
+* A new random transfer ID is issued and carried in every header and data frame of
+  the new stream.
+* The new transfer streams independently, with its own progress and estimate.
+
+=== Minimal Guarantee (Postcondition always)
+
+* The old attempt is not silently continued under its old ID after an abort.
+* Active transfer state remains in memory only and resets on reload or restart.
+
+== Main Success Scenario
+
+. The Sender aborts the current transfer.
+. The app stops emitting frames for the old transfer ID.
+. The Sender adjusts the payload or settings as needed.
+. The app generates a new random transfer ID with sufficient entropy, distinct
+  from the old ID.
+. The app recomputes the SHA-256 if the payload changed.
+. The Sender reviews the updated payload and settings.
+. The Sender starts the new transfer.
+. The app streams the new transfer, carrying the new transfer ID in repeated
+  header frames and all data frames.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 1a
+| The Sender only pauses rather than aborts: the transfer keeps its existing ID and
+  no new ID is issued.
+
+| 3a
+| The payload is unchanged and only settings change: the app still issues a new
+  transfer ID on restart (BR-001).
+
+| 4a
+| The newly generated ID would collide with the old ID: the app regenerates until
+  the ID is distinct (BR-002).
+
+| 6a
+| The Sender chooses New Transfer instead of restarting: the app clears the current
+  payload and transfer state (BR-004) and the flow becomes a fresh UC-01 or UC-02.
+
+| 7a
+| The Sender reloads or the PWA restarts before starting: active transfer state is
+  reset and nothing persists (BR-003).
+|===
+
+== Business Rules
+
+* *BR-001*: Aborting and restarting a transfer must issue a new transfer ID.
+* *BR-002*: Transfer IDs are random with enough entropy to avoid accidental
+  collision; a regenerated ID must differ from the aborted one.
+* *BR-003*: Active transfer state is in memory only; reload or PWA restart resets
+  it; nothing persists unless the user explicitly copies, saves, or downloads.
+* *BR-004*: New Transfer clears the current payload and transfer state.
+* *BR-005*: The Sender must not assume the Receiver is finished; abort is a
+  Sender-side decision with no back-channel.
+
+== Activity Diagram
+
+[plantuml, target=uc-03-activity, format=svg]
+....
+@startuml
+start
+if (Sender action?) then (Pause)
+  :Keep existing transfer ID;
+  :Stop emitting frames temporarily;
+  stop
+else (Abort)
+endif
+:Stop emitting frames for old transfer ID;
+if (Choose New Transfer?) then (yes)
+  :Clear payload and transfer state;
+  :Go to UC-01 / UC-02 (fresh);
+  stop
+else (no)
+endif
+:Adjust payload or settings;
+repeat
+  :Generate random transfer ID;
+repeat while (ID equals old ID?) is (yes)
+->no;
+if (Payload changed?) then (yes)
+  :Recompute SHA-256;
+endif
+:Review updated payload and settings;
+if (Reload / PWA restart?) then (yes)
+  :Reset transfer state; no persistence;
+  stop
+endif
+:Start new transfer;
+:Stream with new transfer ID
+in repeated headers and data frames;
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Abort and restart a transfer under a new transfer ID
+
+  Background:
+    Given the Sender has an active transfer with transfer ID "OLD-ID"
+
+  Scenario: Abort stops the old stream
+    When the Sender aborts the transfer
+    Then the app stops emitting frames for "OLD-ID"
+
+  Scenario: Restart issues a new transfer ID
+    Given the Sender has aborted the transfer
+    When the Sender starts a new transfer
+    Then the new transfer ID is different from "OLD-ID"
+    And every header and data frame carries the new transfer ID
+
+  Scenario: New ID on settings-only change
+    Given the Sender aborts and changes only the settings
+    When the Sender starts the new transfer
+    Then a new transfer ID is issued
+
+  Scenario: Pause keeps the same ID
+    When the Sender pauses instead of aborting
+    Then the transfer keeps transfer ID "OLD-ID"
+    And no new transfer ID is issued
+
+  Scenario: Recompute hash when payload changes
+    Given the Sender aborts and edits the payload
+    When the Sender starts the new transfer
+    Then the app recomputes the SHA-256 for the new payload
+
+  Scenario: New Transfer clears state
+    When the Sender chooses New Transfer
+    Then the current payload is cleared
+    And the transfer state is reset
+----

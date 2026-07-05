@@ -1,0 +1,87 @@
+= Persona Use Cases: exfilqrate
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Purpose
+
+This document indexes the persona use cases for exfilqrate. Each User Goal from
+the Actor-Goal List is written as a separate Cockburn fully dressed use case,
+covering primary actor and stakeholders, trigger and preconditions, the main
+success scenario, extensions, postconditions, and business rules. Each use case
+also includes an activity diagram covering all flows and acceptance criteria in
+Gherkin.
+
+Subfunction goals from the Actor-Goal List are not written as standalone use
+cases. They are folded into the User Goals they serve and referenced where
+relevant (for example camera access, header detection, integrity verification,
+and delivery within the receive use cases).
+
+== Use Case Index
+
+[cols="1,3,2", options="header"]
+|===
+| ID | Use Case | Primary Actor
+
+| UC-01
+| xref:use-case-uc-01-send-text-payload.adoc[Send a text payload to another device]
+| Sender
+
+| UC-02
+| xref:use-case-uc-02-send-single-file.adoc[Send a single file to another device]
+| Sender
+
+| UC-03
+| xref:use-case-uc-03-abort-and-restart-transfer.adoc[Abort and restart a transfer under a new transfer ID]
+| Sender
+
+| UC-04
+| xref:use-case-uc-04-receive-verified-text.adoc[Receive and obtain a verified text payload]
+| Receiver
+
+| UC-05
+| xref:use-case-uc-05-receive-verified-file.adoc[Receive and obtain a verified file]
+| Receiver
+
+| UC-06
+| xref:use-case-uc-06-join-transfer-in-progress.adoc[Join a transfer that is already in progress]
+| Receiver
+
+| UC-07
+| xref:use-case-uc-07-resolve-competing-transfer-conflict.adoc[Resolve a competing-transfer conflict]
+| Receiver
+
+| UC-08
+| xref:use-case-uc-08-find-reliable-qr-settings.adoc[Find reliable QR settings for the current conditions]
+| Calibrator
+
+| UC-09
+| xref:use-case-uc-09-reuse-last-calibration-result.adoc[Reuse the last calibration result]
+| Calibrator
+
+| UC-10
+| xref:use-case-uc-10-confirm-compatibility.adoc[Confirm sender/receiver compatibility]
+| Sender or Receiver
+
+| UC-11
+| xref:use-case-uc-11-diagnose-versions-and-features.adoc[Diagnose versions and unavailable features]
+| Sender or Receiver
+|===
+
+== Conventions
+
+* *Format*: Cockburn fully dressed use case.
+* *Levels*: All listed use cases are User Goals (sea level).
+* *Business rules*: Numbered per use case as BR-001, BR-002, and so on, scoped to
+  that use case.
+* *Diagrams*: PlantUML activity diagrams rendered through asciidoctor-diagram;
+  each covers success, alternative, and failure flows.
+* *Acceptance criteria*: Gherkin Given/When/Then scenarios, including failure
+  scenarios.
+* *Rendering*: Activity diagrams require the `asciidoctor-diagram` extension and a
+  PlantUML toolchain.

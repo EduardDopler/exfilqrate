@@ -1,0 +1,179 @@
+= Use Case UC-09: Reuse the Last Calibration Result
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc` and `actor-goal-list.adoc`.
+
+== Summary
+
+Across sessions, the Calibrator picks settings from a previously stored
+calibration result instead of re-running the sweep. The stored result remains
+valid until the protocol version changes. This is a User Goal: a complete outcome
+without repeating calibration.
+
+== Scope and Level
+
+* *Scope*: exfilqrate application.
+* *Level*: User Goal (sea level).
+
+== Primary Actor
+
+* *Calibrator* — a person who previously calibrated this device pair.
+
+== Stakeholders and Interests
+
+* *Calibrator*: Wants to skip the sweep and reuse a trustworthy prior result when
+  conditions are unchanged.
+* *Project / product*: Wants stored results limited to non-sensitive fields and
+  expired when the protocol version changes.
+
+== Trigger
+
+The Calibrator opens calibration or settings and chooses to reuse the last
+result.
+
+== Preconditions
+
+* A prior calibration result is stored locally.
+* The app is loaded or installed and running.
+
+== Guarantees
+
+=== Success Guarantee (Postcondition on success)
+
+* The stored recommendation is shown with its metadata (timestamp, device label if
+  available, protocol version, and the recommended preset or settings tuple).
+* The Calibrator can select those settings, which remains display-only.
+
+=== Minimal Guarantee (Postcondition always)
+
+* A result whose protocol version no longer matches is treated as expired and not
+  offered as current.
+* No payload content or real transfer metadata is ever stored or shown.
+
+== Main Success Scenario
+
+. The Calibrator opens calibration or settings.
+. The app finds a stored calibration result.
+. The app checks the stored protocol version against the current protocol version.
+. The versions match, so the result is valid.
+. The app shows the stored recommendation and its allowed metadata.
+. The Calibrator reuses the recommended preset or settings tuple.
+
+== Extensions
+
+[cols="1,4", options="header"]
+|===
+| Step | Alternative or failure path
+
+| 2a
+| No stored result exists: the app offers to run calibration (UC-08) instead
+  (BR-001).
+
+| 3a
+| The stored protocol version differs from the current one: the app treats the
+  result as expired, does not offer it as current, and suggests re-running
+  calibration (BR-002).
+
+| 5a
+| The stored device or browser label differs from the current device: the app may
+  still show the result but flags that conditions may differ (BR-004).
+
+| 6a
+| The Calibrator chooses to re-run instead of reusing: control passes to UC-08.
+
+| *a (any step)
+| Stored storage is unavailable or cleared by the browser: the app behaves as if no
+  result exists and offers calibration (BR-001).
+|===
+
+== Business Rules
+
+* *BR-001*: The app may remember the last calibration result locally; when none
+  exists, it offers to run calibration.
+* *BR-002*: Stored calibration results expire only when the protocol version
+  changes; an expired result is not offered as current.
+* *BR-003*: Allowed stored fields are limited to timestamp, device or browser label
+  if available, protocol version, barcode format, frame rate, ECC level, density or
+  symbol size, measured decode rate, estimated throughput, and the recommended
+  preset or settings tuple.
+* *BR-004*: Storage must never include payload content, real transfer metadata,
+  camera frames, recorded camera content, or decoded real-transfer content.
+* *BR-005*: Reusing a result is display-only; the app does not automatically
+  configure the sender.
+
+== Activity Diagram
+
+[plantuml, target=uc-09-activity, format=svg]
+....
+@startuml
+start
+:Open calibration or settings;
+if (Stored result exists?) then (no)
+  :Offer to run calibration (UC-08);
+  stop
+else (yes)
+endif
+:Read stored protocol version;
+if (Protocol version matches current?) then (no)
+  :Treat result as expired;
+  :Suggest re-running calibration;
+  stop
+else (yes)
+endif
+:Show stored recommendation + allowed metadata;
+if (Device/browser label differs?) then (yes)
+  :Flag that conditions may differ;
+endif
+if (Calibrator choice?) then (Re-run)
+  :Go to UC-08;
+  stop
+else (Reuse)
+endif
+:Reuse recommended preset / settings tuple
+(display-only);
+stop
+@enduml
+....
+
+== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Reuse the last calibration result
+
+  Scenario: Reuse a valid stored result
+    Given a calibration result is stored
+    And its protocol version matches the current protocol version
+    When the Calibrator opens calibration
+    Then the app shows the stored recommendation
+    And it shows the timestamp, protocol version, and recommended preset or tuple
+
+  Scenario: No stored result
+    Given no calibration result is stored
+    When the Calibrator opens calibration
+    Then the app offers to run calibration
+
+  Scenario: Expired result on protocol change
+    Given a calibration result is stored
+    And its protocol version differs from the current protocol version
+    When the Calibrator opens calibration
+    Then the app treats the stored result as expired
+    And it suggests re-running calibration
+
+  Scenario: Stored fields exclude sensitive data
+    Given a calibration result is stored
+    When the app reads the stored result
+    Then it contains no payload content
+    And it contains no real transfer metadata
+    And it contains no camera frames or recorded camera content
+
+  Scenario: Reuse is display-only
+    Given a valid stored result is shown
+    When the Calibrator reuses the recommended settings
+    Then the app does not automatically configure the sender
+----
