@@ -1,0 +1,536 @@
+= Product Requirements Document: exfilqrate
+:toc:
+:toclevels: 3
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft.
+
+== Product Summary
+
+exfilqrate is a browser-based service for transferring data from one device to
+another using only a visual channel: a rapid sequence of on-screen barcodes read
+by a camera. It requires no network path between the sender and receiver, no
+pairing, no shared URL, and no back-channel.
+
+The primary use case is moving small configuration snippets and single files
+across an air gap or through environments where ordinary network transfer is not
+available. The application is a neutral transfer utility. It is not positioned as
+a covert tool, a managed compliance product, or an audit system.
+
+== Goals
+
+* Transfer one text payload or one file from a sender device to a receiver device
+  using only screen-to-camera communication.
+* Work after a one-time online load or installation as an offline-capable PWA.
+* Provide a reliable v1 transfer path using QR codes.
+* Use fountain-style erasure coding for resilience to dropped, blurred, or missed
+  frames.
+* Show clear sender and receiver progress, estimated remaining time, and failure
+  guidance.
+* Verify the reconstructed payload with SHA-256 before exposing final copy, save,
+  or download actions.
+* Support calibration in v1 so users can find the fastest reliable QR settings
+  for their current devices and conditions.
+* Make compatibility and unavailable features explicit, especially protocol
+  version mismatches and disabled future barcode formats.
+
+== Non-Goals
+
+* No network, Bluetooth, audio, microphone, or other direct device-to-device data
+  exchange is used for transfer.
+* No receiver-to-sender acknowledgment, feedback, or automatic settings sync is
+  used.
+* No encryption is provided.
+* No telemetry, analytics, or remote diagnostics are collected.
+* No multi-file, directory, or bundle transfer is supported.
+* No camera fallback such as uploading a recorded video or image sequence is
+  provided in receiver mode.
+* JAB code transfer is not implemented in v1 (future feature).
+
+== Target Users and Use Cases
+
+=== Primary Users
+
+* Technical users transferring configuration snippets, credentials already
+  approved for movement, keys, certificates, small scripts, or small files across
+  constrained environments.
+* Users who can operate both sender and receiver devices and manually coordinate
+  settings when needed.
+
+=== Primary Use Cases
+
+* Send a short text configuration snippet from a desktop browser to a mobile
+  browser across an air gap.
+* Send a single small file from a desktop browser to a mobile browser when no
+  network route is available.
+* Calibrate a sender/receiver pair to pick a reliable QR configuration for the
+  current camera, display, lighting, and distance.
+* Receive a transfer after the sender has already started, because header frames
+  repeat throughout the stream.
+
+== V1 Scope
+
+=== Included
+
+* Installable/offline-capable PWA.
+* Sender and receiver operation modes.
+* Explicit Text mode and File mode on the sender.
+* QR-code-based transfer.
+* JAB option visible but disabled with a message that it will arrive in a later
+  version.
+* Fountain-style erasure coding, provided that a suitable implementation is found
+  or built.
+* Repeated header frames throughout transmission.
+* Integer protocol compatibility version with exact-match requirement.
+* SHA-256 payload integrity verification.
+* Progress bar and estimated remaining time.
+* Partial text preview before verification.
+* Binary progress grid for file transfers.
+* Calibration mode for QR settings.
+* Recorded video fixture tests as release gates.
+* Manual physical smoke test checklist.
+
+=== Excluded From V1
+
+* Working JAB transfer.
+* Multi-file or folder transfer.
+* Encryption or passphrase protection.
+* Telemetry.
+* Automatic receiver-to-sender settings synchronization.
+* Automatic saving or downloading after receive.
+
+== Product Requirements
+
+=== Operation Mode Selection
+
+* The app must let the user choose Sender mode or Receiver mode.
+* The app must make mode switching clear and reversible before a transfer starts.
+* Reloading the site or PWA must reset active transfer state.
+
+=== Sender Payload Input
+
+* Sender mode must offer separate Text and File modes.
+* Text mode must transfer the entered Unicode text encoded as UTF-8 bytes.
+* Text mode must perform no app-level normalization after input. In particular,
+  the app must not intentionally convert line endings between operating systems.
+* File mode must preserve the selected file bytes exactly.
+* File mode must carry file name and MIME type metadata when available.
+* File names must be treated as Unicode metadata. The receiver should suggest the
+  original name, while allowing the browser or operating system to sanitize names
+  during save or download.
+* A transfer contains exactly one payload: either one text payload or one file.
+
+=== Sender Payload Review
+
+Before transmission starts, the sender must show:
+
+* Payload type.
+* For text: character count and byte size.
+* For files: file name, byte size, and MIME type when available.
+* SHA-256 verification status or hash details.
+* A random transfer ID.
+* The protocol compatibility version.
+* For image files: a thumbnail preview on the sender so the user can confirm the
+  selected content.
+* A note that rapid flashing may occur during transmission.
+
+=== Sender Settings
+
+The default sender settings UI must show presets first.
+
+Required presets:
+
+* Reliable: conservative configuration for difficult conditions.
+* Balanced: default recommendation for unknown conditions.
+* Fast: favors throughput under good lighting and camera conditions.
+* Maximum: highest supported QR settings, clearly marked as demanding.
+
+Manual settings must be hidden until the user chooses Manual settings.
+
+Manual basic settings:
+
+* Barcode format.
+* Frame rate.
+
+Advanced settings must be hidden behind an additional toggle.
+
+Advanced settings:
+
+* QR error correction level.
+* Symbol or density level.
+* Header repeat interval.
+* Coding overhead or redundancy target.
+* Source-symbol or chunk size.
+
+If the user changes settings away from a preset, the app must treat the result as
+Custom rather than leaving the original preset selected.
+
+=== Barcode Formats
+
+* QR code is the required v1 transfer format.
+* JAB code must be visible as a future capability, but disabled in v1.
+* When JAB is disabled, unavailable, or unsupported, the UI must explain why.
+* If the receiver does not support a sender-selected feature in a future version,
+  the receiver must tell the user which compatible sender settings to choose.
+
+=== Sender Transmission Behavior
+
+* The sender must begin displaying barcode frames when the user starts the
+  transfer.
+* The sender must continue streaming until the user stops or aborts it.
+* The sender must not assume the receiver is finished.
+* About 20% after the estimated finish time, the sender must show an unobtrusive
+  message that the receiver may be done.
+* That message must clearly state that only the receiver can confirm successful
+  completion.
+* Aborting and restarting a transfer must issue a new transfer ID.
+
+=== Receiver Camera Access
+
+* Receiver mode requires camera access.
+* If camera access is denied or unavailable, receiving is impossible until camera
+  access is fixed.
+* The app must show clear recovery instructions when camera access is unavailable.
+* No v1 fallback is provided for uploaded video, recorded video, still images, or
+  image sequences.
+
+=== Receiver Transfer Detection
+
+* The receiver must begin collecting automatically when it decodes compatible
+  transfer frames.
+* The receiver must not require an explicit accept step after reading the header.
+* The receiver must show transfer metadata as soon as it has a readable header.
+* Header frames must repeat throughout the stream so a receiver can join late.
+* If frames from another transfer appear during an active receive, the receiver
+  must warn the user.
+* The receiver should offer a choice only when a meaningful choice exists, such
+  as continuing the current transfer or switching to a newly repeated transfer.
+* Brief accidental frames from another transfer must not silently discard current
+  progress.
+
+=== Receiver Guidance
+
+The receiver should show context-relevant guidance while the camera is aimed.
+Examples include:
+
+* Barcode detected or not detected.
+* Useful decode rate.
+* Progress and estimated remaining time.
+* Practical guidance such as move closer, move farther, hold steady, or reduce
+  glare when such guidance can be inferred.
+
+Detailed observed stream settings, such as decoded sender settings from headers,
+may be shown briefly when they change, but should not remain prominent.
+
+=== Progress and ETA
+
+* The receiver must show percentage complete.
+* The receiver must show estimated remaining time.
+* The estimate may be rough.
+* Sender-side preflight estimates may be theoretical, based on selected settings.
+* Receiver-side estimates must update from observed decode rate.
+* If calibration data is available, estimates should use it.
+* If the estimated transfer time is above 1 minute, the app must warn the user
+  before or during transfer as appropriate.
+
+Aspirational performance targets:
+
+* 10 KB in less than 5 seconds under good conditions.
+* 1 MB in less than 1 minute under good conditions.
+* 1 MB may take up to 30 minutes under poor conditions.
+
+These targets are not v1 hard release gates. They should be treated as
+benchmarks that real-world use can refine.
+
+=== Progress Visualization
+
+Text transfer:
+
+* Text mode may show provisional partial text before final hash verification.
+* Missing byte ranges may be represented with placeholders.
+* Copy actions must remain disabled until final hash verification succeeds.
+
+Binary and file transfer:
+
+* Binary file transfers must show a color-coded progress grid.
+* Grey means missing.
+* Blue means directly received source symbols.
+* Green means reconstructed symbols.
+* Image files are treated as binary during transfer and use the grid.
+* Image previews are shown only after final hash verification succeeds.
+* If a future non-systematic coding mode is used, the grid may degrade to
+  grey/green progress only.
+
+=== Integrity and Delivery
+
+* The sender must compute SHA-256 over the full payload bytes.
+* The receiver must compute SHA-256 over the reconstructed payload bytes.
+* The receiver must report success only when the computed hash matches the hash
+  carried in the transfer header.
+* The main UI should show Verified rather than the full hash.
+* Tapping or clicking verification details must reveal the full hash and an option
+  to copy it.
+* Per-frame checksums must be used to reject corrupted frames early.
+* Transfer IDs must be random and have enough entropy to avoid accidental
+  collision during ordinary use.
+
+After verification succeeds, the receiver must show explicit action buttons.
+The app must not automatically save or download payloads.
+
+Text delivery:
+
+* Show the verified text in a read-only text box.
+* Offer Copy after verification.
+* Offer Save or Download after verification.
+
+Image delivery:
+
+* Show a verified image preview.
+* Offer Copy when browser support exists.
+* Offer Save or Download after verification.
+
+Other file delivery:
+
+* Offer Save or Download after verification.
+* Use the original file name when available, subject to browser or operating
+  system save behavior.
+
+=== Transfer State and Persistence
+
+* Active transfer state must be in memory only.
+* The app must not retain transfer history by default.
+* Reloading the site or PWA must reset active sender and receiver transfer state.
+* A New Transfer action must clear the current payload and transfer state.
+* Payload data must not be persisted unless the user explicitly copies, saves, or
+  downloads it through browser-provided actions.
+
+== Protocol Requirements
+
+=== Versioning
+
+* The protocol must use a single integer compatibility version.
+* Exact protocol version match is required between sender and receiver.
+* Any breaking protocol change must increment the integer protocol version.
+* The sender and receiver must expose the protocol version in a details or
+  diagnostics area.
+* Protocol mismatch must block receiving and explain that both devices need a
+  matching protocol version.
+* The app must also expose the app version so users can diagnose stale offline
+  PWA caches.
+
+=== Frame Model
+
+Each frame must include enough information for the receiver to validate and place
+or use the data without a back-channel. At minimum, frames must carry:
+
+* Protocol version.
+* Transfer ID.
+* Frame or sequence marker.
+* Header or data frame type.
+* Block or symbol identifiers needed by the coding layer.
+* Encoded symbol payload when applicable.
+* Per-frame checksum.
+
+Header information must include:
+
+* Transfer ID.
+* Protocol version.
+* Payload type.
+* Payload byte size.
+* Text metadata or file metadata as applicable.
+* Total source-symbol information needed for progress.
+* Expected SHA-256 hash.
+* Sender settings needed for compatibility and display.
+
+Header frames must be repeated throughout the transfer.
+
+=== Erasure Coding
+
+* v1 must use fountain-style erasure coding if a suitable implementation can be
+  found or built.
+* RaptorQ is not mandatory.
+* The implementation must be permissively licensed or owned by the project, with
+  no copyleft obligations.
+* If no suitable implementation exists, v1 must pause until one is found or
+  built rather than shipping a repeated-indexed-chunk fallback.
+
+The coding implementation must support:
+
+* Text and binary payloads.
+* Missing symbols.
+* Duplicate symbols.
+* Out-of-order symbols.
+* Deterministic unit tests.
+* Receiver progress reporting.
+* Progress-grid semantics for directly received and reconstructed symbols where
+  the coding mode supports that distinction.
+
+Performance tests for the coding implementation are optional benchmarks rather
+than v1 release gates.
+
+== Calibration Requirements
+
+Calibration is part of v1.
+
+=== Calibration Scope
+
+* Calibration is QR-only in v1.
+* JAB must appear as unavailable or future functionality during calibration.
+* Calibration must sweep presets, frame rates, and ECC levels where supported.
+* The receiver must measure correct decode rate and effective goodput.
+* Calibration must produce one prominent recommended preset or settings tuple.
+* Calibration must also offer an optional detailed table of alternatives.
+* If the recommended settings match a preset, the receiver should recommend that
+  preset by name.
+* Calibration results are display-only. The receiver must not automatically
+  configure the sender.
+
+=== Calibration Storage
+
+The app may remember the last calibration result locally.
+
+Allowed stored calibration fields:
+
+* Timestamp.
+* Browser or device label if available.
+* Protocol version.
+* Barcode format.
+* Frame rate.
+* ECC level.
+* Density or symbol size.
+* Measured decode rate.
+* Estimated throughput.
+* Recommended preset or settings tuple.
+
+Calibration storage must not include:
+
+* Payload content.
+* Real transfer metadata.
+* Camera frames.
+* Recorded camera content.
+* Decoded real-transfer content.
+
+Stored calibration results expire only when the protocol version changes.
+
+== Compatibility Requirements
+
+=== Browser Support
+
+Supported:
+
+* Latest Chromium-based desktop browsers.
+* Latest Chromium-based mobile browsers.
+
+Best effort:
+
+* Safari.
+* iOS Safari.
+
+Unavailable states:
+
+* Camera access is missing, blocked, or unsupported.
+* Required Web APIs are missing.
+* QR encoding or decoding support is unavailable.
+* Protocol version does not match.
+
+When a feature is unavailable, the app must explain the unavailable state and, if
+possible, the user action needed to recover.
+
+=== Offline PWA
+
+* The app must work offline after a one-time online load or installation.
+* Offline mode must support both sender and receiver modes after installation.
+* Required application assets and libraries must be cached for offline use.
+* Offline PWA caching must not obscure app version or protocol version mismatch.
+
+== Security, Privacy, and Safety Requirements
+
+* No telemetry or analytics are collected.
+* No payloads are persisted by default.
+* No transfer history is retained by default.
+* No encryption is provided in v1.
+* The app must not imply confidentiality. The visual stream can be observed or
+  recorded by another camera nearby.
+* The app must show a note that rapid flashing may occur because of the transfer
+  method.
+* No additional consent, audit, compliance, or managed-control flow is required.
+
+== Dependency and License Policy
+
+* MIT-licensed dependencies are preferred.
+* Other permissive, no-copyleft licenses may be used when needed.
+* Dependencies with GPL, AGPL, LGPL, commercial-only, unclear, or incompatible
+  licensing must not be used without an explicit project decision.
+* Barcode, camera, PWA, and erasure-coding dependencies must be reviewed for
+  license compatibility before adoption.
+
+== Testing and Release Gates
+
+=== Automated Tests
+
+v1 requires automated transfer-pipeline tests covering:
+
+* Text payload transfer.
+* File payload transfer.
+* Binary progress-grid behavior.
+* SHA-256 verification success.
+* Hash mismatch failure.
+* Protocol version mismatch.
+* Missing, duplicate, and out-of-order symbols.
+* Transfer restart with new transfer ID.
+* New Transfer reset behavior.
+* Reload/PWA restart transfer-state reset behavior.
+* Calibration result storage and protocol-version expiry.
+
+=== Recorded Video Fixtures
+
+Recorded video fixture tests are v1 release gates.
+
+Minimum required fixture set:
+
+* QR text transfer fixture.
+* QR binary file transfer fixture.
+* Degraded or partial capture fixture that exercises progress and recovery
+  behavior.
+
+The fixture suite must cover text transfer, file transfer, and the binary
+progress grid.
+
+=== Manual Physical Smoke Test
+
+v1 requires a documented manual physical smoke checklist.
+
+Official v1 manual smoke pairing:
+
+* Sender: desktop Chromium browser.
+* Receiver: Android Chromium browser.
+* Environment: normal office lighting.
+
+The manual checklist must verify:
+
+* One-time install or load followed by offline operation.
+* Text transfer through the real screen-to-camera path.
+* File transfer through the real screen-to-camera path.
+* Progress and ETA display.
+* Binary progress grid for file transfer.
+* Hash verification.
+* Explicit Copy, Save, or Download actions after verification.
+* Sender-side message after estimated finish time.
+* Receiver guidance during aiming and stalls.
+
+Safari or iOS Safari results may be recorded as best-effort observations, but are
+not required pass/fail gates for v1.
+
+== Open Questions
+
+* Which fountain-code implementation will be used or built?
+* Which QR encoder and decoder libraries satisfy the browser performance and
+  license requirements?
+* What exact QR capacities, frame rates, and ECC mappings define the initial
+  Reliable, Balanced, Fast, and Maximum presets?
+* What exact recorded video fixture format and capture procedure will be used in
+  CI?
+* How will app versioning be represented alongside protocol versioning?
