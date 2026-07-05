@@ -1,0 +1,201 @@
+= Actor-Goal List: exfilqrate
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc`.
+
+== Purpose
+
+This document lists every actor that interacts with exfilqrate and every goal
+each actor pursues against the system.
+
+Each goal is classified with the Goal Level test:
+
+* *User Goal* (sea level): "Does the actor go home happy if this goal is
+  achieved?" If yes, it is a User Goal. It represents a complete, meaningful
+  outcome the actor came to the system to accomplish.
+* *Subfunction* (below sea level): A supporting step that serves a User Goal but
+  leaves the actor with unfinished business on its own. Subfunctions are listed
+  only when they are reused across more than one User Goal, so they can be
+  described once and referenced.
+
+== Actors
+
+=== Primary Actors
+
+* *Sender* — the person operating the sender device who has data to move.
+* *Receiver* — the person operating the receiver device who wants to obtain the
+  data.
+* *Calibrator* — a person operating a sender/receiver pair to find reliable QR
+  settings for the current devices and conditions. In practice the same person
+  often plays Sender, Receiver, and Calibrator across a session.
+
+=== Supporting (Offstage) Actors
+
+* *Browser / PWA runtime* — provides camera access, offline caching, clipboard,
+  and save/download facilities, and signals when a newer app version is
+  available.
+* *Operating system* — sanitizes suggested file names during save or download.
+
+These supporting actors do not pursue goals of their own; they participate in
+service of the primary actors' goals.
+
+== Sender Goals
+
+[cols="3,1,4", options="header"]
+|===
+| Goal | Level | Notes
+
+| Send a text payload to another device
+| User Goal
+| Sender goes home happy: the chosen text is transmitted over the visual channel
+  for a receiver to reconstruct and verify.
+
+| Send a single file to another device
+| User Goal
+| Sender goes home happy: the selected file bytes, name, and MIME type are
+  transmitted for a receiver to reconstruct and verify.
+
+| Abort and restart a transfer under a new transfer ID
+| User Goal
+| Complete outcome when conditions change mid-stream: the old attempt is
+  cleanly abandoned and a fresh, uniquely identified transfer begins.
+
+| Choose Sender mode
+| Subfunction
+| Reused by every send goal and by calibration. Mode switching must be clear and
+  reversible before a transfer starts.
+
+| Provide the payload (enter text or select a file)
+| Subfunction
+| Reused by text and file send goals. Text is UTF-8 with no normalization; file
+  bytes are preserved exactly with metadata.
+
+| Review the payload before sending
+| Subfunction
+| Reused by text and file send goals. Confirms type, size, hash status, transfer
+  ID, protocol version, and (for images) a thumbnail before flashing begins.
+
+| Configure sender settings (preset or manual)
+| Subfunction
+| Reused by every send goal and by calibration. Presets first; manual and
+  advanced settings hidden until requested; deviations become Custom.
+
+| Compute the payload SHA-256
+| Subfunction
+| Reused across send and integrity goals. The sender hashes the full payload for
+  the header so the receiver can verify.
+|===
+
+== Receiver Goals
+
+[cols="3,1,4", options="header"]
+|===
+| Goal | Level | Notes
+
+| Receive and obtain a verified text payload
+| User Goal
+| Receiver goes home happy: the text is reconstructed, hash-verified, shown
+  read-only, and available to copy, save, or download.
+
+| Receive and obtain a verified file
+| User Goal
+| Receiver goes home happy: the file is reconstructed, hash-verified, and
+  available to save or download under its original name.
+
+| Join a transfer that is already in progress
+| User Goal
+| A meaningful standalone outcome enabled by repeated header frames: a receiver
+  that starts late still obtains the complete, verified payload.
+
+| Resolve a competing-transfer conflict
+| User Goal
+| When frames from another transfer appear, the receiver decides whether to
+  continue the current transfer or switch, without silently losing progress.
+
+| Grant camera access
+| Subfunction
+| Reused by every receive goal. Receiving is impossible until camera access is
+  fixed; the app must show recovery instructions.
+
+| Detect a transfer and read its header
+| Subfunction
+| Reused by every receive goal. Collection starts automatically on compatible
+  frames; metadata appears as soon as a header is readable, with no accept step.
+
+| Verify integrity against the header hash
+| Subfunction
+| Reused by every receive goal. The receiver recomputes SHA-256 and reports
+  success only on an exact match; per-frame checksums reject corrupted frames
+  early.
+
+| Deliver the verified payload (copy, save, or download)
+| Subfunction
+| Reused by every receive goal. Explicit action buttons appear only after
+  verification; the app never auto-saves.
+|===
+
+== Calibrator Goals
+
+[cols="3,1,4", options="header"]
+|===
+| Goal | Level | Notes
+
+| Find reliable QR settings for the current conditions
+| User Goal
+| Calibrator goes home happy: the system sweeps presets, frame rates, and ECC
+  levels and produces one prominent recommended preset or settings tuple, plus an
+  optional table of alternatives.
+
+| Reuse the last calibration result
+| User Goal
+| Complete outcome across sessions: a stored result (until protocol version
+  changes) lets the actor pick settings without re-running the sweep.
+
+| Measure decode rate and effective goodput
+| Subfunction
+| Reused by the calibration goals. The receiver measures correct decode rate and
+  throughput that feed the recommendation and estimates.
+|===
+
+== Cross-Cutting Goals
+
+These goals apply to more than one primary actor.
+
+[cols="3,1,4", options="header"]
+|===
+| Goal | Level | Notes
+
+| Confirm sender/receiver compatibility
+| User Goal
+| Either actor goes home happy knowing whether a transfer can succeed: exact
+  protocol-version match is required, and mismatch is blocked with clear guidance
+  on which settings to choose.
+
+| Diagnose versions and unavailable features
+| User Goal
+| Either actor resolves confusion completely: the About or Diagnostics area shows
+  app version (semantic) and protocol version (integer), and unavailable states
+  such as disabled JAB or a stale offline cache are explained.
+
+| Start a new transfer / reset state
+| Subfunction
+| Reused by Sender and Receiver. New Transfer clears the current payload and
+  state; reload or PWA restart resets active transfer state; nothing persists
+  unless the user explicitly copies, saves, or downloads.
+
+| Track progress and estimated remaining time
+| Subfunction
+| Reused by Sender (theoretical preflight estimate) and Receiver (observed decode
+  rate). Warns when the estimate exceeds one minute and, ~20% past the estimated
+  finish, tells the sender the receiver may be done.
+
+| Update the offline PWA
+| Subfunction
+| Reused across actors. When a newer app version is available, the PWA offers a
+  non-blocking update and must not interrupt an active transfer.
+|===
