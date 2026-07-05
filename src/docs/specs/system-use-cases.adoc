@@ -1,0 +1,852 @@
+= System Use Cases: exfilqrate
+:toc:
+:toclevels: 3
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc`, `actor-goal-list.adoc`, and `persona-use-cases.adoc`.
+
+== Purpose
+
+This document specifies the technical system use cases and system interfaces (SIs) for exfilqrate. Because exfilqrate is a serverless, browser-based, offline-capable progressive web application (PWA) with no network backend, typical server HTTP endpoints, CLI commands, or centralized database structures do not exist.
+
+Instead, the system boundaries and interface contracts are defined by these system interfaces (SIs):
+
+* *SI-1: Optical Protocol Frame Format* — the on-screen visual layout of information projected as QR codes and captured by cameras, including header and erasure-coded data frames.
+* *SI-2: Calibration Result Local Storage Format* — the client-side persistence schema used to retain the device pair's performance characterization data.
+* *SI-3: File System and Clipboard Integration API* — the browser sandbox access points for clipboard copy, file ingestion, and file download.
+* *SI-4: Camera Stream Capture Interface* — the browser media-device capture and frame-sampling boundary.
+* *SI-5: Transfer Lifecycle and Session-State Events* — the in-memory state machine and event boundary covering start, restart, join-in-progress, competing-transfer arbitration, progress and ETA, and reset.
+* *SI-6: Compatibility and Diagnostics Interface* — the version, capability, and unavailable-feature reporting boundary, including the non-blocking PWA update event.
+
+This document bridges the persona user goals (UC-01 through UC-11) with concrete, testable input validation, state transitions, schemas, processing rules, performance budgets, error handling, and EARS (Easy Approach to Requirements Syntax) requirements. Each processing step cites the governing business rule from the persona use cases (for example, `UC-01 BR-003`).
+
+== Conventions and Provisional Values
+
+* *Business-rule traceability*: references such as `UC-04 BR-002` point to the numbered business rules in the corresponding persona use case file.
+* *EARS keywords*: requirements use the EARS patterns — ubiquitous (`shall`), event-driven (`When`), state-driven (`While`), and unwanted-behavior (`If ... then`).
+* *No network surface*: exfilqrate exposes no HTTP endpoints, no CLI, and no server. The "status codes" below are internal result states surfaced in the UI, not HTTP statuses.
+* *Provisional numeric values*: every concrete capacity, frame rate, symbol size, header interval, error-correction mapping, and throughput figure in this document is a *placeholder*. Per the PRD section _Required Technical Discovery_, these must be fixed only after the QR-library and fountain-code spike and then documented. They are marked _(provisional)_ where they appear.
+* *Wire encoding*: the JSON payloads below are shown for readability. Because the visual channel is bandwidth-constrained, the final wire format should favor compact binary framing carried in QR byte mode rather than Base64-in-JSON, whose roughly 33% expansion wastes QR capacity. The field set is normative; the serialization is _(provisional)_.
+
+== Result Model
+
+Because there is no network transport, the system reports outcomes as internal result states surfaced in the UI and, where relevant, in diagnostics. The shared result codes are:
+
+[cols="2,3", options="header"]
+|===
+| Result code | Meaning
+
+| `OK` / `VERIFIED`
+| Operation succeeded; for receive, the reconstructed SHA-256 matched the header hash.
+
+| `ERR_EMPTY_PAYLOAD`
+| The Sender attempted to start with no text or no file selected.
+
+| `ERR_UNSUPPORTED_FORMAT`
+| A disabled or future format (for example JAB) was selected.
+
+| `ERR_FRAME_CHECKSUM`
+| A decoded frame failed its per-frame checksum and was discarded.
+
+| `ERR_PROTO_MISMATCH`
+| Sender and receiver protocol versions differ; receiving is blocked.
+
+| `ERR_HASH_MISMATCH`
+| The reconstructed payload hash did not match the header hash.
+
+| `ERR_COMPETING_TRANSFER`
+| Sustained frames from a different transfer ID require a user choice.
+
+| `ERR_CAMERA_ACCESS_DENIED`
+| Camera permission was denied or is blocked.
+
+| `ERR_CAMERA_NOT_FOUND`
+| No camera hardware is available.
+
+| `ERR_NO_CALIBRATION`
+| No stored calibration result exists.
+
+| `ERR_CALIBRATION_EXPIRED`
+| A stored result's protocol version no longer matches.
+
+| `ERR_STORAGE_UNAVAILABLE`
+| Local storage is blocked or over quota.
+
+| `ERR_NO_RELIABLE_CONFIG`
+| Calibration found no reliable configuration under current conditions.
+
+| `EVT_UPDATE_AVAILABLE`
+| A newer app version is available (non-blocking).
+
+| `EVT_NEW_TRANSFER`
+| The user reset state via New Transfer or reload.
+|===
+
+== Persona-to-System Contract Mapping
+
+The table below maps each Persona Use Case to the participating System Interface(s):
+
+[cols="1,4,3", options="header"]
+|===
+| Persona UC | Use Case Name | Primary System Interface(s)
+
+| UC-01
+| Send a text payload to another device
+| SI-1, SI-3, SI-5
+
+| UC-02
+| Send a single file to another device
+| SI-1, SI-3, SI-5
+
+| UC-03
+| Abort and restart a transfer under a new transfer ID
+| SI-5, SI-1
+
+| UC-04
+| Receive and obtain a verified text payload
+| SI-4, SI-1, SI-5, SI-3
+
+| UC-05
+| Receive and obtain a verified file
+| SI-4, SI-1, SI-5, SI-3
+
+| UC-06
+| Join a transfer that is already in progress
+| SI-1, SI-5
+
+| UC-07
+| Resolve a competing-transfer conflict
+| SI-5, SI-1
+
+| UC-08
+| Find reliable QR settings for the current conditions
+| SI-4, SI-1, SI-2
+
+| UC-09
+| Reuse the last calibration result
+| SI-2
+
+| UC-10
+| Confirm sender/receiver compatibility
+| SI-6, SI-1
+
+| UC-11
+| Diagnose versions and unavailable features
+| SI-6, SI-4
+|===
+
+[#si-1]
+== SI-1: Optical Protocol Frame Format (Visual/Binary File Format & Broadcast Event)
+
+This interface defines the schema and sequencing of the QR frames flashed on screen by the Sender and decoded by the Receiver through its camera feed. It acts as the physical-layer protocol.
+
+=== Trigger and Preconditions
+* *Trigger*: the Sender clicks "Start Transfer" (while a valid text or file payload is entered and settings are configured), or a sweep block is initiated during calibration.
+* *Preconditions*:
+** App state: `SENDER_PREFLIGHT` or `CALIBRATING`.
+** Memory contains the loaded raw payload bytes.
+** SHA-256 has been pre-computed.
+** A unique random `transferID` has been generated _(width provisional)_.
+
+=== Input Payload Validation Rules & Constraints
+* Payload must be encapsulated as a continuous byte stream (UTF-8 bytes for text per `UC-01 BR-002`; exact file bytes per `UC-02 BR-002`).
+* Minimum size: 1 byte; empty payloads are rejected before start (`UC-01 BR-001`).
+* Maximum size: _(provisional)_ the PRD's aspirational targets top out near 1 MB; a larger in-memory cap may be chosen during the spike. Above the chosen cap, browser memory limits and QR encoding overhead degrade stability.
+
+=== Processing & Serialization Steps
+. The system shall partition the payload bytes into `K` source symbols of `L` bytes each _(the exact codec, `K`, and `L` are provisional pending the spike)_.
+. The system shall instantiate a permissively licensed fountain-style erasure coder (for example a Luby Transform or equivalent rateless code; the codec choice is deferred to the PRD's _Required Technical Discovery_) to generate encoding symbols dynamically from the `K` source blocks.
+. The system shall compute the SHA-256 over the full payload bytes and place it in the header (`UC-01 BR-003`, `UC-02 BR-003`).
+. The system shall construct periodic *Header Frames* and interleave them with *Data Frames* at the configured `headerInterval` _(default every 5th frame, provisional)_, so late joiners can read metadata (`UC-01 BR-011`).
+. The system shall compute a per-frame CRC-32 checksum so the receiver can reject corrupted frames early (`UC-04 BR-003`, `UC-05 BR-003`).
+. The system shall not normalize text or convert line endings (`UC-01 BR-004`), and shall carry file name and MIME metadata when available (`UC-02 BR-004`).
+
+=== Output: Frame Schemas (QR Barcode Contents)
+
+The JSON shown below is illustrative. The field set is normative, but the final serialization is _(provisional)_: to preserve scarce QR capacity, the wire format should prefer compact binary framing in QR byte mode over Base64-in-JSON. Header frames repeat throughout the stream so a receiver can join late (`UC-01 BR-011`, `UC-06`).
+
+==== 1. Header Frame Schema
+Header frames repeat throughout the stream to allow receiving devices to join mid-transfer.
+
+[source,json]
+----
+{
+  "t": "H",
+  "v": 1,
+  "id": 4294967295,
+  "pt": "text",
+  "sz": 10240,
+  "n": "config.txt",
+  "m": "text/plain",
+  "sym": 100,
+  "symSz": 128,
+  "h": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "fps": 10,
+  "ecc": "M",
+  "c": 4294967295
+}
+----
+
+[cols="1,2,1,3", options="header"]
+|===
+| Field | Name / Description | Type | Validation Rules / Range
+
+| `t`
+| Frame Type
+| String
+| Constant value `"H"` (Header)
+
+| `v`
+| Protocol Version
+| Integer
+| Matches current integer protocol version (exactly `1` for V1)
+
+| `id`
+| Transfer ID
+| Integer
+| Random unsigned 32-bit integer (`[1, 4294967295]`)
+
+| `pt`
+| Payload Type
+| String
+| Either `"text"` or `"file"`
+
+| `sz`
+| Payload Size (bytes)
+| Integer
+| Unsigned integer `[1, 10485760]` (up to 10MB)
+
+| `n`
+| File Name (metadata)
+| String
+| Max 255 chars, Unicode. Present when `pt == "file"`.
+
+| `m`
+| MIME Type (metadata)
+| String
+| Valid RFC 2045 format. Present when `pt == "file"` and available.
+
+| `sym`
+| Total Source Symbols (`K`)
+| Integer
+| Number of source blocks computed by the erasure coder, range `[1, 65535]` _(provisional)_
+
+| `symSz`
+| Symbol size (`L`)
+| Integer
+| Number of bytes per symbol, range `[16, 512]` _(provisional)_
+
+| `h`
+| Full Payload SHA-256 Hash
+| String
+| 64-character lowercase hexadecimal string
+
+| `fps`
+| Selected Frame Rate
+| Integer
+| Presets or custom values, range `[1, 30]`
+
+| `ecc`
+| QR Error Correction Level
+| String
+| One of `"L"` (Low), `"M"` (Medium), `"Q"` (Quartile), `"H"` (High)
+
+| `c`
+| Checksum
+| Integer
+| Unsigned 32-bit CRC-32 computed over the serialized frame bytes with `c` set to `0` (the receiver recomputes and compares)
+|===
+
+==== 2. Data / Symbol Frame Schema
+Data frames contain the actual erasure-coded payload blocks.
+
+[source,json]
+----
+{
+  "t": "D",
+  "v": 1,
+  "id": 4294967295,
+  "seq": 152,
+  "s": 98310,
+  "d": "SGVsbG8gV29ybGQ=",
+  "c": 12345678
+}
+----
+
+[cols="1,2,1,3", options="header"]
+|===
+| Field | Name / Description | Type | Validation Rules / Range
+
+| `t`
+| Frame Type
+| String
+| Constant value `"D"` (Data)
+
+| `v`
+| Protocol Version
+| Integer
+| Matches current integer protocol version (exactly `1` for V1)
+
+| `id`
+| Transfer ID
+| Integer
+| Must match the corresponding active Header Frame `id` (unsigned 32-bit)
+
+| `seq`
+| Frame Sequence Number
+| Integer
+| Output counter, range `[0, 2147483647]`
+
+| `s`
+| Fountain Code Seed/Index
+| Integer
+| Used by fountain decoding math to identify block combination, range `[0, 4294967295]`
+
+| `d`
+| Encoded Symbol Data
+| String
+| Base64-encoded representation of the erasure-coded symbol payload
+
+| `c`
+| Checksum
+| Integer
+| Unsigned 32-bit CRC-32 computed over the serialized frame bytes with `c` set to `0`, identical to the header-frame rule
+|===
+
+=== Error Handling & Recovery Hints
+* *Checksum Error*: if a decoded frame's CRC-32 does not match its `c` field, the frame shall be discarded immediately. No user-facing dialog is triggered; the camera keeps reading frames (frame-skipping resilience, `UC-04 BR-003`).
+* *Protocol Version Mismatch*: *if* a header frame's protocol version `v` does not match the receiver's, the system shall transition to the `BLOCKED_COMPATIBILITY` state, block reception, and output:
+*** *Code*: `ERR_PROTO_MISMATCH`
+*** *User Message*: "Incompatible transmission protocol. Sender version: {sender_v}, Receiver version: {receiver_v}."
+*** *Recovery Hint*: "Ensure both devices run the latest exfilqrate PWA. Refresh the page to update offline caches."
+* *Competing Transfer Conflict*: *if* a frame is decoded with a different `id` than the transfer in progress:
+*** *Scenario A (Transient/Noise)*: a few intermittent rogue frames shall be ignored (`UC-07 BR-002`).
+*** *Scenario B (Sustained)*: *if* the foreign ID persists (more than 3 consecutive frames), the system shall prompt the user:
+**** *Code*: `ERR_COMPETING_TRANSFER`
+**** *User Message*: "Another visual transfer is in the camera view."
+**** *Recovery Options*: "Switch to new transfer (current progress is set aside)" or "Continue current transfer (ignore other signal)".
+
+=== Non-Functional Performance Budget
+* *Frame Size*: each frame's serialized size should stay under 1,500 bytes _(provisional)_ to keep QR density low and decodability high.
+* *Render Timing*: a frame should render within one display refresh (about 16.6 ms at 60 Hz).
+* *Throughput Budget*:
+** _(All figures provisional, pending the spike and calibration.)_
+** Reliable preset: lower frame rate and QR version for difficult conditions.
+** Fast preset: higher frame rate and QR version for good lighting and camera conditions.
+** The PRD's aspirational benchmarks (10 KB in under 5 s; 1 MB in under 1 minute in good conditions) are targets, not v1 release gates.
+
+=== System Requirements (EARS Syntax)
+* `SYS-SI1-001`: *When* the Sender presses the Start Transfer button, the system *shall* generate a random 32-bit unsigned integer `transferID` and begin formatting frames.
+* `SYS-SI1-002`: *While* displaying the visual stream on the sender, the system *shall* interleave a Header Frame (`t == "H"`) every `N` frames, where `N` is the `headerInterval` setting, so late joiners can read metadata (`UC-01 BR-011`, `UC-06`).
+* `SYS-SI1-003`: *If* the Receiver decodes a frame whose CRC-32 checksum calculation fails, the system *shall* skip that frame and continue processing subsequent camera frames.
+* `SYS-SI1-004`: *If* the Receiver reads a Header frame containing a protocol version `v` that differs from its own local protocol version, the system *shall* block the receive sequence and present error `ERR_PROTO_MISMATCH`.
+* `SYS-SI1-005`: *If* the Receiver decodes sustained frames (at least 3 in a row) with a different `transferID` than the active session, the system *shall* prompt the user with a choice event and pause integration of the current transfer (`UC-07 BR-001`, `UC-07 BR-002`).
+* `SYS-SI1-006`: The system *shall* carry the SHA-256, payload type, size, and metadata in every repeated header frame so a late-joining receiver obtains complete metadata without a back-channel (`UC-01 BR-003`, `UC-06`).
+
+=== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Optical protocol frame integrity and headers
+
+  Scenario: Corrupted frame is rejected early
+    Given the receiver decodes a frame whose CRC-32 does not match its "c" field
+    When the frame is processed
+    Then the frame is discarded
+    And reconstruction progress is unaffected
+    And no error dialog is shown
+
+  Scenario: Protocol version mismatch blocks receiving
+    Given a decoded header carries protocol version 2
+    And the receiver protocol version is 1
+    When the header is validated
+    Then receiving is blocked with result ERR_PROTO_MISMATCH
+    And both observed versions are shown
+
+  Scenario: Repeated headers allow a late join
+    Given a transfer has been streaming for some time
+    When the receiver starts and decodes a repeated header frame
+    Then it reads the full transfer metadata
+    And it begins collecting without an accept step
+----
+
+[#si-2]
+== SI-2: Calibration Result Local Storage Format (Storage Schema)
+
+This interface defines the format, rules, and life-cycle validation of data stored locally in the browser sandbox (using localStorage) to reuse past calibration sweeps.
+
+=== Trigger and Preconditions
+* *Trigger Write*: when a calibration sweep completes successfully under xref:use-case-uc-08-find-reliable-qr-settings.adoc[UC-08], the system saves the recommended settings structure (`UC-08 BR-003`).
+* *Trigger Read*: when the user opens the Settings or Calibration view under xref:use-case-uc-09-reuse-last-calibration-result.adoc[UC-09], the system queries the store.
+* *Preconditions*:
+** Web Storage availability (`window.localStorage` is non-null and not blocked by private-browsing configurations).
+** At least one successful calibration sweep has been finalized in this browser runtime.
+
+=== Input/Write Validation & Constraints
+All entries must map to a strict schema of non-sensitive execution parameters. No user payload data or camera media buffers shall be written to local storage.
+
+=== Processing Rules
+. Upon write, the system shall record a timestamp and only the allowed non-sensitive fields; it shall never store payload content, real transfer metadata, or camera frames (`UC-08 BR-007`, `UC-09 BR-004`).
+. Upon read, the system shall parse the stored JSON and compare the stored protocol version against the current *protocol* version (an integer, distinct from the semantic app version).
+. *If* the stored protocol version does not match the current protocol version exactly, the system *shall* treat the result as expired, delete the key, and suggest re-running calibration (`UC-09 BR-002`).
+. Reusing a stored result is display-only; the system shall not automatically configure the sender (`UC-09 BR-005`).
+
+=== Output: Stored JSON Schema
+Key in localStorage: `exfilqrate_calibration_v1`
+
+[source,json]
+----
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExfilqrateCalibrationResult",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "timestamp": {
+      "type": "integer",
+      "description": "UNIX timestamp of calibration completion (milliseconds)"
+    },
+    "deviceLabel": {
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "enum": ["QR"]
+    },
+    "frameRate": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "eccLevel": {
+      "type": "string",
+      "enum": ["L", "M", "Q", "H"]
+    },
+    "symbolDensity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+    },
+    "measuredDecodeRate": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "estimatedThroughputBps": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "recommendedPreset": {
+      "type": "string",
+      "enum": ["Reliable", "Balanced", "Fast", "Maximum", "Custom"]
+    }
+  },
+  "required": [
+    "v",
+    "timestamp",
+    "format",
+    "frameRate",
+    "eccLevel",
+    "symbolDensity",
+    "measuredDecodeRate",
+    "estimatedThroughputBps",
+    "recommendedPreset"
+  ],
+  "additionalProperties": false
+}
+----
+
+=== Error Handling & Recovery Hints
+* *Parse Exception*: if the store returns malformed JSON or invalid schema values:
+** *Action*: delete the record with key `exfilqrate_calibration_v1`.
+** *User Guidance*: silent recovery — the PWA behaves as if no result exists and offers to run calibration (`UC-09 BR-001`).
+* *Storage quota exceeded*: if writing throws a `DOMException` (for example `QuotaExceededError`):
+** *Action*: log a debug warning and continue.
+** *Recovery Hint*: treat calibration storage as optional; the system shall permit transfers using default presets (`ERR_STORAGE_UNAVAILABLE`).
+
+=== Non-Functional Performance Budget
+* *Storage Footprint*: the stored object should occupy less than 2 KB _(provisional)_.
+* *Access Latency*: read and write operations should complete in under 5 ms.
+
+=== System Requirements (EARS Syntax)
+* `SYS-SI2-001`: *While* the calibration view is open, *if* a stored result is retrieved, the system *shall* display the recommended preset and its metadata (`UC-09 BR-001`).
+* `SYS-SI2-002`: *When* the system reads a stored result, *if* the stored protocol version differs from the current protocol version, the system *shall* delete the item and prompt a re-run (`UC-09 BR-002`).
+* `SYS-SI2-003`: The system *shall* prevent the serialization or saving of any payload content, MIME descriptors, real transfer metadata, or captured image buffers to local storage (`UC-08 BR-007`, `UC-09 BR-004`).
+
+=== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Reuse and expiry of stored calibration results
+
+  Scenario: Valid stored result is offered
+    Given a calibration result is stored
+    And its protocol version matches the current protocol version
+    When the user opens calibration
+    Then the recommended preset and its metadata are shown
+
+  Scenario: Expired result on protocol change
+    Given a stored result whose protocol version differs from the current one
+    When the store is read
+    Then the result is deleted with state ERR_CALIBRATION_EXPIRED
+    And the user is prompted to re-run calibration
+
+  Scenario: No sensitive data persisted
+    When a calibration result is written
+    Then no payload content, transfer metadata, or camera frames are stored
+----
+
+[#si-3]
+== SI-3: File System and Clipboard Integration API (Web API Interfaces: File, Download, Clipboard)
+
+This interface defines the integration between the browser's execution sandbox and the host operating system's filesystem and clipboard environments.
+
+=== Trigger and Preconditions
+* *Trigger Input (Sender)*: the Sender drops a file onto the PWA viewport, or chooses a file via `<input type="file">`.
+* *Trigger Output (Receiver)*: the Receiver clicks "Copy", "Save", or "Download" after verification.
+* *Preconditions (Sender Input)*:
+** The browser supports the File and FileReader APIs.
+* *Preconditions (Receiver Output)*:
+** The byte stream has been fully reconstructed by the erasure-coding layer.
+** The recomputed SHA-256 matches the header hash exactly (`VERIFIED` state, `UC-04 BR-002`, `UC-05 BR-002`).
+
+=== Input Format & Validation Rules
+* *Text Input (Sender)*: unnormalized Unicode; no line-ending conversion (`UC-01 BR-004`). Large buffers must not freeze the UI thread.
+* *File Input (Sender)*: raw bytes from the `File` object, preserved exactly (`UC-02 BR-002`).
+* *Validation (Receiver Output)*: `SHA-256(reconstructedPayload) == expectedSHA256`.
+
+=== Processing Details
+. *If* the user starts a text copy operation, the system shall use the Clipboard API (`navigator.clipboard.writeText`) to place the verified read-only text on the clipboard. Copy stays disabled until verification succeeds and nothing is auto-saved (`UC-04 BR-004`).
+. *If* the user starts a file download:
+** The system shall create an in-memory browser `Blob` object from the reconstituted raw arrays.
+** The system shall register a browser resource URL via `URL.createObjectURL(blob)`.
+** The system shall insert a hidden DOM anchor element (`a[download]`) referencing the ObjectURL, populate the `download` attribute with the suggested original file name subject to browser or OS sanitization (`UC-05 BR-006`), and trigger a programmatic `.click()` in response to the user's explicit action (the app never auto-saves, `UC-05 BR-004`).
+** The system shall immediately clean up the registered browser resource via `URL.revokeObjectURL(url)` in a deferred block to prevent client browser memory leaks.
+
+=== Output Formats
+* *Clipboard format*: unescaped UTF-8 plain text.
+* *File format*: exact reconstructed bytes matching the sender's file (verified).
+
+=== Error Handling & Recovery Hints
+* *Verification Failure (Hash Mismatch)*:
+** *Trigger*: the reconstructed payload's SHA-256 does not match the header hash.
+** *Action*: block delivery; offer no Copy, Save, or Download (`UC-04 BR-004`, `UC-05 BR-004`).
+*** *Code*: `ERR_HASH_MISMATCH`
+*** *User Message*: "Integrity check failed. The reconstructed payload does not match the original hash."
+*** *Recovery Hint*: "Restart the transfer under better lighting, or move the camera closer to the sender's screen to reduce loss."
+* *Filesystem Sanitization*:
+** *Trigger*: the suggested file name contains characters invalid on the host OS (for example `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`, `\|`).
+** *Action*: the PWA sanitizes illegal characters to dashes and lets the host OS finalize the name (`UC-05 BR-006`).
+
+=== Non-Functional Performance Budget
+* *Hash Computation Latency*: SHA-256 over the payload shall run asynchronously via Web Crypto so it does not block the UI thread _(target under 300 ms for the provisional maximum payload size)_.
+* *Memory Management*: Object URLs and in-memory payload buffers must be released on page unload, reset, or "New Transfer".
+
+=== System Requirements (EARS Syntax)
+* `SYS-SI3-001`: *If* reconstruction completes and the computed hash matches the header hash, the system *shall* enter the `VERIFIED` state and enable the Copy, Save, and Download controls (`UC-04 BR-004`, `UC-05 BR-004`).
+* `SYS-SI3-002`: *If* the computed SHA-256 does not match the header hash, the system *shall* block Copy, Save, and Download and report `ERR_HASH_MISMATCH` (`UC-04 BR-002`, `UC-05 BR-002`).
+* `SYS-SI3-003`: *When* the user clicks "Download", the system *shall* trigger the browser download using a programmatic anchor targeting a temporary, revocable Object URL (`UC-05 BR-006`).
+* `SYS-SI3-004`: *When* a "New Transfer" event is initiated, the system *shall* revoke all active Object URLs and overwrite the in-memory payload buffers (`UC-04 BR-005`, `UC-05 BR-004`).
+
+=== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Verified delivery via clipboard and download
+
+  Scenario: Delivery enabled only after verification
+    Given a payload has been reconstructed
+    When the computed SHA-256 matches the header hash
+    Then the state becomes VERIFIED
+    And Copy, Save, and Download actions are enabled
+
+  Scenario: Hash mismatch blocks delivery
+    Given a payload has been reconstructed
+    When the computed SHA-256 does not match the header hash
+    Then result ERR_HASH_MISMATCH is reported
+    And Copy, Save, and Download remain disabled
+
+  Scenario: No auto-save
+    Given a payload has been verified
+    Then nothing is saved or downloaded until the user acts explicitly
+----
+
+[#si-4]
+== SI-4: Camera Stream Capture Web Device Sensor Interface (User Media Input Sensor Events)
+
+This interface defines the technical boundaries through which the exfilqrate receiver accesses device camera feeds and samples individual video frames.
+
+=== Trigger and Preconditions
+* *Trigger*: the user starts Receiver mode or the calibration sweep.
+* *Preconditions*:
+** The browser supports the MediaDevices API and canvas frame capture.
+** A camera device is available and unblocked.
+
+=== Input MediaStream Constraints Schema
+The system requests camera access via a strict constraints specification intended to maximize frame rate and close-up focus:
+
+[source,javascript]
+----
+const cameraConstraints = {
+  audio: false,
+  video: {
+    facingMode: "environment", // Request the back camera on mobile devices
+    width: { ideal: 1280, min: 640 },
+    height: { ideal: 720, min: 480 },
+    frameRate: { ideal: 30, min: 15 }
+  }
+};
+----
+
+=== Processing Details
+. The system shall request access to the media hardware using `navigator.mediaDevices.getUserMedia(cameraConstraints)`. Receiving is impossible until camera access is granted, and no upload or recorded-media fallback is offered (`UC-04 BR-006`, `UC-05 BR-007`).
+. The system shall attach the returned `MediaStream` to a hidden `<video>` element.
+. The system shall run an asynchronous capture loop (using `requestAnimationFrame` or a canvas poll interval).
+. On each loop iteration, the system shall draw the current `<video>` frame into an offscreen 2D canvas context.
+. The system shall pass the pixel matrix to the barcode reader for localization and decoding, and begin collecting automatically with no accept step (`UC-04 BR-001`, `UC-05 BR-001`).
+
+=== Output: Frame Samples Struct
+For each scheduled sampling event, the barcode reader outputs:
+
+[source,typescript]
+----
+interface BarcodeScanSample {
+  success: boolean;       // True if a coordinate block matches a QR geometry
+  binaryData?: Uint8Array; // If decoded, array of raw frame bytes
+  errorMessage?: string;   // Decoding error reference if geometry matches but read fails
+}
+----
+
+=== Error Handling & Recovery Hints
+* *Camera Access Denied*:
+** *Trigger*: the browser or OS rejects the camera permission request, or the device is blocked.
+** *Action*: block the receiver UI and show recovery details; no upload fallback exists (`UC-04 BR-006`, `UC-05 BR-007`).
+*** *Code*: `ERR_CAMERA_ACCESS_DENIED`
+*** *User Message*: "Camera access is missing, blocked, or unsupported."
+*** *Recovery Hint*: "Camera access is required to receive. Update this site's camera permission, ensure no other app is using the camera, and try again."
+* *Hardware Not Found*:
+** *Trigger*: no camera device is available.
+*** *Code*: `ERR_CAMERA_NOT_FOUND`
+*** *User Message*: "No camera hardware detected on this device."
+*** *Recovery Hint*: "Connect a camera to continue. No upload or recorded-media fallback exists in v1."
+
+=== Non-Functional Performance Budget
+* *Acquisition Loop Latency*: each cycle — sampling a frame, drawing to the 2D canvas, and running barcode localization — should average under 33 ms _(provisional)_ to keep the preview responsive.
+* *Thermal and Power Budget*: *while* scanning in Receiver mode, the loop *shall* pause automatically after 5 minutes _(provisional)_ with no decoded header, to limit thermal throttling and battery drain.
+
+=== System Requirements (EARS Syntax)
+* `SYS-SI4-001`: *When* the user activates Receiver mode, the system *shall* request the camera from the MediaDevices subsystem using back-facing (environment) constraints.
+* `SYS-SI4-002`: *If* the user denies camera authorization or the request fails, the system *shall* halt receiver initialization and show recovery instructions under `ERR_CAMERA_ACCESS_DENIED` (`UC-04 BR-006`).
+* `SYS-SI4-003`: *While* the scan loop is active, the system *shall* render input frames to an offscreen canvas context for decoding.
+* `SYS-SI4-004`: *If* the scan loop runs longer than 5 minutes _(provisional)_ without a compatible header, the system *shall* show a warning and pause polling.
+
+=== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Camera capture and access
+
+  Scenario: Camera access denied
+    Given the user is in Receiver mode
+    When camera permission is denied
+    Then receiving is halted with result ERR_CAMERA_ACCESS_DENIED
+    And recovery instructions are shown
+    And no upload fallback is offered
+
+  Scenario: Automatic collection on decode
+    Given camera access is granted
+    When the loop decodes compatible transfer frames
+    Then collection starts automatically with no accept step
+----
+
+[#si-5]
+== SI-5: Transfer Lifecycle and Session-State Events (Event Interface)
+
+This interface defines the in-memory transfer state machine and the events that drive it: start, restart under a new ID, join-in-progress, competing-transfer arbitration, progress and ETA, and reset. No transfer state is ever persisted (`UC-01 BR-008`, `UC-04 BR-005`).
+
+=== Trigger and Preconditions
+
+* *Triggers*: Start, Stop, Abort, New Transfer, page reload/PWA restart, or decode of a header with a new `transferID` during an active receive.
+* *Preconditions*: the app is running; for receive-side events, a camera session is active (SI-4).
+
+=== Input: Events and Constraints
+
+[cols="2,2,3", options="header"]
+|===
+| Event | Payload | Constraints / Validation
+
+| `START_TRANSFER`
+| settings, payload reference
+| Payload non-empty; a fresh random `transferID` is issued (`UC-01 BR-010`).
+
+| `ABORT_RESTART`
+| none
+| The old attempt is abandoned and a *new* `transferID` is issued for the restart (`UC-03`).
+
+| `NEW_TRANSFER` / `RESET`
+| none
+| Clears payload and all in-memory state; nothing persists (`UC-01 BR-008`).
+
+| `COMPETING_ID_SEEN`
+| observed `transferID`
+| Brief incidental frames must not discard progress; only a sustained, repeated foreign ID yields a choice (`UC-07 BR-001`, `UC-07 BR-002`).
+
+| `PROGRESS_TICK`
+| decoded/reconstructed symbol counts
+| Drives progress and ETA; receiver ETA uses observed decode rate (`UC-04`, `UC-05`).
+|===
+
+=== Processing
+
+. *When* `START_TRANSFER` fires, the system shall generate a random `transferID` with sufficient entropy to avoid accidental collision (`UC-01 BR-010`, `UC-07 BR-006`) and shall show the rapid-flashing note without implying confidentiality (`UC-01 BR-012`).
+. *When* `ABORT_RESTART` fires, the system shall discard the current stream and issue a new `transferID` for the restarted transfer (`UC-03`).
+. *While* receiving, *if* a sustained foreign `transferID` is observed, the system shall offer a continue-or-switch choice; switching sets the current progress aside rather than merging streams (`UC-07 BR-003`).
+. *While* transferring, the system shall report progress and ETA; the sender estimate is theoretical, the receiver estimate is observed (`UC-04`, `UC-05`).
+. *When* `NEW_TRANSFER`, reload, or PWA restart occurs, the system shall reset all in-memory transfer state (`UC-01 BR-008`, `UC-04 BR-005`).
+
+=== Output: Progress Representations
+
+* *Text transfer*: a provisional partial-text preview with placeholders for missing byte ranges; Copy stays disabled until verification (`UC-04 BR-004`).
+* *File/binary transfer*: a color-coded progress grid — grey (missing), blue (directly received source symbols), green (reconstructed symbols); a non-systematic coding mode may degrade the grid to grey/green only (`UC-05 BR-005`).
+* *Competing-transfer choice*: a prompt offering "Continue current transfer" or "Switch" (`ERR_COMPETING_TRANSFER`).
+
+=== Error Responses and Edge Cases
+
+* *Brief foreign frames*: ignored; no choice is presented and progress is preserved (`UC-07 BR-002`).
+* *Switch target protocol mismatch*: the switch is blocked and explained rather than offered normally (`UC-07 BR-004`); see SI-6.
+
+=== Non-Functional Budget, Rate Limits, and Timeouts
+
+* *Long-transfer warning*: *if* the estimate exceeds 1 minute, the system warns the user before or during transfer (`UC-01 BR-007`, `UC-04 BR-008`).
+* *Completion reminder*: about 20% past the estimated finish time, the sender shows an unobtrusive reminder that the receiver may be done and that only the receiver can confirm success.
+* *Competing-transfer debounce*: a foreign `transferID` must persist for at least 3 decoded frames _(provisional)_ before a choice is offered.
+
+=== System Requirements (EARS Syntax)
+
+* `SYS-SI5-001`: *When* the user aborts and restarts a transfer, the system *shall* issue a new random `transferID` distinct from the aborted one (`UC-03`).
+* `SYS-SI5-002`: *If* brief foreign-transfer frames appear, the system *shall not* discard the current transfer's progress (`UC-07 BR-002`).
+* `SYS-SI5-003`: *While* a file transfer is in progress, the system *shall* render a grey/blue/green progress grid reflecting missing, directly received, and reconstructed symbols (`UC-05 BR-005`).
+* `SYS-SI5-004`: *If* the estimated remaining time exceeds 1 minute, the system *shall* warn the user (`UC-01 BR-007`).
+* `SYS-SI5-005`: *When* about 20% of the estimated duration elapses past the estimated finish, the system *shall* show a non-committal "receiver may be done" reminder to the sender.
+* `SYS-SI5-006`: *When* a New Transfer, reload, or PWA restart occurs, the system *shall* reset all in-memory transfer state and persist nothing (`UC-01 BR-008`).
+
+=== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Transfer lifecycle and session state
+
+  Scenario: Restart issues a new transfer ID
+    Given a transfer with ID "A" is streaming
+    When the sender aborts and restarts
+    Then a new transfer ID different from "A" is issued
+
+  Scenario: Brief stray frames do not discard progress
+    Given the receiver is collecting transfer "A"
+    When a few frames with ID "B" appear briefly and stop
+    Then transfer "A" progress is preserved
+    And no choice is presented
+
+  Scenario: Reload resets state
+    Given a transfer is in progress
+    When the user reloads the app
+    Then all in-memory transfer state is reset
+    And nothing is persisted
+----
+
+[#si-6]
+== SI-6: Compatibility and Diagnostics Interface (Query and Event)
+
+This interface defines protocol-compatibility evaluation and the About/Diagnostics report, including the non-blocking PWA update event. App version (semantic) and protocol version (integer) are represented separately (`UC-11 BR-001`).
+
+=== Trigger and Preconditions
+
+* *Triggers*: the user opens About/Diagnostics; the receiver reads a header carrying a protocol version; the runtime signals a newer app version.
+* *Preconditions*: the app knows its own app version and protocol version.
+
+=== Input and Validation
+
+* Own protocol version: a single integer (`UC-10 BR-001`).
+* Counterpart protocol version: read from a header, or `unknown` until a header is read (`UC-10 BR-005`).
+* Capability probes: camera access, required Web APIs, QR support, JAB (always disabled/future in v1).
+
+=== Processing
+
+. The system shall compare the two integer protocol versions for exact equality (`UC-10 BR-002`).
+. *If* they match, the transfer is allowed even when app versions differ (`UC-10 BR-003`).
+. *If* they differ, the system shall block receiving and explain both observed versions (`UC-10 BR-002`).
+. *If* the sender selected a feature the receiver lacks, the system shall tell the user which compatible sender settings to choose (`UC-10 BR-004`).
+. *If* a capability is unavailable, the system shall explain the state and, where possible, the recovery action (`UC-10 BR-006`, `UC-11 BR-004`).
+. Offline caching shall never obscure a version mismatch (`UC-10 BR-007`, `UC-11 BR-002`).
+
+=== Output: Diagnostics Report Schema
+
+[source,json]
+----
+{
+  "appVersion": "1.4.2",
+  "protocolVersion": 1,
+  "counterpartProtocolVersion": 1,
+  "compatible": true,
+  "capabilities": {
+    "camera": "granted",
+    "webApis": "available",
+    "qr": "available",
+    "jab": "disabled_future"
+  },
+  "updateAvailable": false
+}
+----
+
+* `appVersion`: semantic version string (`UC-11 BR-001`).
+* `protocolVersion`: single integer, shown separately from `appVersion`.
+* `compatible`: `true` only on exact protocol-version match.
+* `jab`: always `"disabled_future"` in v1, with an explanation (`UC-11 BR-003`).
+
+=== Error Responses and Recovery Hints
+
+* *Protocol mismatch*: `ERR_PROTO_MISMATCH` — "Both devices need a matching protocol version (sender {a}, receiver {b})." Recovery: update the older device's PWA and refresh to clear a stale offline cache.
+* *Unavailable feature*: `ERR_UNSUPPORTED_FORMAT` or a capability-specific message explaining the state and recovery (`UC-11 BR-004`).
+
+=== Non-Functional Budget and Timeouts
+
+* Diagnostics rendering shall not block or interrupt an active transfer (`UC-11 BR-005`).
+* The update offer shall be non-blocking; the app shall not interrupt an active transfer to apply it (`UC-11 BR-005`).
+
+=== System Requirements (EARS Syntax)
+
+* `SYS-SI6-001`: The system *shall* display the app version (semantic) and protocol version (integer) separately in an About/Diagnostics area (`UC-11 BR-001`).
+* `SYS-SI6-002`: *If* the sender and receiver protocol versions are not exactly equal, the system *shall* block receiving and explain both observed versions (`UC-10 BR-002`).
+* `SYS-SI6-003`: *While* app versions differ but protocol versions match, the system *shall* allow the transfer (`UC-10 BR-003`).
+* `SYS-SI6-004`: *When* a newer app version is available, the system *shall* offer a non-blocking update and *shall not* interrupt an active transfer (`UC-11 BR-005`).
+* `SYS-SI6-005`: The system *shall* show JAB as disabled with a note that it will arrive in a later version (`UC-11 BR-003`).
+
+=== Acceptance Criteria (Gherkin)
+
+[source,gherkin]
+----
+Feature: Compatibility and diagnostics
+
+  Scenario: Matching protocol versions are compatible
+    Given the sender protocol version equals the receiver protocol version
+    When the versions are compared
+    Then the devices are reported compatible
+
+  Scenario: App version differs but protocol matches
+    Given the app versions differ
+    And the protocol versions are equal
+    When compatibility is evaluated
+    Then the transfer is allowed
+
+  Scenario: Non-blocking update during transfer
+    Given a transfer is active
+    When a newer app version becomes available
+    Then a non-blocking update is offered
+    And the active transfer is not interrupted
+----
