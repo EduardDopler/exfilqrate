@@ -148,6 +148,10 @@ Required presets:
 * Fast: favors throughput under good lighting and camera conditions.
 * Maximum: highest supported QR settings, clearly marked as demanding.
 
+The PRD defines preset intent only. Exact QR capacities, frame rates, and ECC
+mappings must be set after QR library selection and calibration testing, then
+documented before the preset UI is implemented.
+
 Manual settings must be hidden until the user chooses Manual settings.
 
 Manual basic settings:
@@ -321,6 +325,20 @@ Other file delivery:
 * The app must also expose the app version so users can diagnose stale offline
   PWA caches.
 
+=== App and Protocol Versioning
+
+* The app version and protocol version must be represented separately.
+* The app version should use semantic versioning.
+* The protocol version must use a single integer compatibility version.
+* Sender and receiver app versions may differ as long as their protocol versions
+  match exactly.
+* Protocol version mismatch must block receiving and explain both observed
+  protocol versions.
+* The app must show both app version and protocol version in an About or
+  Diagnostics area.
+* If the PWA detects that a newer app version is available, it should offer a
+  non-blocking update action and must not interrupt an active transfer.
+
 === Frame Model
 
 Each frame must include enough information for the receiver to validate and place
@@ -467,6 +485,32 @@ possible, the user action needed to recover.
 * Barcode, camera, PWA, and erasure-coding dependencies must be reviewed for
   license compatibility before adoption.
 
+== Required Technical Discovery
+
+Before v1 implementation begins, the project must complete and document a
+technical spike for the QR and fountain-coding stack.
+
+The spike must decide:
+
+* Whether to adopt or build the fountain-code implementation.
+* Which QR encoder and decoder libraries to use.
+* The initial QR capacities, frame rates, and ECC mappings for Reliable,
+  Balanced, Fast, and Maximum presets.
+
+The spike must evaluate:
+
+* License compatibility with the dependency policy.
+* Browser compatibility, including Chromium support and Safari best effort.
+* Offline PWA compatibility.
+* TypeScript or WASM integration cost.
+* Decoder performance risk for live camera use.
+* Fountain-code behavior with missing, duplicate, and out-of-order symbols.
+* Progress-grid support for directly received and reconstructed symbols.
+
+The spike output must be a short decision record that names the selected
+libraries or build approach, records rejected alternatives, and states any
+remaining implementation risks.
+
 == Testing and Release Gates
 
 === Automated Tests
@@ -488,6 +532,20 @@ v1 requires automated transfer-pipeline tests covering:
 === Recorded Video Fixtures
 
 Recorded video fixture tests are v1 release gates.
+
+Fixtures must be short MP4 or WebM videos captured from the official manual
+smoke setup or an equivalent documented setup. Fixtures may be committed to the
+repository or stored as test fixtures in project-managed artifact storage.
+
+Each recorded fixture must document:
+
+* Payload type and payload description.
+* Expected result.
+* Expected SHA-256 hash when applicable.
+* Sender settings.
+* App version and protocol version.
+* Sender and receiver device/browser details.
+* Lighting and capture conditions.
 
 Minimum required fixture set:
 
@@ -523,14 +581,3 @@ The manual checklist must verify:
 
 Safari or iOS Safari results may be recorded as best-effort observations, but are
 not required pass/fail gates for v1.
-
-== Open Questions
-
-* Which fountain-code implementation will be used or built?
-* Which QR encoder and decoder libraries satisfy the browser performance and
-  license requirements?
-* What exact QR capacities, frame rates, and ECC mappings define the initial
-  Reliable, Balanced, Fast, and Maximum presets?
-* What exact recorded video fixture format and capture procedure will be used in
-  CI?
-* How will app versioning be represented alongside protocol versioning?
