@@ -1,0 +1,499 @@
+= Supplementary Specification: Entity Model
+:toc:
+:toclevels: 3
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc`, `actor-goal-list.adoc`, and use cases UC-01
+through UC-11.
+
+== Purpose
+
+This document names the domain entities that the use cases imply, their
+attributes, the relationships between them, and the constraints that hold
+regardless of any single interaction. It is the shared data vocabulary for the
+Interface Contracts, State Machines, and Validation Rules specifications.
+
+The model describes the domain, not a storage schema. Almost all entities live in
+memory only and are discarded on reload; only the `CalibrationResult` is
+persisted, and only within the limits stated below.
+
+== Ubiquitous Language
+
+* *Transfer* — one attempt to move exactly one payload from a sender to a
+  receiver, identified by a random transfer ID.
+* *Payload* — the single unit of user data a transfer carries: either text or one
+  file.
+* *Header* — the self-describing summary of a transfer, repeated throughout the
+  stream so a receiver can join late.
+* *Frame* — one on-screen barcode, either a header frame or a data frame.
+* *Symbol* — a unit produced by the erasure-coding layer: a source symbol carries
+  original payload data; a repair symbol reconstructs missing data.
+* *Sender settings* — the barcode configuration chosen from a preset or set
+  manually.
+* *Receive session* — the receiver-side state of collecting, reconstructing, and
+  verifying one transfer.
+* *Calibration result* — a stored recommendation of reliable QR settings for a
+  device pair.
+
+== Entities
+
+=== Transfer
+
+The aggregate root on the sender side. Holds one payload, one settings
+configuration, and the identity carried in every frame.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| transferId | string (random) | Unique per attempt; high entropy; a restart
+  issues a new value. Distinct from any aborted ID.
+| protocolVersion | integer | Single integer compatibility version.
+| payloadType | enum {Text, File} | Exactly one payload per transfer.
+| byteSize | integer (bytes) | Size of the full payload bytes.
+| expectedHash | string (SHA-256 hex) | Computed over the full payload bytes.
+| totalSourceSymbols | integer | Total source-symbol count needed for progress.
+| status | enum | See the Transfer state machine.
+| createdAt | timestamp | In-memory only.
+|===
+
+=== Payload (abstract)
+
+The user data a transfer carries. Specialized as `TextPayload` or `FilePayload`.
+A transfer references exactly one payload.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| byteSize | integer (bytes) | Length of the payload bytes.
+| sha256 | string (SHA-256 hex) | Same value carried in `Transfer.expectedHash`.
+|===
+
+==== TextPayload
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| bytes | binary | The entered Unicode text encoded as UTF-8, with no app-level
+  normalization and no line-ending conversion.
+| characterCount | integer | Count of Unicode characters, for review display.
+|===
+
+==== FilePayload
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| bytes | binary | The selected file bytes, preserved exactly, byte for byte.
+| fileName | string (Unicode) \| null | Original name when available; treated as
+  metadata; may be sanitized later by the OS during save.
+| mimeType | string \| null | Original MIME type when available.
+|===
+
+=== SenderSettings
+
+The barcode configuration for a transfer. Populated from a preset or set
+manually; any deviation from a preset becomes `Custom`.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| preset | enum {Reliable, Balanced, Fast, Maximum, Custom} | Default Balanced;
+  becomes Custom on any manual deviation.
+| barcodeFormat | enum {QR, JAB} | QR is the only enabled format in v1; JAB is
+  visible but disabled.
+| frameRate | number (fps) | Basic manual setting.
+| eccLevel | enum | QR error-correction level. Advanced setting.
+| densityLevel | enum \| number | Symbol or density level. Advanced setting.
+| headerRepeatInterval | integer | Frames between repeated headers. Advanced.
+| redundancyTarget | number | Coding overhead or redundancy target. Advanced.
+| chunkSize | integer (bytes) | Source-symbol or chunk size. Advanced.
+|===
+
+=== Header
+
+The self-describing summary of a transfer, repeated throughout the stream. Its
+fields mirror the transfer and the payload metadata needed to reconstruct and
+verify without a back-channel.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| transferId | string | Matches the transfer.
+| protocolVersion | integer | Matches the transfer.
+| payloadType | enum {Text, File} |
+| byteSize | integer | Full payload byte size.
+| textMetadata | object \| null | Present for text payloads.
+| fileMetadata | object \| null | File name and MIME type when available.
+| totalSourceSymbols | integer | For progress and reconstruction.
+| expectedHash | string (SHA-256 hex) |
+| senderSettings | SenderSettings (subset) | Settings needed for compatibility
+  and display.
+|===
+
+=== Frame (abstract)
+
+One on-screen barcode. Every frame carries enough information for the receiver to
+validate and place data without a back-channel. Specialized as `HeaderFrame` or
+`DataFrame`.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| protocolVersion | integer |
+| transferId | string |
+| sequenceMarker | integer | Frame or sequence marker.
+| frameType | enum {Header, Data} |
+| checksum | string | Per-frame checksum used to reject corrupted frames early.
+|===
+
+==== HeaderFrame
+
+Carries a `Header`. Repeated throughout the stream at `headerRepeatInterval`.
+
+==== DataFrame
+
+Carries one or more encoded symbols.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| blockId | integer | Block or symbol identifier the coding layer needs.
+| encodedSymbol | binary | The encoded symbol payload.
+|===
+
+=== Symbol
+
+A unit of the erasure-coding layer, tracked receiver-side to drive progress and
+the binary grid.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| symbolId | integer | Position or identifier within the transfer.
+| kind | enum {Source, Repair} | Source symbols may be placed directly; repair
+  symbols reconstruct missing data.
+| status | enum {Missing, Received, Reconstructed} | Drives grid colours: grey =
+  Missing, blue = Received source, green = Reconstructed.
+|===
+
+=== ReceiveSession
+
+The aggregate root on the receiver side. Tracks the collection, reconstruction,
+and verification of one transfer.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| currentTransferId | string \| null | The transfer being collected.
+| observedHeader | Header \| null | Set once a header is readable.
+| collectedSymbols | Symbol[] | Symbols received or reconstructed so far.
+| decodeRate | number (symbols/s) | Observed rate; drives ETA and stall/guidance.
+| percentComplete | number | Derived progress.
+| status | enum | See the ReceiveSession state machine.
+| computedHash | string \| null | SHA-256 over reconstructed bytes; compared with
+  the header hash.
+| competingTransferId | string \| null | A sustained, repeated foreign transfer ID
+  that triggers a competing-transfer conflict.
+|===
+
+=== CalibrationRun
+
+A sweep across presets, frame rates, and ECC levels on a sender/receiver pair.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| protocolVersion | integer | Current protocol version.
+| barcodeFormat | enum {QR} | QR-only in v1; JAB shown as unavailable.
+| sweptConfigurations | ConfigurationMeasurement[] | One measurement per swept
+  tuple.
+| status | enum | See the CalibrationRun state machine.
+| recommendation | CalibrationResult \| null | Produced only on completion.
+|===
+
+==== ConfigurationMeasurement
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| frameRate | number (fps) |
+| eccLevel | enum |
+| densityLevel | enum \| number |
+| measuredDecodeRate | number | Correct-decode rate.
+| estimatedThroughput | number | Effective goodput.
+|===
+
+=== CalibrationResult
+
+The one entity that may be persisted locally. Its stored fields are restricted to
+an allowlist and it expires only when the protocol version changes.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| timestamp | timestamp | When calibration was run.
+| deviceLabel | string \| null | Browser or device label if available.
+| protocolVersion | integer | Governs expiry: a mismatch marks the result expired.
+| barcodeFormat | enum {QR} |
+| frameRate | number (fps) |
+| eccLevel | enum |
+| densityLevel | enum \| number |
+| measuredDecodeRate | number |
+| estimatedThroughput | number |
+| recommendedPreset | enum \| null | A preset name when the recommendation matches
+  one.
+| recommendedSettings | SenderSettings (subset) \| null | The explicit tuple when
+  no preset matches.
+|===
+
+Storage must never include payload content, real transfer metadata, camera
+frames, recorded camera content, or decoded real-transfer content.
+
+=== VersionInfo
+
+The diagnostics view of identity, shown in the About or Diagnostics area.
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| appVersion | string (semver) | Semantic app version.
+| protocolVersion | integer | Single integer compatibility version, separate from
+  the app version.
+| capabilities | CapabilityState[] | State of camera, required Web APIs, QR, and
+  JAB.
+|===
+
+==== CapabilityState
+
+[cols="2,2,4", options="header"]
+|===
+| Attribute | Type | Notes
+
+| capability | enum {Camera, WebAPIs, QR, JAB} |
+| available | boolean | JAB is always unavailable in v1.
+| explanation | string \| null | Reason and, if possible, recovery action when
+  unavailable.
+|===
+
+== Relationships
+
+* A `Transfer` *has exactly one* `Payload` (`TextPayload` or `FilePayload`).
+* A `Transfer` *has exactly one* `SenderSettings`.
+* A `Transfer` *is summarized by exactly one* `Header` (repeated as many
+  `HeaderFrame` instances).
+* A `Transfer` *emits many* `Frame` instances (`HeaderFrame` and `DataFrame`).
+* A `DataFrame` *carries one or more* `Symbol` instances.
+* A `Payload` *is decomposed into many* source `Symbol` instances by the coding
+  layer.
+* A `ReceiveSession` *collects many* `Symbol` instances *for one* `Transfer`
+  (referenced by `currentTransferId`), and *reconstructs one* `Payload`.
+* A `CalibrationRun` *produces zero or one* `CalibrationResult` (only on
+  completion).
+* `VersionInfo` *aggregates many* `CapabilityState` instances.
+
+== Constraints
+
+* *C-01* — A transfer carries exactly one payload: exactly one of `TextPayload`
+  or `FilePayload` is present.
+* *C-02* — `Transfer.expectedHash`, `Payload.sha256`, and `Header.expectedHash`
+  are the same value for a given transfer.
+* *C-03* — `transferId` is unique per attempt and distinct from any aborted ID of
+  the same session.
+* *C-04* — `protocolVersion` is equal across a `Transfer`, its `Header`, and all
+  its `Frame` instances.
+* *C-05* — When `SenderSettings.preset` is not `Custom`, every setting equals that
+  preset's defined values; any deviation forces `preset = Custom`.
+* *C-06* — `SenderSettings.barcodeFormat` may only be `QR` for an enabled
+  transfer in v1; `JAB` is never used for transmission.
+* *C-07* — A `Symbol` with `kind = Repair` may hold `status = Reconstructed` or
+  `Missing`, never `Received`; only source symbols are directly `Received`.
+* *C-08* — A `ReceiveSession` reports `Verified` only when `computedHash` exactly
+  equals `observedHeader.expectedHash`.
+* *C-09* — `Symbol` instances from different `transferId` values are never merged
+  within one `ReceiveSession`.
+* *C-10* — A stored `CalibrationResult` is valid only while its `protocolVersion`
+  equals the current protocol version; otherwise it is expired.
+* *C-11* — Persisted state is limited to `CalibrationResult` fields on the
+  allowlist; all other entities are in-memory only and reset on reload or restart.
+* *C-12* — Exactly one of `CalibrationResult.recommendedPreset` or
+  `recommendedSettings` is populated.
+
+== Entity Relationship Diagram
+
+[plantuml, target=entity-model-erd, format=svg]
+....
+@startuml
+hide circle
+skinparam linetype ortho
+
+entity Transfer {
+  * transferId : string <<PK>>
+  --
+  protocolVersion : integer
+  payloadType : enum
+  byteSize : integer
+  expectedHash : string
+  totalSourceSymbols : integer
+  status : enum
+  createdAt : timestamp
+}
+
+entity Payload {
+  * id : string <<PK>>
+  --
+  byteSize : integer
+  sha256 : string
+}
+
+entity TextPayload {
+  bytes : binary
+  characterCount : integer
+}
+
+entity FilePayload {
+  bytes : binary
+  fileName : string [0..1]
+  mimeType : string [0..1]
+}
+
+entity SenderSettings {
+  * id : string <<PK>>
+  --
+  preset : enum
+  barcodeFormat : enum
+  frameRate : number
+  eccLevel : enum
+  densityLevel : enum
+  headerRepeatInterval : integer
+  redundancyTarget : number
+  chunkSize : integer
+}
+
+entity Header {
+  * transferId : string <<PK,FK>>
+  --
+  protocolVersion : integer
+  payloadType : enum
+  byteSize : integer
+  totalSourceSymbols : integer
+  expectedHash : string
+}
+
+entity Frame {
+  * frameId : string <<PK>>
+  --
+  transferId : string <<FK>>
+  protocolVersion : integer
+  sequenceMarker : integer
+  frameType : enum
+  checksum : string
+}
+
+entity HeaderFrame {
+  header : Header
+}
+
+entity DataFrame {
+  blockId : integer
+  encodedSymbol : binary
+}
+
+entity Symbol {
+  * symbolId : integer <<PK>>
+  --
+  transferId : string <<FK>>
+  kind : enum
+  status : enum
+}
+
+entity ReceiveSession {
+  * sessionId : string <<PK>>
+  --
+  currentTransferId : string [0..1]
+  decodeRate : number
+  percentComplete : number
+  status : enum
+  computedHash : string [0..1]
+  competingTransferId : string [0..1]
+}
+
+entity CalibrationRun {
+  * runId : string <<PK>>
+  --
+  protocolVersion : integer
+  barcodeFormat : enum
+  status : enum
+}
+
+entity ConfigurationMeasurement {
+  frameRate : number
+  eccLevel : enum
+  densityLevel : enum
+  measuredDecodeRate : number
+  estimatedThroughput : number
+}
+
+entity CalibrationResult {
+  * id : string <<PK>>
+  --
+  timestamp : timestamp
+  deviceLabel : string [0..1]
+  protocolVersion : integer
+  barcodeFormat : enum
+  frameRate : number
+  eccLevel : enum
+  densityLevel : enum
+  measuredDecodeRate : number
+  estimatedThroughput : number
+  recommendedPreset : enum [0..1]
+  recommendedSettings : SenderSettings [0..1]
+}
+
+entity VersionInfo {
+  * id : string <<PK>>
+  --
+  appVersion : string
+  protocolVersion : integer
+}
+
+entity CapabilityState {
+  capability : enum
+  available : boolean
+  explanation : string [0..1]
+}
+
+Transfer ||--|| Payload : "carries"
+Payload ||--o| TextPayload : "is-a"
+Payload ||--o| FilePayload : "is-a"
+Transfer ||--|| SenderSettings : "configured by"
+Transfer ||--|| Header : "summarized by"
+Transfer ||--o{ Frame : "emits"
+Frame ||--o| HeaderFrame : "is-a"
+Frame ||--o| DataFrame : "is-a"
+Header ||--o{ HeaderFrame : "repeated as"
+DataFrame ||--|{ Symbol : "carries"
+Payload ||--o{ Symbol : "decomposed into"
+ReceiveSession }o--|| Transfer : "collects"
+ReceiveSession ||--o{ Symbol : "tracks"
+CalibrationRun ||--o{ ConfigurationMeasurement : "measures"
+CalibrationRun ||--o| CalibrationResult : "produces"
+VersionInfo ||--o{ CapabilityState : "aggregates"
+@enduml
+....

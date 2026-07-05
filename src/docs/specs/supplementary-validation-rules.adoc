@@ -1,0 +1,294 @@
+= Supplementary Specification: Validation Rules
+:toc:
+:toclevels: 3
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc`, `actor-goal-list.adoc`, and use cases UC-01
+through UC-11.
+
+== Purpose
+
+This document collects the cross-cutting validation rules that apply across more
+than one use case. Rules tied to a single interaction stay in that use case's
+Business Rules section; the rules here hold system-wide and are referenced by the
+Entity Model constraints, the State Machines, and the Interface Contracts.
+
+Each rule has a stable identifier (`VR-nn`), the invariant it enforces, where it
+applies, and the failure behavior when the invariant is violated.
+
+== Rule Catalog
+
+=== Identity and Protocol
+
+==== VR-01 Single payload per transfer
+
+* *Invariant*: A transfer carries exactly one payload — one text payload or one
+  file, never both and never zero.
+* *Applies at*: Payload input; header construction.
+* *On violation*: The transfer cannot start; Start stays disabled until exactly
+  one payload is present.
+* *Sources*: UC-01 BR-001, UC-02 BR-001; Entity Model C-01.
+
+==== VR-02 Random, unique transfer ID
+
+* *Invariant*: Every transfer ID is randomly generated with enough entropy to
+  avoid accidental collision, and a restart's ID differs from the aborted ID.
+* *Applies at*: Transfer creation; abort and restart.
+* *On violation*: A generated ID that equals the aborted ID is regenerated until
+  distinct.
+* *Sources*: UC-01 BR-010, UC-03 BR-001/BR-002; Entity Model C-03.
+
+==== VR-03 Exact protocol-version match
+
+* *Invariant*: Sender and receiver interoperate only when their single integer
+  protocol versions are exactly equal. App-version differences do not affect
+  compatibility.
+* *Applies at*: Header read on the receiver; competing-transfer switch target;
+  diagnostics.
+* *On violation*: Receiving is blocked; the app explains both observed versions
+  and how to reach a matching configuration. No partial or corrupt result is
+  produced.
+* *Sources*: UC-10 BR-001/BR-002/BR-003, UC-04 BR-007, UC-07 BR-004; Entity Model
+  C-04.
+
+==== VR-04 Consistent protocol version within a transfer
+
+* *Invariant*: The protocol version is identical across a transfer's header and
+  all of its frames.
+* *Applies at*: Frame construction; frame validation.
+* *On violation*: Frames whose version disagrees with the header are not treated
+  as part of the transfer.
+* *Sources*: `prd.adoc` Frame Model; Entity Model C-04.
+
+=== Integrity
+
+==== VR-05 SHA-256 over full payload
+
+* *Invariant*: The sender computes SHA-256 over the full payload bytes and carries
+  it in the header; the receiver computes SHA-256 over the reconstructed bytes.
+* *Applies at*: Payload review (sender); reconstruction (receiver).
+* *On violation*: A transfer with no computed hash cannot be verified and is never
+  reported as successful.
+* *Sources*: UC-01 BR-003, UC-04 BR-002, UC-05; Entity Model C-02.
+
+==== VR-06 Verify before delivery
+
+* *Invariant*: The receiver reports success and exposes delivery actions only when
+  the recomputed hash exactly matches the header hash.
+* *Applies at*: The `Verifying -> Verified` transition; delivery boundary.
+* *On violation*: On mismatch the app reports failure, does not expose the payload
+  as verified, keeps Copy disabled, and offers no delivery action.
+* *Sources*: UC-04 BR-002/BR-004, UC-05 BR-002; Entity Model C-08; State Machines
+  (ReceiveSession).
+
+==== VR-07 Per-frame checksum
+
+* *Invariant*: Every frame carries a per-frame checksum; corrupted frames are
+  rejected early and never corrupt the reconstruction.
+* *Applies at*: Frame decode on the receiver.
+* *On violation*: The offending frame is discarded; collection continues with
+  progress intact.
+* *Sources*: UC-04 BR-003, UC-05 BR-003, `prd.adoc` Frame Model.
+
+==== VR-08 No merging across transfer IDs
+
+* *Invariant*: Symbols from frames with different transfer IDs are never merged
+  within one receive session.
+* *Applies at*: Symbol collection; competing-transfer resolution.
+* *On violation*: A sustained foreign transfer triggers a deliberate choice
+  (continue or switch); switching sets aside old progress rather than merging.
+  Brief foreign frames never discard current progress.
+* *Sources*: UC-07 BR-002/BR-003/BR-006; Entity Model C-09.
+
+=== Payload Fidelity
+
+==== VR-09 Text is UTF-8 with no normalization
+
+* *Invariant*: Text is transmitted as the entered Unicode encoded to UTF-8, with
+  no app-level normalization and no line-ending conversion between operating
+  systems.
+* *Applies at*: Payload input; encoding.
+* *On violation*: Any normalization or line-ending conversion is a defect; mixed
+  line endings are preserved exactly.
+* *Sources*: UC-01 BR-002/BR-004.
+
+==== VR-10 File bytes preserved exactly
+
+* *Invariant*: File bytes are preserved byte for byte from selection through
+  reconstruction.
+* *Applies at*: File input; reconstruction; delivery.
+* *On violation*: Any byte-level alteration is a defect; the hash check would fail
+  and block delivery.
+* *Sources*: UC-02 BR-002; VR-06.
+
+==== VR-11 Metadata is optional Unicode
+
+* *Invariant*: File name and MIME type are carried as Unicode metadata when
+  available and omitted when not; the OS may sanitize the name later during save.
+* *Applies at*: File input; header construction; delivery.
+* *On violation*: Missing metadata is omitted, not fabricated; delivery falls back
+  to a browser or OS default name.
+* *Sources*: UC-02 BR-004, UC-05 BR-006.
+
+=== Settings
+
+==== VR-12 Deviation from a preset becomes Custom
+
+* *Invariant*: When any setting deviates from a selected preset, the configuration
+  is marked Custom rather than keeping the original preset selected.
+* *Applies at*: Sender settings; calibration reuse.
+* *On violation*: Leaving the original preset selected after a manual change is a
+  defect.
+* *Sources*: UC-01 BR-005, UC-02 BR-006; Entity Model C-05.
+
+==== VR-13 JAB disabled in v1
+
+* *Invariant*: QR is the only enabled transfer format in v1; JAB is visible but
+  disabled, and unavailable or unsupported formats are explained.
+* *Applies at*: Sender settings; calibration; diagnostics.
+* *On violation*: Selecting JAB keeps it disabled with an explanation; JAB is
+  never used for transmission or calibration.
+* *Sources*: UC-01 BR-006, UC-08 BR-001, UC-11 BR-003; Entity Model C-06.
+
+=== Progress and Estimates
+
+==== VR-14 Warn when the estimate exceeds one minute
+
+* *Invariant*: When the estimated transfer time exceeds one minute, the app warns
+  the user before or during the transfer.
+* *Applies at*: Sender preflight estimate; receiver observed-rate estimate.
+* *On violation*: A long estimate without a warning is a defect.
+* *Sources*: UC-01 BR-007, UC-04 BR-008, UC-05 BR-009.
+
+==== VR-15 Sender never assumes receiver completion
+
+* *Invariant*: The sender keeps streaming until the user stops or aborts, and
+  never assumes the receiver is finished. About 20% past the estimated finish it
+  shows an unobtrusive hint that only the receiver can confirm success.
+* *Applies at*: Sender streaming.
+* *On violation*: Auto-stopping on an assumption of completion is a defect.
+* *Sources*: UC-01 main scenario, UC-03 BR-005.
+
+==== VR-16 Header frames repeat
+
+* *Invariant*: Header frames repeat throughout the stream so a receiver can join
+  late and read metadata at any time.
+* *Applies at*: Sender streaming; receiver join.
+* *On violation*: A stream that emits the header only once is a defect.
+* *Sources*: UC-01 BR-011, UC-04 BR-009 (join in progress, UC-06).
+
+=== Persistence and Privacy
+
+==== VR-17 Active state is in memory only
+
+* *Invariant*: Active sender and receiver transfer state is held in memory only.
+  Reload, PWA restart, and New Transfer reset it. Nothing persists unless the user
+  explicitly copies, saves, or downloads.
+* *Applies at*: All transfer state; delivery.
+* *On violation*: Any implicit persistence of transfer state or payload is a
+  defect.
+* *Sources*: UC-01 BR-008, UC-03 BR-003/BR-004, UC-04 BR-005, UC-05 BR-004;
+  Entity Model C-11.
+
+==== VR-18 No auto-save
+
+* *Invariant*: The app never automatically saves or downloads a payload; delivery
+  is always an explicit user action after verification.
+* *Applies at*: Delivery boundary.
+* *On violation*: Any automatic save or download is a defect.
+* *Sources*: UC-04 BR-004, UC-05; `prd.adoc` Integrity and Delivery.
+
+==== VR-19 Calibration storage allowlist and expiry
+
+* *Invariant*: A stored calibration result contains only the allowlisted
+  non-sensitive fields and is valid only while its protocol version matches the
+  current one.
+* *Applies at*: Calibration storage boundary.
+* *On violation*: Storing payload content, real transfer metadata, camera frames,
+  recorded camera content, or decoded real-transfer content is a defect; an
+  expired result is not offered as current.
+* *Sources*: UC-08 BR-007, UC-09 BR-002/BR-003/BR-004; Entity Model C-10/C-12.
+
+==== VR-20 No confidentiality claim; flashing note
+
+* *Invariant*: The app never implies confidentiality — the visual stream can be
+  observed or recorded nearby — and it shows a note that rapid flashing may occur.
+* *Applies at*: Sender review and transmission; product messaging.
+* *On violation*: Any confidentiality claim, or a missing flashing note, is a
+  defect.
+* *Sources*: UC-01 BR-012, UC-02 BR-013; `prd.adoc` Security, Privacy, and Safety.
+
+=== Preconditions and Availability
+
+==== VR-21 Start requires a usable payload
+
+* *Invariant*: The Start action stays disabled until the payload is usable —
+  non-empty text or a selected file.
+* *Applies at*: Sender payload input.
+* *On violation*: Enabling Start with an empty payload is a defect.
+* *Sources*: UC-01 extension 3a, UC-02 extension 3a; Entity Model (Transfer
+  `Empty` state).
+
+==== VR-22 Camera required to receive
+
+* *Invariant*: Receiving and calibration require camera access; there is no v1
+  upload, recorded-video, still-image, or image-sequence fallback.
+* *Applies at*: Receiver entry; calibration.
+* *On violation*: When camera access is denied or unavailable, the app shows
+  recovery instructions and receiving is impossible until it is fixed.
+* *Sources*: UC-04 BR-006, UC-05 BR-007, UC-08 BR-006; `prd.adoc` Receiver Camera
+  Access.
+
+==== VR-23 Unavailable features are explained
+
+* *Invariant*: When a feature is unavailable — camera, required Web APIs, QR
+  support, protocol match, or JAB — the app explains the state and, if possible,
+  the recovery action, rather than failing silently.
+* *Applies at*: Diagnostics; receiver entry; compatibility checks.
+* *On violation*: A silent failure or unexplained disabled control is a defect.
+* *Sources*: UC-10 BR-006, UC-11 BR-004; `prd.adoc` Compatibility Requirements.
+
+==== VR-24 Offline cache must not hide mismatches
+
+* *Invariant*: Offline PWA caching must not obscure an app-version or
+  protocol-version mismatch, and a newer app version is offered non-blocking
+  without interrupting an active transfer.
+* *Applies at*: PWA update handling; diagnostics.
+* *On violation*: Hiding a mismatch behind a stale cache, or interrupting an
+  active transfer for an update, is a defect.
+* *Sources*: UC-01 BR-009, UC-10 BR-007, UC-11 BR-002/BR-005.
+
+== Traceability Matrix
+
+[cols="2,4", options="header"]
+|===
+| Rule | Primary sources
+
+| VR-01 | UC-01, UC-02; C-01
+| VR-02 | UC-01, UC-03; C-03
+| VR-03 | UC-10, UC-04, UC-07; C-04
+| VR-04 | prd Frame Model; C-04
+| VR-05 | UC-01, UC-04, UC-05; C-02
+| VR-06 | UC-04, UC-05; C-08
+| VR-07 | UC-04, UC-05; prd Frame Model
+| VR-08 | UC-07; C-09
+| VR-09 | UC-01
+| VR-10 | UC-02
+| VR-11 | UC-02, UC-05
+| VR-12 | UC-01, UC-02; C-05
+| VR-13 | UC-01, UC-08, UC-11; C-06
+| VR-14 | UC-01, UC-04, UC-05
+| VR-15 | UC-01, UC-03
+| VR-16 | UC-01, UC-04, UC-06
+| VR-17 | UC-01, UC-03, UC-04, UC-05; C-11
+| VR-18 | UC-04, UC-05
+| VR-19 | UC-08, UC-09; C-10, C-12
+| VR-20 | UC-01, UC-02
+| VR-21 | UC-01, UC-02
+| VR-22 | UC-04, UC-05, UC-08
+| VR-23 | UC-10, UC-11
+| VR-24 | UC-01, UC-10, UC-11
+|===

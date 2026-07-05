@@ -1,0 +1,260 @@
+= Supplementary Specification: State Machines
+:toc:
+:toclevels: 3
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc`, `actor-goal-list.adoc`, and use cases UC-01
+through UC-11.
+
+== Purpose
+
+This document defines the lifecycle behavior of the entities that change state
+over time. Entities without meaningful lifecycle behavior (for example
+`SenderSettings`, `Header`, `VersionInfo`) are static within a transfer and are
+omitted here. Each state machine names its states, transitions, and guards, and
+ties them back to the use cases and business rules that require them.
+
+Every runtime state machine is held in memory only. A reload or PWA restart
+resets it to its initial state (BR-008 family). Only `CalibrationResult` persists,
+and its lifecycle is a simple validity check against the protocol version.
+
+== Transfer (Sender Side)
+
+Covers UC-01 (send text), UC-02 (send file), and UC-03 (abort and restart). A
+transfer moves from payload entry through configuration to streaming, and ends
+when the sender stops or aborts. Abort and restart create a new `Transfer`
+instance with a new transfer ID rather than reusing the aborted one.
+
+=== States
+
+* *Empty* — no usable payload yet (text empty or no file selected). Start is
+  disabled.
+* *PayloadReady* — payload present; app has read bytes, computed SHA-256, and
+  generated a transfer ID.
+* *Reviewed* — sender has seen the payload review and chosen settings; a
+  theoretical preflight estimate is shown.
+* *Streaming* — barcode frames are being displayed, interleaving repeated headers
+  with data frames.
+* *PostEtaHinted* — a substate of Streaming reached about 20% after the estimated
+  finish; the "receiver may be done" hint is shown while streaming continues.
+* *Stopped* — the sender stopped a completed-enough stream; frames no longer emit.
+* *Aborted* — terminal for this instance; frames stop and control moves to a new
+  transfer (UC-03).
+
+=== Diagram
+
+[plantuml, target=transfer-sender-state, format=svg]
+....
+@startuml
+[*] --> Empty
+
+Empty --> PayloadReady : provide payload\n[non-empty text / file selected]
+PayloadReady --> Empty : clear payload
+PayloadReady --> Reviewed : review payload +\nselect settings
+
+Reviewed --> PayloadReady : edit payload\n[recompute SHA-256,\nkeep transfer ID]
+Reviewed --> Streaming : start transfer
+
+state Streaming {
+  [*] --> Emitting
+  Emitting --> PostEtaHinted : ~20% past\nestimated finish
+  PostEtaHinted --> Emitting : continue streaming
+}
+
+Streaming --> Stopped : sender stops
+Streaming --> Aborted : sender aborts
+
+Stopped --> Reviewed : restart\n[new transfer ID]
+Aborted --> [*] : new Transfer instance\n(UC-03, new ID)
+
+Reviewed --> Empty : New Transfer\n[clear state]
+Stopped --> Empty : New Transfer\n[clear state]
+
+Streaming --> Empty : reload / PWA restart\n[reset, no persistence]
+note bottom of Empty
+  Reload or PWA restart from any
+  state resets to Empty (BR-008).
+end note
+@enduml
+....
+
+=== Notes
+
+* A *pause* (UC-03 extension 1a) keeps the same transfer ID and is a temporary
+  halt of emission within `Streaming`; it is not a distinct terminal state.
+* Any restart, whether the payload changed or only settings changed, issues a new
+  transfer ID (UC-03 BR-001).
+* `New Transfer` clears the payload and returns to `Empty` (UC-03 BR-004).
+
+== ReceiveSession (Receiver Side)
+
+Covers UC-04 (receive text), UC-05 (receive file), UC-06 (join in progress), and
+UC-07 (competing-transfer conflict). The session collects frames automatically,
+reconstructs the payload, verifies the hash, and only then exposes delivery
+actions.
+
+=== States
+
+* *Idle* — receiver mode chosen, camera not yet confirmed.
+* *CameraBlocked* — camera denied or unavailable; recovery instructions shown; no
+  upload fallback.
+* *Scanning* — live camera view active, no compatible frames yet ("not detected"
+  + aiming guidance).
+* *Collecting* — compatible frames decoded automatically; header read; metadata
+  shown; progress, ETA, and preview or grid update.
+* *CompetingConflict* — a sustained foreign transfer ID is in view; the receiver
+  must choose to continue or switch (UC-07).
+* *Reconstructing* — enough symbols collected; payload being reassembled.
+* *Verifying* — SHA-256 computed over reconstructed bytes and compared to the
+  header hash.
+* *Verified* — hash matches; payload exposed read-only with delivery actions.
+* *Failed* — hash mismatch or unrecoverable; no verified payload, delivery
+  actions withheld.
+* *Blocked* — protocol version mismatch read from the header; receiving blocked
+  with an explanation (UC-10).
+
+=== Diagram
+
+[plantuml, target=receive-session-state, format=svg]
+....
+@startuml
+[*] --> Idle
+
+Idle --> CameraBlocked : camera denied /\nunavailable
+CameraBlocked --> Scanning : camera access restored
+Idle --> Scanning : camera confirmed
+
+Scanning --> Collecting : compatible frames\ndecoded (auto, no accept)
+Scanning --> Scanning : no frames\n["not detected" + guidance]
+
+Collecting --> Blocked : header protocol\nversion mismatch (UC-10)
+Collecting --> CompetingConflict : sustained foreign\ntransferId (UC-07)
+Collecting --> Collecting : reject corrupted frames\n(checksum); update progress
+Collecting --> Reconstructing : enough symbols collected
+
+CompetingConflict --> Collecting : continue current\n[progress intact]
+CompetingConflict --> Collecting : switch to new\n[set aside old, new ID]
+CompetingConflict --> Blocked : switch target\nversion mismatch
+
+Reconstructing --> Verifying : payload reassembled
+Verifying --> Verified : hash matches header
+Verifying --> Failed : hash mismatch
+
+Verified --> [*] : deliver\n(copy / save / download)
+Failed --> Idle : abort / retry
+Blocked --> Idle : abort
+
+Verified --> Idle : New Transfer / reload\n[reset]
+Collecting --> Idle : New Transfer / reload\n[reset]
+note bottom of Idle
+  Reload, restart, or New Transfer
+  from any state resets to Idle;
+  nothing persists (BR-005).
+end note
+@enduml
+....
+
+=== Notes
+
+* *Joining late* (UC-06) is not a separate state: because header frames repeat,
+  `Scanning -> Collecting` works identically whether the receiver starts at the
+  beginning or mid-stream.
+* Brief, incidental foreign frames never leave `Collecting`; only a *sustained,
+  repeated* foreign transfer triggers `CompetingConflict` (UC-07 BR-002).
+* Switching in `CompetingConflict` sets aside the old progress deliberately; the
+  two transfers' symbols are never merged (UC-07 BR-003).
+* `Verified` is the only state from which delivery actions are available; Copy and
+  Save/Download stay disabled everywhere else (UC-04/UC-05 BR-004).
+
+== Symbol (Receiver Side)
+
+Covers the progress grid semantics in UC-05 and the partial-text preview in
+UC-04. Each source symbol tracks whether it is still missing, was received
+directly, or was reconstructed from repair symbols.
+
+=== Diagram
+
+[plantuml, target=symbol-state, format=svg]
+....
+@startuml
+[*] --> Missing : transfer starts\n(grey)
+
+Missing --> Received : source symbol\ndecoded directly (blue)
+Missing --> Reconstructed : rebuilt from\nrepair symbols (green)
+
+Received --> [*]
+Reconstructed --> [*]
+
+note right of Received
+  Only source symbols reach Received.
+  Repair-driven fills go straight to
+  Reconstructed. A non-systematic mode
+  degrades the grid to grey/green only.
+end note
+@enduml
+....
+
+== CalibrationRun
+
+Covers UC-08 (find reliable settings). A sweep runs across configurations, then
+either completes with one recommendation or is cancelled, in which case no final
+recommendation is presented.
+
+=== Diagram
+
+[plantuml, target=calibration-run-state, format=svg]
+....
+@startuml
+[*] --> Idle
+
+Idle --> Sweeping : start calibration\n[camera granted, QR-only]
+Idle --> CameraBlocked : camera denied
+CameraBlocked --> Idle : camera restored
+
+Sweeping --> Sweeping : measure next\nconfiguration
+Sweeping --> Completed : sweep finishes\n[reliable config found]
+Sweeping --> NoReliableSetting : sweep finishes\n[none reliable]
+Sweeping --> Cancelled : calibrator cancels
+
+Completed --> [*] : show recommendation\n(display-only)
+NoReliableSetting --> [*] : report none found\n+ suggest improvements
+Cancelled --> Idle : discard partial results\n[no recommendation]
+@enduml
+....
+
+=== Notes
+
+* Results are display-only; a completed run never configures the sender
+  automatically (UC-08 BR-005).
+* A cancelled sweep discards partial results and yields no recommendation
+  (UC-08 minimal guarantee).
+
+== CalibrationResult (Persisted)
+
+Covers UC-09 (reuse the last result). This is the only persisted lifecycle. A
+stored result is `Valid` while its protocol version matches the current one and
+becomes `Expired` when the protocol version changes.
+
+=== Diagram
+
+[plantuml, target=calibration-result-state, format=svg]
+....
+@startuml
+[*] --> None
+
+None --> Valid : calibration completes\n+ stored
+Valid --> Expired : protocol version\nchanges
+Valid --> None : storage cleared\nby browser
+Expired --> None : re-run calibration\n(UC-08) replaces it
+
+Valid --> Valid : reused\n(display-only)
+note right of Expired
+  An expired result is never offered
+  as current; the app suggests
+  re-running calibration (UC-09 BR-002).
+end note
+@enduml
+....

@@ -1,0 +1,299 @@
+= Supplementary Specification: Interface Contracts
+:toc:
+:toclevels: 3
+:sectnums:
+:revdate: 2026-07-05
+
+== Status
+
+Draft. Derived from `prd.adoc`, `actor-goal-list.adoc`, and use cases UC-01
+through UC-11.
+
+== Purpose
+
+This document defines the data transfer objects (DTOs) and schemas that cross a
+system boundary. A boundary is any point where data leaves or enters the
+application's own memory: the visual channel between two devices, the user's
+payload input, the delivery outputs, local calibration storage, and the
+diagnostics view.
+
+Contracts are given as TypeScript interface shapes with field-level notes. The
+types are illustrative of the wire and storage shape; exact binary encodings,
+codec field widths, and QR capacities are fixed by the technical spike named in
+`prd.adoc` and must be documented before implementation. Fields marked optional
+(`?`) may be absent when the source metadata is unavailable.
+
+== Boundaries Overview
+
+[cols="1,3,2", options="header"]
+|===
+| Boundary | Direction | Contracts
+
+| Visual channel | Sender screen -> receiver camera (one-way) | `FrameEnvelope`,
+  `HeaderFrameBody`, `DataFrameBody`, `TransferHeader`
+| Payload input | User -> sender app | `TextInput`, `FileInput`
+| Delivery | Receiver app -> user / OS | `DeliveryResult`
+| Calibration storage | App <-> local storage | `StoredCalibrationResult`
+| Diagnostics | App -> user | `DiagnosticsView`
+|===
+
+== Visual Channel Contracts
+
+The visual channel is the only channel between devices and is strictly one-way.
+Every frame must be self-describing so the receiver can validate and place data
+without a back-channel (`prd.adoc`, Frame Model).
+
+=== FrameEnvelope
+
+The common envelope every barcode carries. The receiver reads the envelope,
+verifies the checksum, and dispatches on `frameType`.
+
+[source,typescript]
+----
+type FrameType = "header" | "data";
+
+interface FrameEnvelope {
+  /** Single integer compatibility version. Must match the receiver exactly. */
+  protocolVersion: number;
+  /** Random, high-entropy transfer identity. Distinguishes competing streams. */
+  transferId: string;
+  /** Frame or sequence marker. */
+  sequenceMarker: number;
+  frameType: FrameType;
+  /** Per-frame checksum; corrupted frames are rejected before use. */
+  checksum: string;
+  /** Present when frameType === "header". */
+  header?: HeaderFrameBody;
+  /** Present when frameType === "data". */
+  data?: DataFrameBody;
+}
+----
+
+=== HeaderFrameBody
+
+Wraps the transfer header. Header frames repeat throughout the stream so a
+receiver can join late (UC-06).
+
+[source,typescript]
+----
+interface HeaderFrameBody {
+  header: TransferHeader;
+}
+----
+
+=== TransferHeader
+
+The self-describing summary of the transfer. Carries everything the receiver
+needs to reconstruct, verify, and display, without any back-channel.
+
+[source,typescript]
+----
+type PayloadType = "text" | "file";
+
+interface TransferHeader {
+  transferId: string;
+  protocolVersion: number;
+  payloadType: PayloadType;
+  /** Full payload size in bytes. */
+  byteSize: number;
+  /** Total source-symbol count needed for progress and reconstruction. */
+  totalSourceSymbols: number;
+  /** SHA-256 of the full payload bytes, lower-case hex. */
+  expectedHash: string;
+  /** Present when payloadType === "text". */
+  textMetadata?: TextMetadata;
+  /** Present when payloadType === "file". */
+  fileMetadata?: FileMetadata;
+  /** Sender settings needed for compatibility and display. */
+  senderSettings: HeaderSenderSettings;
+}
+
+interface TextMetadata {
+  characterCount: number;
+}
+
+interface FileMetadata {
+  /** Original Unicode name when available; may be sanitized by the OS on save. */
+  fileName?: string;
+  /** Original MIME type when available. */
+  mimeType?: string;
+}
+
+interface HeaderSenderSettings {
+  barcodeFormat: "qr"; // JAB is disabled in v1
+  frameRate: number;
+  eccLevel: string;
+  densityLevel: string | number;
+}
+----
+
+=== DataFrameBody
+
+Carries one or more encoded symbols for the coding layer.
+
+[source,typescript]
+----
+interface EncodedSymbol {
+  /** Block or symbol identifier the coding layer needs to place the data. */
+  blockId: number;
+  /** The encoded symbol payload bytes. */
+  bytes: Uint8Array;
+}
+
+interface DataFrameBody {
+  symbols: EncodedSymbol[];
+}
+----
+
+== Payload Input Contracts
+
+The boundary where the sender's payload enters the app. Text is taken verbatim;
+file bytes are preserved exactly (UC-01, UC-02).
+
+=== TextInput
+
+[source,typescript]
+----
+interface TextInput {
+  /** Raw Unicode text as entered; no normalization, no line-ending conversion. */
+  text: string;
+}
+----
+
+The app encodes `text` to UTF-8 bytes with no app-level normalization (UC-01
+BR-002, BR-004).
+
+=== FileInput
+
+[source,typescript]
+----
+interface FileInput {
+  /** Exact file bytes, preserved byte for byte. */
+  bytes: Uint8Array;
+  /** Original name when the browser exposes it. */
+  fileName?: string;
+  /** Original MIME type when available. */
+  mimeType?: string;
+}
+----
+
+== Delivery Contracts
+
+The boundary where a verified payload leaves the receiver app for the user or OS.
+No delivery action is offered until final hash verification succeeds, and the app
+never auto-saves (UC-04 BR-004, UC-05).
+
+=== DeliveryResult
+
+[source,typescript]
+----
+type DeliveryAction = "copy" | "save" | "download";
+
+interface DeliveryResult {
+  payloadType: PayloadType;
+  /** True only after the recomputed SHA-256 matches the header hash. */
+  verified: true;
+  /** The full verified SHA-256, lower-case hex, revealed on demand. */
+  sha256: string;
+  /** Verified bytes offered for delivery. */
+  bytes: Uint8Array;
+  /** Suggested name for save/download; the OS may sanitize it. */
+  suggestedFileName?: string;
+  /** MIME type for clipboard or download when available. */
+  mimeType?: string;
+  /** Actions the UI exposes for this payload type. */
+  availableActions: DeliveryAction[];
+}
+----
+
+Rules at this boundary:
+
+* `verified` is always `true` in a `DeliveryResult`; an unverified transfer
+  produces no result and exposes no actions.
+* Text delivery offers `copy`, `save`, and `download`; the text is shown
+  read-only.
+* Image delivery offers `save`, `download`, and `copy` when the browser supports
+  image clipboard, with a verified preview.
+* Other file delivery offers `save` and `download` using `suggestedFileName` when
+  present.
+
+== Calibration Storage Contract
+
+The boundary between the app and local storage. This is the only persisted
+contract, restricted to an allowlist of non-sensitive fields and expired when the
+protocol version changes (UC-09).
+
+=== StoredCalibrationResult
+
+[source,typescript]
+----
+interface StoredCalibrationResult {
+  /** ISO-8601 or epoch timestamp of the calibration run. */
+  timestamp: string;
+  /** Browser or device label if available. */
+  deviceLabel?: string;
+  /** Governs expiry: a mismatch with the current version marks it expired. */
+  protocolVersion: number;
+  barcodeFormat: "qr";
+  frameRate: number;
+  eccLevel: string;
+  densityLevel: string | number;
+  measuredDecodeRate: number;
+  estimatedThroughput: number;
+  /** Preset name when the recommendation matches a preset. */
+  recommendedPreset?: "reliable" | "balanced" | "fast" | "maximum";
+  /** Explicit settings tuple when no preset matches. */
+  recommendedSettings?: HeaderSenderSettings;
+}
+----
+
+Storage constraints (UC-09 BR-003, BR-004):
+
+* Only the fields above may be stored. Exactly one of `recommendedPreset` or
+  `recommendedSettings` is populated.
+* Storage must never include payload content, real transfer metadata, camera
+  frames, recorded camera content, or decoded real-transfer content.
+* A stored result whose `protocolVersion` differs from the current version is
+  treated as expired and is not offered as current.
+
+== Diagnostics Contract
+
+The boundary where the app reports identity and capability states to the user
+(UC-10, UC-11). App version and protocol version are represented separately.
+
+=== DiagnosticsView
+
+[source,typescript]
+----
+type Capability = "camera" | "webApis" | "qr" | "jab";
+
+interface CapabilityState {
+  capability: Capability;
+  available: boolean; // "jab" is always false in v1
+  /** Reason and, if possible, recovery action when unavailable. */
+  explanation?: string;
+}
+
+interface DiagnosticsView {
+  /** Semantic version, e.g. "1.4.2". */
+  appVersion: string;
+  /** Single integer compatibility version, separate from appVersion. */
+  protocolVersion: number;
+  capabilities: CapabilityState[];
+  /** Present when the runtime signals a newer app version is available. */
+  updateAvailable?: boolean;
+  /** Counterpart protocol version observed from a header, when known. */
+  counterpartProtocolVersion?: number;
+}
+----
+
+Rules at this boundary:
+
+* `appVersion` and `protocolVersion` are always shown separately (UC-11 BR-001).
+* Compatibility holds only when `protocolVersion` equals
+  `counterpartProtocolVersion`; app-version differences do not block a transfer
+  (UC-10 BR-002, BR-003).
+* When `counterpartProtocolVersion` is absent, the counterpart is shown as
+  unknown while the receiver waits for a header (UC-10 extension 2a).
+* Offline caching must not hide a version mismatch, and `updateAvailable` must
+  never interrupt an active transfer (UC-11 BR-002, BR-005).
