@@ -1,0 +1,56 @@
+# EPIC-06: Receiver Experience
+
+**Labels:** `epic`, `epic: receiver`, `priority: must`
+
+## Summary
+
+Everything the receiver does: granting camera access, detecting a transfer and
+reading its header, joining mid-stream, showing progress and guidance,
+visualizing the fill (text preview and binary grid), resolving competing
+transfers, and delivering the verified payload.
+
+## Goal
+
+Let a receiver point a camera at the sender's screen and reliably obtain a
+verified payload with clear feedback throughout.
+
+## Scope
+
+- Camera access with recovery guidance when unavailable.
+- Automatic transfer detection and header display without an accept step.
+- Late join via repeated headers.
+- Progress bar, ETA, and aiming guidance.
+- Text partial preview and binary progress grid.
+- Competing-transfer conflict resolution.
+- Delivery actions for text, image, and other files after verification.
+
+## Out of Scope
+
+- Sender behavior (EPIC-05).
+- Hash verification internals (EPIC-07, consumed here).
+
+## Dependencies
+
+- Depends on: EPIC-02, EPIC-03, EPIC-04, EPIC-07.
+- Related: EPIC-09 (protocol mismatch blocks receiving).
+
+## Child User Stories
+
+- US-030 Grant camera access with recovery guidance
+- US-031 Detect a transfer and display its header
+- US-032 Join a transfer already in progress
+- US-033 Show progress and estimated remaining time
+- US-034 Show contextual aiming guidance
+- US-035 Preview partial text before verification
+- US-036 Show the binary progress grid
+- US-037 Resolve a competing-transfer conflict
+- US-038 Deliver verified text
+- US-039 Deliver a verified image
+- US-040 Deliver a verified file
+
+## References
+
+- PRD: _Receiver Camera Access_, _Receiver Transfer Detection_, _Receiver
+  Guidance_, _Progress and ETA_, _Progress Visualization_, _Integrity and
+  Delivery_.
+- Use Cases: UC-04, UC-05, UC-06, UC-07.
