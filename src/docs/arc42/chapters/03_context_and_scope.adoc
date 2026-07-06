@@ -1,0 +1,98 @@
+:jbake-title: Context and Scope
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 3
+:filename: /chapters/03_context_and_scope.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-context-and-scope]]
+== Context and Scope
+
+The context of exfilqrate represents the boundaries between the application instances, the physical/human environment, and browser sandbox capabilities.
+
+=== Business Context
+
+The business context comprises the human actors driving the system and the strictly unidirectional optical (visual) channel connecting them. Because there is no network connection, the entire communication lifecycle is initiated and maintained through physical human alignment.
+
+[plantuml, target=c4-system-context, format=svg]
+....
+@startuml
+!pragma layout smetana
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(sender_op, "Sender Operator", "The technical user who initiates transmission of a local file or text configuration snippet.")
+Person(receiver_op, "Receiver Operator", "The user who aims their device's webcam/camera at the sender's display to obtain the data.")
+
+System(exfilqrate_sender, "exfilqrate (Sender Node)", "Offline-capable PWA instance. Formats payload, appends metadata, splits bytes, hashes content, and loops flashing barcodes.")
+System(exfilqrate_receiver, "exfilqrate (Receiver Node)", "Offline-capable PWA instance. Captures camera frames, decodes barcodes, reassembles payload, computes verification SHA-256, and reveals delivery actions.")
+
+Rel(sender_op, exfilqrate_sender, "Loads file / text, selects transmission presets, triggers stream")
+Rel_D(exfilqrate_sender, exfilqrate_receiver, "Optical Channel (Simplex Flashing QR Codes)", "Light / Visual Feed")
+Rel(receiver_op, exfilqrate_receiver, "Interacts with camera capture, aligns viewfinder, triggers download once Verified")
+@enduml
+....
+
+==== External Domain Boundaries and Interfaces
+
+[options="header",cols="1,1,3"]
+|===
+|Boundary Actor|Interface Type|Responsibility
+|*Sender Operator*|User Interface|Feeds Unicode text or selects files. Interacts with preset selectors and basic/advanced custom configurations. Triggers, pauses, and aborts streams.
+|*Receiver Operator*|User Interface|Grants camera access, physically aligns camera with sender screen, monitors decode rate/ETA/binary grid, copies or downloads verified outputs.
+|*Optical Visual Path*|One-way Broadcast|The physical path through which rapid flashing barcode frames are transmitted. Influenced by physical distance, camera focus, display brightness, and ambient lighting (glare).
+|===
+
+=== Technical Context
+
+The technical context describes the technical boundaries of exfilqrate inside the browser container on each device. Both nodes (Sender and Receiver) interact with standard browser APIs and local sandboxed storage, completely isolated from any external network.
+
+[plantuml, target=c4-container, format=svg]
+....
+@startuml
+!pragma layout smetana
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+System_Boundary(sender_boundary, "Sender Device (Browser Sandbox)") {
+    Container(sender_ui, "Sender UI Client", "Vanilla JS / TypeScript", "Presents entry panel, presets, preflight payload review, and displays high-speed barcode loop.")
+    Container(erasure_enc, "Erasure Encoder module", "TypeScript / Core Logic", "Hashes payload with SHA-256, splits chunk sizes, and creates fountain-encoded source & repair symbols.")
+    Container(qr_gen, "QR Code Generator", "JS Library", "Encodes symbols into binary physical QR matrices on the fly.")
+}
+
+System_Boundary(receiver_boundary, "Receiver Device (Browser Sandbox)") {
+    Container(receiver_ui, "Receiver UI Client", "Vanilla JS / TypeScript", "Provides video viewfinder, decoding telemetry, estimated remaining time, and a dynamic binary progress grid.")
+    Container(camera_api, "Camera Stream Integration", "HTML5 MediaDevices API", "Requests and captures webcam stream frames.")
+    Container(qr_dec, "QR Code Decapsulator", "JS Library", "Decodes video frame bitmaps into raw binary envelopes.")
+    Container(erasure_dec, "Erasure Decoder module", "TypeScript / Core Logic", "Validates per-frame checksums, collects independent symbols, processes fountain reconstruction, and verifies final SHA-256.")
+    ContainerDb(local_store, "Calibration Cache", "Web LocalStorage", "Caches performance sweep logs (preset/framerate/density mappings) for next-use calibration recommendations.")
+}
+
+Rel_D(qr_gen, camera_api, "Simplex Optical Barcode Loop", "Camera Frame capture (30fps / 60fps)")
+Rel(sender_ui, erasure_enc, "Forwards text bytes / file buffer")
+Rel(erasure_enc, qr_gen, "Streams symbol data buffers")
+Rel(camera_api, qr_dec, "Yields frame bitmap captures")
+Rel(qr_dec, erasure_dec, "Dispatches binary envelopes")
+Rel(erasure_dec, receiver_ui, "Pushes symbol status updates, progressive throughput, and reconstructed bytes")
+Rel(receiver_ui, local_store, "Saves sweep measurements; recalls optimal calibration on subsequent loads")
+@enduml
+....
+
+==== Technical Interface Mapping
+
+[options="header",cols="1,2,3"]
+|===
+|Technical Surface|Interface/API|Description
+|*Optical Frame Stream*|QR Barcode Standard|Flashed QR matrices in byte-encoding mode, packing the binary versioned `FrameEnvelope`.
+|*Webcam Frame Capture*|`navigator.mediaDevices.getUserMedia`|Used in receiver mode to acquire continuous video tracks, piping frames into canvas elements for image processing.
+|*Offline Resource Cache*|Service Worker / Cache Storage|Provides near-instant loading capabilities and completely offline startup on host browsers.
+|*Calibration Persistence*|Browser `LocalStorage`|Stores a single serialized JSON representation of `StoredCalibrationResult`, filtered against an allowlist containing zero user payload metadata.
+|*Data Ingest and Exit*|HTML5 File & Clipboard APIs|Reads files via `<input type="file">` and writes verified outputs on Receiver side using Clipboard API (`navigator.clipboard.writeText`) or triggers browser sandboxed file downloads.
+|===

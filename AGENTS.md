@@ -4,6 +4,7 @@
 
 - PRD: src/docs/specs/prd.adoc
 - Specification: src/docs/specs/
+- Architecture: src/docs/arc42/
 
 ## Conventions
 

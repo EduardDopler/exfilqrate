@@ -1,0 +1,50 @@
+:jbake-title: Architecture Constraints
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 2
+:filename: /chapters/02_architecture_constraints.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-architecture-constraints]]
+== Architecture Constraints
+
+The development, design, and operations of exfilqrate are bound by several strict technical, organizational, and convention-based constraints.
+
+=== Technical Constraints
+
+[options="header",cols="1,3"]
+|===
+|Constraint Group|Details
+|*Unidirectional Optical Path*|The communication path is strictly sender-to-receiver, visual-only, and one-way (simplex). The architecture cannot rely on automatic handshake-back signals, frame acknowledgments, or receiver-to-sender synchronization.
+|*No Network Server Dependencies*|There is no server-side application logic, database, or API. Static assets are served over HTTPS, after which the application must operate autonomously within the browser sandbox with zero network ingress/egress.
+|*PWA Caching & Offline-First*|The app must utilize Service Workers to pre-cache all static HTML, CSS, client-side JS, assets, and libraries. It must be installable and capable of full execution inside environments with completely disconnected network adapters or physical air gaps.
+|*Transient Memory Model*|To secure payloads and adhere to data compliance boundaries, raw payload bytes, decoded buffers, and session states are strictly restricted to volatile JavaScript runtime memory. No payload content, decoded strings, or files shall be stored in local cookies, LocalStorage, IndexedDB, or browser session-restore caches. Reloading the browser or PWA must immediately wipe all active transfer and payload buffers.
+|*Camera Stream Access*|The Receiver requires explicit host browser permission to access camera video streams. The application must operate safely within browser permissions and gracefully handle denial or device unavailability with clear, offline recovery instructions.
+|*Browser API Boundaries*|Payload extraction is constrained by the browser sandbox's file system and clipboard APIs (no arbitrary system-level writing). Save/Download events are triggered through standard browser actions, which can be modified or sanitized by the underlying operating system.
+|*No Framework Policy*|The application must be implemented in pure, vanilla TypeScript, without large visual or state-management frameworks (such as React, Vue, or Angular). This minimizes the build size, keeps dependencies thin, and simplifies offline static caching.
+|===
+
+=== Organizational & Development Constraints
+
+[options="header",cols="1,3"]
+|===
+|Constraint Group|Details
+|*Strict TypeScript*|All codebase assets must adhere to Strict Type configurations (`tsconfig` strict mode enabled) to maximize compile-time type-safety and eliminate implicit runtime coercion defects.
+|*Package Management*|Must use `pnpm` exclusively for local dependency management and script coordination.
+|*Testing Paradigm*|Follow a strict test-driven development (TDD) loop using London or Chicago styles as appropriate. Unit testing (business, framing, and arithmetic coding logic) is isolated using *Vitest*, while end-to-end DOM interactions and camera-feed rendering are qualified using *Playwright*.
+|*Release Gate Requirements*|Release cycles are guarded by:
+1. Complete execution of the automated unit and E2E test suites.
+2. Automated execution of recorded video fixture tests (running recorded streams containing test payloads through the decoder to simulate actual camera feeds).
+3. Passing a manual, physical smoke test checklist on a real device pair.
+|*Documentation Style*|All system-level documentation, specifications, and architecture descriptions must be written in Plain English following the guidelines of Strunk & White.
+|===
+
+
+
+
+

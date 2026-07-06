@@ -1,0 +1,85 @@
+:jbake-title: Quality Requirements
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 10
+:filename: /chapters/10_quality_requirements.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-quality-scenarios]]
+== Quality Requirements
+
+This section details the critical quality attributes of exfilqrate, represented as concrete quality scenarios.
+
+=== Quality Requirements Overview
+
+The relative importance of exfilqrate's quality targets is mapped below:
+
+[options="header",cols="1,2,3"]
+|===
+|Quality Attribute|Priority|Target KPI / Goal
+|*Data Integrity*|Highest (Safety Critical)|No file bytes or text unicode strings can suffer single-bit corruption upon reassembly. Gated by exact-match SHA-256 evaluation.
+|*Offline Autonomy*|Highest (Operational)|Must launch and operate with zero network connection. Local service workers cached 100% of functional libraries.
+|*Data Privacy / Leakage Prevention*|Highest (Security)|No payload content, file metadata, or text characters are ever saved to disk containers. High-entropy TransferIDs limit cross-talk collision.
+|*Link Performance*|Medium-High|Benchmark transmission of 10 KB under 5 seconds and 1 MB under 1 minute under recommended default conditions.
+|*Operator Usability*|Medium|Responsive progress indicators, approximate ETAs calculated from observed decode speeds, clear remedial camera aligning prompts, and a colorful progressive grid.
+|===
+
+=== Quality Scenarios
+
+The following scenarios describe how the system responds to environmental stimulus:
+
+==== Scenario 1: dropped and Blurred Frame Resilience (Robustness)
+
+* *Source of Stimulus:* Human operator / camera hardware.
+* *Stimulus:* Display focus is temporarily lost due to hand tremors, or a desk fan creates reflections causing successive frame losses.
+* *Environment:* Real-world office or server facility with manual device operation.
+* *Artifact:* Receiver Optical Capturer.
+* *Response:* The receiver ignores the un-scanned frames (frame checksum rejects corruption early without breaking current caches). The sender's Fountain systematic generator transitions and streams unique randomized repair combination frames.
+* *Metric:* Receiver captures new repair packets when focus settles and successfully extracts the original file with no transmission abort or manual restart actions required.
+
+==== Scenario 2: Physical Glare / Lighting Constraints (Usability / Performance)
+
+* *Source of Stimulus:* Environmental ambient lightning.
+* *Stimulus:* High glare reduces raw barcode decode rate from 20 fps to 2 fps.
+* *Environment:* Bright sunlight or warehouse tube lights.
+* *Artifact:* ETA Calculator & UI Guidance Manager.
+* *Response:* The receiver samples the lower capture frequency and updates the estimated remaining time instantly in the UI. If the estimated duration exceeds one minute, a prominent warning is active. Simultaneously, clean align instructions are displayed prompting the operator to "block surrounding lighting or move closer."
+* *Metric:* The system updates status within 2,000 ms of capture speed changes.
+
+==== Scenario 3: Leakage Audit (Security Invariant)
+
+* *Source of Stimulus:* Information security compliance officer.
+* *Stimulus:* System undergoes forensic disk inspection.
+* *Environment:* Offline post-transfer execution sandbox scan.
+* *Artifact:* Storage Guard & Local Caches.
+* *Response:* The audit verifies that browser cookies, IndexedDB records, and session history indexes contain zero payload string blocks, metadata records, or target filenames.
+* *Metric:* Only allowlisted calibration preset sweeps are present. 100% compliance met.
+
+==== Scenario 4: Older PWA Node Interacts with Upgraded Protocol (Compatibility)
+
+* *Source of Stimulus:* Legacy receiver operator.
+* *Stimulus:* An operator uses an outdated offline-cached receiver mode to scan frames from an upgraded version 2 sender.
+* *Environment:* Constrained field deployment.
+* *Artifact:* FSM State Coordinator.
+* *Response:* The receiver immediately decodes the single version integer (e.g. `2`) inside the visual frame envelopes. Detecting a mismatch against its compiled version `1`, it immediately stops active scanning, shifts state to Blocked, and presents explaining guidelines instructing the operator to update their offline cache when network access permits.
+* *Metric:* Halts decoding within 1 frame. Prevents buffer corruption.
+
+==== Scenario 5: Camera Permission Blocked (Usability)
+
+* *Source of Stimulus:* Host browser privacy controls.
+* *Stimulus:* Operator accidently clicks "Deny Webcam Access" when launching receiver mode.
+* *Environment:* Desktop or mobile browser execution sandbox.
+* *Artifact:* Camera stream interface.
+* *Response:* The receiver mode registers the rejected permission event immediately, transitions into a blocked status, hides the blank camera viewfinder, and renders explicit browser override instructions pointing the user to browser location settings to restore streaming access.
+* *Metric:* Instantly replaces blank screens with instructional, readable text block assets.
+
+
+
+
+
+

@@ -1,0 +1,215 @@
+:jbake-title: Runtime View
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 6
+:filename: /chapters/06_runtime_view.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-runtime-view]]
+== Runtime View
+
+The runtime view describes the dynamic behavior of exfilqrate subsystems across critical operations.
+
+=== Runtime Scenario 1: Payload Ingestion & Sender Boot-up
+
+This scenario maps the sequence from raw file drop or text input to active display loop emission.
+
+[plantuml, target=seq-sender-boot, format=svg]
+....
+@startuml
+actor "Sender Operator" as user
+participant "UI Core" as ui
+participant "Ingestion Engine" as ingest
+participant "FSM Coordinator" as fsm
+participant "Erasure Codec" as codec
+participant "QR Generator" as qr
+
+user -> ui : Load Payload (Text entry / File drop)
+activate ui
+
+ui -> ingest : Parse inputs (Verbatim UTF-8 / Raw buffer array)
+activate ingest
+ingest --> ingest : Compute SHA-256 (WebCrypto Subtle)
+ingest --> ui : PayloadInfo (bytes, characterCount, expectedHash)
+deactivate ingest
+
+ui -> fsm : transition(payload_ready)
+activate fsm
+fsm -> fsm : Generate random TransferID
+fsm -> fsm : Set state = PayloadReady
+fsm --> ui : Render review screen & presets selector
+deactivate fsm
+
+user -> ui : Select Preset (e.g. Balanced) & Click "Start Transfer"
+ui -> fsm : transition(start_transfer)
+activate fsm
+fsm -> fsm : Set state = Streaming
+fsm --> ui : Unlock streaming layout
+deactivate fsm
+
+ui -> codec : initialize(PayloadInfo, Preset)
+activate codec
+codec --> codec : Split bytes into K chunks (Chunks pool)
+codec --> ui : totalSourceSymbols
+deactivate codec
+
+ui -> ui : startTimerLoop(FrameRate)
+loop Every frame interval
+    ui -> codec : getNextEnvelope()
+    activate codec
+    codec --> codec : Pick chunk or compute linear XOR repair symbol
+    codec --> codec : Wrap in FrameEnvelope (TransferID, Version, ChunkID)
+    codec --> ui : FrameEnvelope
+    deactivate codec
+
+    ui -> qr : renderMatrix(FrameEnvelope)
+    activate qr
+    qr --> qr : Encode binary mode byte stream
+    qr --> ui : HTML Canvas Bitmap pixels
+    deactivate qr
+    ui -> ui : Paint display frame
+end
+@enduml
+....
+
+==== Key Aspects of Scenario 1:
+* *Zero Normalization:* Raw file arrays and UTF-8 strings pass into the Ingestion Engine unchanged, maintaining byte fidelity.
+* *Immediate Hash Guard:* SubtleCrypto generates a SHA-256 token immediately upon ingest. This is carried in every interleaved HeaderFrame.
+* *Asynchronous Loop Scheduling:* Barcode painting runs inside an optimized timer loop adjusted exactly to the target preset frequency (such as 12fps or 24fps) to ensure low rendering lag.
+
+=== Runtime Scenario 2: Frame Capture & Payload Reconstruction
+
+This scenario maps how late-joining receivers handle incoming streams and execute verification gates.
+
+[plantuml, target=seq-receiver-capture, format=svg]
+....
+@startuml
+actor "Receiver Operator" as user
+participant "UI Core" as ui
+participant "Camera Capture" as camera
+participant "QR Decoder" as qrd
+participant "FSM Coordinator" as fsm
+participant "Erasure Decoder" as codec
+
+user -> ui : Choose "Receiver Mode"
+activate ui
+ui -> camera : requestPermissions()
+activate camera
+camera --> ui : Granted / MediaStream Track
+deactivate camera
+
+ui -> camera : Sample video track (Continuous)
+loop At camera capability rate
+    camera -> qrd : scanFrame(CanvasContext)
+    activate qrd
+    qrd --> qrd : Locate QR patterns & read payload bytes
+    qrd --> camera : Raw Envelope Buffer
+    deactivate qrd
+    
+    camera -> fsm : validateEnvelope(Raw Envelope)
+    activate fsm
+    fsm --> fsm : Check protocol version == local version
+    alt Version mismatch discovered
+        fsm -> fsm : Set State = Blocked
+        fsm --> ui : Halt scanner & render ProtoMismatch error screen
+    else Matches local version
+        fsm -> codec : processEnvelope(Envelope)
+        activate codec
+        codec --> codec : Verify per-frame checksum
+        alt Frame corrupted
+            codec --> camera : Frame discarded (Progress intact)
+        else Frame valid
+            alt Decoded Header frame
+                codec --> fsm : discoveredHeader(HeaderMetadata)
+                fsm --> ui : Update UI (Metadata, filename/size, original ETA)
+            else Decoded Data frame
+                codec --> codec : Store symbol in collector pool
+                codec -> ui : symbolReceived(SymbolId, status: Received/Reconstructed)
+                ui -> ui : Paint progress bar & update binary grid cell
+                
+                alt Collected N >= K * (1 + theta) symbols
+                    codec --> codec : Solve system of equations (Algebraic decode)
+                    codec --> fsm : payloadReconstructed(RawBytes)
+                    deactivate codec
+                    
+                    fsm -> fsm : Set state = Verifying
+                    fsm -> fsm : Compute SHA-256 over raw bytes
+                    fsm --> fsm : Match computed SHA-256 == expectedHeader SHA-256
+                    alt Hash validation succeeds
+                        fsm -> fsm : Set state = Verified
+                        fsm --> ui : Render success screen; reveal verified preview & copy/save action triggers
+                    else Hash mismatch
+                        fsm -> fsm : Set state = Failed
+                        fsm --> ui : Halt session; render IntegrityFailed error screen
+                    end
+                end
+            end
+        end
+        deactivate fsm
+    end
+end
+@enduml
+....
+
+==== Key Aspects of Scenario 2:
+* *Fast Fail-Safe:* If the receiver protocol version does not match the decoded package envelope version, scanning immediately stops to protect memory resources.
+* *Seamless Mid-Stream Registration:* The receiver accepts data packets *before* reading metadata. Once a repeating header frame passes, the FSM compiles metadata retroactively, ensuring zero progress is thrown away.
+* *Gated Delivery Actions:* Download, save, or copy functions remain completely unavailable until the Verified state transitions successfully.
+
+=== Runtime Scenario 3: QR Calibration Sweep & Preset Storage
+
+The calibration sweep characterization loop automatically tunes physical parameters for the link.
+
+[plantuml, target=seq-calibration, format=svg]
+....
+@startuml
+actor "Calibrator" as user
+participant "UI Core" as ui
+participant "Camera Capture" as camera
+participant "QR Codecs" as qr
+participant "FSM Coordinator" as fsm
+participant "Storage Guard" as store
+
+user -> ui : Click "Calibrate" on Sender & Receiver
+ui -> fsm : transition(start_calibration)
+activate fsm
+fsm -> fsm : Set State = Sweeping
+fsm --> ui : Show calibration instruction guides
+deactivate fsm
+
+loop For each test configuration preset (1 through N)
+    ui -> ui : Flash Sweep Target block (Set fps, density, ecc level)
+    camera -> qr : Scan Test Target frames
+    activate qr
+    qr --> qr : Measure frame rate and decode correctness
+    qr --> ui : Measurement (decode rate, loss, goodput)
+    deactivate qr
+end
+
+ui -> fsm : sweepCompleted(sweepList)
+activate fsm
+fsm --> fsm : Compute optimal Preset / Settings config tuple
+fsm -> fsm : Set State = Completed
+fsm --> ui : Render recommended settings report
+deactivate fsm
+
+user -> ui : Confirm result saving
+ui -> store : writeCalibrationResult(RecommendationBytes)
+activate store
+store --> store : Allowlist check; filter payload strings
+store --> store : Set protocolVersion = Current Version
+store --> store : Commit to LocalStorage
+store --> ui : Success indicator shown
+deactivate store
+@enduml
+....
+
+==== Key Aspects of Scenario 3:
+* *Unbiased Measurements:* The calibration sweeps test pure dummy structures rather than active payload packets.
+* *Allowlisted Persistence:* No filenames, cryptographic hash logs, or text contents are allowed into local caches.
+* *Auto-Pruning:* Stored coordinates carry the compiler protocol number, allowing immediate invalidation on subsequent application upgrades.

@@ -1,0 +1,90 @@
+:jbake-title: Solution Strategy
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 4
+:filename: /chapters/04_solution_strategy.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-solution-strategy]]
+== Solution Strategy
+
+To meet the architectural goals of exfilqrate while executing under strict constraints, the design utilizes several core technical and structural strategies.
+
+=== Technical Strategy Map
+
+[options="header",cols="1,2,2"]
+|===
+|Goal / Requirement|Technical Strategy|Design Rationale
+|*No-Network Air-Gap Bridge*|Unidirectional Optical Loop|Uses standard camera-to-screen projection. Renders binary data matrices on host displays and samples them continuously on receivers, eliminating network attack surfaces.
+|*Offline Self-Sufficiency*|Service Worker Resource Cache|Caches all assets on first load, ensuring the application is fully functional without any internet access in high-security environments.
+|*Resilience to Dropped Frames*|Fountain-style Erasure Coding|Rather than utilizing standard request-retransmit protocols (which require duplex connections), the sender generates infinite unique repair symbols. The receiver decodes packets in any arbitrary sequence and completes reconstruction once the number of valid symbols reaches K + ε.
+|*Integrity Assurance*|Pre-calculated SHA-256 and Frame Checksums|Sender calculates the full payload SHA-256, embedding it in repeated header frames. Individual frames carry a frame-level checksum to immediately flag and drop corrupted frames.
+|*Join Late Mid-Stream*|Interleaved Header Frames|Header frames containing total symbols, original file metadata, and expected SHA-256 repeat at a configurable interval (such as every 5 data frames) ensuring late-joining receivers can instantly initialize collection.
+|*Broad Compatibility & Low Footprint*|Vanilla TypeScript & Strict Type Safety|Rejects bloated Javascript frameworks. This results in minimal bundle size, highly predictable single-threaded rendering loop speed, and instant startup times in basic mobile devices.
+|*Safety & Data Security*|Pure Volatile Storage Lifecycle|Forces raw payload buffers and reconstructed bytes to reside strictly in application memory. The state is instantly cleared on reload or PWA reset, avoiding persistent leakage.
+|===
+
+=== Key Strategic Decisions
+
+==== Unidirectional Erasure Coding (Fountain Design)
+
+Standard video-capture architectures often struggle with hand jitter, sudden glare, or exposure changes, causing frame drops. In a simplex channel, the receiver cannot request the sender to "resend frame 12."
+exfilqrate solves this by implementing a Fountain erasure coding design:
+
+* The original payload is split into K source symbols.
+* The sender continuously streams randomized linear combinations of these source symbols (source symbols first, followed by repair symbols) as a "fountain" of frames.
+* The receiver captures frames into an unordered pool. Once it receives any subset of N ≥ K·(1 + θ) independent symbols (where θ is a minimal overhead factor of roughly 5% to 10%), it algebraically solves the system of equations.
+* This allows smooth, interruption-tolerant transfer. If the camera loses focus for several seconds, the operator does not need to abort the stream. The decoder simply captures active frames once focus returns and terminates smoothly.
+
+==== Failing Fast on Version Incompatibility
+
+To insulate the decoding pipeline from garbage inputs, security buffer overruns, or incompatible codec variations, a strict Single Integer Protocol Version constraint is implemented:
+
+* Every frame envelope and repeated header carries the sender's protocol version number as a single integer (e.g., version `1`).
+* When the receiver decodes a frame, it matches the integer immediately against its own compiled local version.
+* If a mismatch is discovered, the receiver halts scanning, displays a clear explanation of both protocol numbers, and guides the operator to match versions. This avoids wasted processing overhead or corrupted buffers.
+
+==== Strictly Non-Intrusive Local Persistence
+
+The application's only persistent storage trace is calibration test results. In keeping with strict compliance boundaries and a lean data-leakage surface, the storage module operates under these restrictions:
+
+* Payload buffers, file bytes, text snippets, and transfer history are never committed to permanent storage.
+* Stored Calibration Results are verified against an allowlist containing only the physical preset metrics (error correction levels, densities, measured optimal frames-per-second, and calculated decode throughput).
+* Stored results are tagged with the compiler's protocol version number. Upon version upgrades, the storage manager automatically invalidates and flushes the cached measurements, prompting a fresh calibrate-sweep on subsequent sessions.
+
+==== Presets and Manual Control Hierarchy
+
+To provide intuitive execution for basic operators while preserving low-level optimization controls for complex situations, exfilqrate models settings as a hierarchical configuration:
+
+* *Presets (Default):* Offers standard pre-tuned profiles (*Reliable*, *Balanced*, *Fast*, and *Maximum*), mapping directly to established mathematical combinations of QR ECC levels, symbol densities, and frame rates.
+* *Manual Basic:* Hides complexity, only exposing barcode format and frame rate overrides.
+* *Manual Advanced:* A deeper toggle exposing raw fountain block chunk sizes, header iteration counts, density thresholds, and ECC margins.
+* Any manual adjustment instantly shifts the preset state to *Custom*, preventing diagnostic confusion.
+
+=== Mathematical and Algorithmic Foundations
+
+* *Fountain Decoder Completion Criteria:*
+  `N ≥ K · (1 + θ)` — where K is the source symbol count and θ ∈ [0.05, 0.10] is the coding overhead required to ensure high matrix inversion success probability.
+* *Observed Decode Rate (Goodput):*
+  `G = R × (1 − L) × Sc` — where R is the raw decode frame rate, L is the physical frame loss rate, and Sc is the symbol chunk size in bytes. This metric feeds the receiver's real-time ETA calculation.
+* *Transmission Integrity Criterion:*
+  `H(Reconstructed Bytes) ≡ H(Source Bytes)` — where H is the SHA-256 cryptographic hash function. Delivery actions are strictly gated by this identity.
+
+=== Technical Stack & Dependencies
+
+* *Languages:* TypeScript (strictly typed, zero implicit-any allowed).
+* *UI Architecture:* Pure, native standard HTML5/CSS/DOM APIs. No React/Vue.
+* *Unit & Logic Testing:* Vitest.
+* *Optical & E2E Testing:* Playwright.
+* *Dependencies:* Minimal, focused third-party libraries for physical QR generation, QR reading (from bitmap streams), and the fountain erasure math. All libraries must compile to standard European/ESM assets for proper PWA caching.
+* *Build Pipeline:* Standard Vite bundling compiling down to static, cache-isolated, offline-ready web contents.
+
+
+
+
+

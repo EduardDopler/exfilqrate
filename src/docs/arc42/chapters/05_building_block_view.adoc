@@ -1,0 +1,100 @@
+:jbake-title: Building Block View
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 5
+:filename: /chapters/05_building_block_view.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-building-block-view]]
+== Building Block View
+
+The building block view details the structural modularization of exfilqrate split across level 1 (system black-boxes) and level 2 (deconstructed core libraries).
+
+=== Whitebox Overall System
+
+The following component block view reveals how exfilqrate's logical engines fit together under the unified browser sandbox execution domain.
+
+[plantuml, target=c4-component-view, format=svg]
+....
+@startuml
+!pragma layout smetana
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+Container_Boundary(exfilqrate_boundary, "exfilqrate Subsystems (Single ES6 Single-Page Core)") {
+    
+    Component(ui_node, "UI Rendering Core", "Vanilla DOM API Engine", "Manages mode switching, preflight screens, text preview updates, modern error-remedy popups, and the binary progress grid.")
+    Component(fsm_node, "State Coordinator", "Core State Machine", "Executes the state transitions. Handles transferID creation, reset triggers, competing-stream conflicts, and session cancellation.")
+    Component(ingest_node, "Ingestion & Security", "Web Crypto API Wrapper", "Reads text as unmodified UTF-8 strings or raw file arrayBuffers. Computes full SHA-256 for the headers.")
+    Component(fountain_codec, "Fountain Erasure Codec", "Algebraic Block Engine", "Applies fountain coding. Packages payload bytes into individual fixed size symbol packets, calculates repair blocks, and solves system matrix equations on receiver.")
+    Component(qr_codec, "QR Matrix Translator", "QR Codec Library Wrapper", "Renders symbolic envelopes into raw on-screen QR displays, and captures/extracts scanner visual feeds back to envelope buffers.")
+    Component(webcam_node, "Webcam Frame Capture", "Browser Media API Wrapper", "Streams webcam video buffers via canvas contexts for fast frame processing.")
+    Component(store_node, "Storage Guard", "LocalStorage Sandbox API", "Prunes, validates, caches, and recalls CalibrationResults from isolated local caches, filtering out payload traces.")
+}
+
+Rel(ui_node, fsm_node, "Dispatches user intentions")
+Rel(fsm_node, ui_node, "Pushes state-change view configurations")
+Rel(ui_node, ingest_node, "Saves user file and string buffers")
+Rel(ingest_node, fountain_codec, "Streams verified input blocks")
+Rel(fountain_codec, qr_codec, "Pipes FrameEnvelopes")
+Rel(qr_codec, ui_node, "Projects flashing canvas nodes")
+
+Rel(webcam_node, qr_codec, "Feeds frame bitmap arrays")
+Rel(qr_codec, fountain_codec, "Extracts frame buffers")
+Rel(fountain_codec, fsm_node, "Signals completion and verification states")
+Rel(ui_node, store_node, "Saves and retrieves performance logs")
+@enduml
+....
+
+==== Contained Building Blocks
+
+[options="header",cols="1,2,3"]
+|===
+|Component Name|Directory Path (provisional)|Major Responsibility
+|*UI Rendering Core*|`src/ui/`|Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews.
+|*State Coordinator*|`src/core/state/`|Drives the central finite state machines. Emits safety-critical lifecycle events like reset bounds and competing transfer traps.
+|*Ingestion & Security*|`src/core/io/`|Safely handles file drop/file selection inputs. Encodes UTF-8 text verbatim (no OS conversion), and hashes full payloads with the browser-native `SubtleCrypto` library.
+|*Fountain Erasure Codec*|`src/core/codec/erasure/`|Implements fountain erasure coding. Transforms payload chunks into systematic block symbols, adds density overheads, and runs linear algebra solvers to reconstruct buffers.
+|*QR Matrix Translator*|`src/core/codec/qr/`|Wraps selected physical QR reading and generation libraries. Coordinates QR error-correction limits, densities, and binary byte mode packaging.
+|*Webcam Frame Capture*|`src/core/media/`|Abstracts MediaStream API capabilities. Initializes cameras, requests context permissions, and grabs snapshot canvas bitmaps during receive cycles.
+|*Storage Guard*|`src/core/storage/`|Saves and loads performance sweep maps to LocalStorage. Prunes outdated measurements on compatibility version mismatches.
+|===
+
+=== Level 2 building block specification
+
+==== UI Rendering Core
+
+* *Purpose:* Creates standard visual elements and binds inputs without heavy framework overlays. Handles the progressive binary grid (mapping missing, received source, and reconstructed repair blocks to grey, blue, and green color coordinates respectively).
+* *Interfaces:* UI views talk to the State Coordinator through clean decoupled event subscription patterns, receiving atomic state descriptors.
+* *Fulfilled Requirements:* Handles text previewing before full verify (provisional mode), automatic image thumbnail previewing on preflight sender screens, and diagnostic features block popup panels.
+
+==== State Coordinator
+
+* *Purpose:* Encapsulates risk-critical status vectors. Governs mode selections, locks the volatile in-memory payload state, triggers fresh unique transfer IDs on restart, and detects conflicting concurrent broadcasts.
+* *Interfaces:* Pushes immutable state records to the UI. Coordinates lifecycle changes inside the Erasure Codec.
+* *Fulfilled Requirements:* UC-03 (abort & restart), UC-07 (competing-transfer conflict), BR-008 family (volatile state lifecycle resetting).
+
+==== Fountain Erasure Codec
+
+* *Purpose:* Executes the underlying mathematical streaming reliability.
+* *Interfaces:* Offers clear `encode(byes: Uint8Array): Generator<EncodedSymbol>` and `decodeSymbol(symbol: EncodedSymbol): ReconstructionStatus` APIs.
+* *Fulfilled Requirements:* Non-acknowledge unidirectional stream resilience, late-subscriber synchronization (Header repeat injection), and accurate decoding progression reporting.
+
+==== Ingestion & Security
+
+* *Purpose:* Feeds pristine byte streams into the codec pipeline.
+* *Interfaces:* Standard Javascript `FileList` or string parsing APIs. Exports SHA-256 strings compiled natively.
+* *Fulfilled Requirements:* BR-002/BR-004 (UTF-8 unicode string exact carriage), BR-002 (File system exact byte preservation).
+
+==== QR Matrix Translator
+
+* *Purpose:* Interacts with lower-level physical matrix generation. Converts binary symbol buffers directly into standard QR Code frames, and scans incoming matrix streams back to binary envelopes.
+* *Interfaces:* Wraps external high-performance QR libraries and exposes clean visual matrices as Canvas pixels.
+* *Fulfilled Requirements:* Standard QR format support, hidden manual settings configuration overrides, and protocol-level versioning boundaries.
+

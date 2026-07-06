@@ -1,0 +1,69 @@
+:jbake-title: Risks and Technical Debts
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 11
+:filename: /chapters/11_technical_risks.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-technical-risks]]
+== Risks and Technical Debts
+
+This section catalogs the major technical risks, performance debts, and planned mitigations for exfilqrate.
+
+=== Risk & Debt Catalog
+
+==== Risk 1: Browser Thread Lock/UI Lag during Matrix Decoding (Performance Bottleneck)
+
+* *Probability:* High.
+* *Impact:* Medium-High.
+* *Description:* Continuous high-resolution canvas bitmap polling (30fps or 60fps) mixed with complex algebraic matrix solving (fountain decoding linear solvers) can peg a single-threaded JavaScript execution domain, causing visual lag, interface freeze, or browser-forced task termination on budget mobile handsets.
+* *Mitigation:*
+** Constrain webcam capturing frame resolutions to baseline sizes (e.g. 640×480 or 1280×720).
+** Profile rendering loops using `requestAnimationFrame` and microtask schedulers to guarantee the browser rendering process stays responsive.
+** Plan future technical spikes to move the core algebraic decoder mathematical engine into a separate, lower-level browser `Web Worker` thread.
+
+==== Risk 2: High QR Symbol Densities versus Budget Lens Resolution (Fidelity Limitation)
+
+* *Probability:* Medium.
+* *Impact:* High.
+* *Description:* Fast and Maximum presets utilize high-version QR codes with dense data grid cell pixels. Standard budget lenses, out-of-focus webcams, or dusty cameras fail to resolve adjacent matrices cleanly under tube lighting.
+* *Mitigation:*
+** Design conservative Balanced and Reliable preset baselines employing larger grid modules (lower QR versions, lower byte density per frame) paired with high error-correction percentages (e.g., Level Q or H).
+** Implement the Calibration sweep sequence to characterize physical optic pairings before letting humans initiate transfers, producing prominent recommendations suited to current constraints.
+
+==== Risk 3: Simplex Feedback Blindness (Human Operator Fatigue)
+
+* *Probability:* High.
+* *Impact:* Low-Medium.
+* *Description:* Since the sender displays looping codes blindly, the sender operator can remain aligned and flash matrices indefinitely, unaware that the receiver reached 100% and successfully shut down minutes ago.
+* *Mitigation:*
+** Calculate theoretical sender-side ETAs preflight.
+** Implement the *Post-ETA Notification* rule: at exactly 20% past the estimated completion threshold, display a clear, non-intrusive alert informing the sender operator that the receiver is likely done.
+
+==== Risk 4: Version and JAB Code Technical Debt (Future Capability Debt)
+
+* *Probability:* Medium.
+* *Impact:* Low-Medium.
+* *Description:* Color-based barcodes (JAB code) are highly attractive because they expand throughput by utilizing multiple color spectrum tracks. However, color balancing, camera chroma noise, and glare calibration are highly volatile across different mobile device sensors.
+* *Mitigation:*
+** Disable high-risk JAB code features entirely in version 1 of the protocol.
+** Keep the selector option visible but inactive, presenting a clear explanation of why it will arrive in a subsequent version, which manages user expectations while preserving a minimal development footprint.
+
+==== Risk 5: Browser Sandbox File Write Restrictions (Ingress / Egress Debt)
+
+* *Probability:* High.
+* *Impact:* Medium.
+* *Description:* To prevent drive-by malicious downloads, browser security sandboxes block direct filesystem write hooks. Developers cannot guarantee files write immediately to specific destination directories, and operating systems can forcefully rename files to avoid namespace collisions.
+* *Mitigation:*
+** The receiver must utilize standard sandboxed trigger events, exposing explicit download, copy, and save prompts *only* after SHA-256 validation cycles terminate successfully.
+** Instruct user expectations that filenames are suggested Unicode metadata, and that browser/OS file handlers can sanitize or adapt these names during actual disk-writing phases.
+
+
+
+
+

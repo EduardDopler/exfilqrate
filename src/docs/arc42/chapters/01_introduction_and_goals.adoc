@@ -1,0 +1,54 @@
+:jbake-title: Introduction and Goals
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 1
+:filename: /chapters/01_introduction_and_goals.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-introduction-and-goals]]
+== Introduction and Goals
+
+exfilqrate is a web-based, offline-capable progressive web application (PWA) that facilitates unidirectional data transfer from a sender device to a receiver device using an optical channel. Rapidly flashing barcodes (QR codes in v1) on the sender's display are captured and decoded in real-time by the receiver's camera. This architecture operates with zero network connectivity, direct pairing, or back-channel communication.
+
+=== Requirements Overview
+
+The functional boundaries and core requirements of exfilqrate are focused on providing a stable, air-gapped data bridge:
+
+* *Visual-Only and Air-Gapped Transfer:* No Wi-Fi, Ethernet, cellular connection, Bluetooth, NFC, audio, or other physical or wireless back-channel is utilized. The transfer path is strictly unidirectional: sender display to receiver camera.
+* *Neutral Transfer Utility:* Designed to move small configuration snippets, cryptographic keys, certificates, or single files between devices. It does not act as a compliance auditor, an encrypted secret store, or a covert channel.
+* *Robust Erasure Coding:* Uses fountain-style erasure coding (e.g., Luby Transform or similar) to compile chunks of the payload into a stream of independent source and repair symbols. This allows the receiver to fully reconstruct the payload from *any* subset of symbols that exceeds the original size by a small overhead margin, granting resilience against dropped, blurred, or corrupt camera frames.
+* *Self-Describing Streaming:* Transmits repeated header frames throughout the streaming session so that a receiver can join mid-stream, discover the payload profile, and start collecting data automatically without explicit user authorization or handshake.
+* *Integrity and Non-repudiation:* Computes a SHA-256 hash over the payload on the sender side, which is carried in the headers. The receiver recomputes the SHA-256 of the reconstructed bytes and unlocks delivery options (Copy/Save/Download) only upon an exact match, preventing partial or corrupt downloads.
+* *Calibration and Optimization:* Calibration mode allows a user to run sweeps of presets (frame rates, symbol densities, and error-correction levels) to discover the fastest stable throughput configurations for their device pairs and surrounding environmental conditions (light, glare, distance).
+
+=== Quality Goals
+
+The architecture of exfilqrate is governed by three primary quality goals:
+
+[options="header",cols="1,1,3"]
+|===
+|Goal|Priority|Details and Scenarios
+|*Integrity*|High|*Scenario:* Under challenging lighting or rapid frame rates, some QR frames are decoded incorrectly or missed.
+*Mitigation:* The system uses per-frame checksums to discard corrupted packets early, and a full-payload SHA-256 validation before exposing any copy or save actions. The payload is never auto-saved.
+|*Offline Autonomy & Usability*|High|*Scenario:* The user is in a secure data center, basement room, or remote facility with zero network signal.
+*Mitigation:* The app is built as an installable PWA. Once loaded, it operates completely offline. A local service worker caches all static assets. Calibration outcomes are persisted in local storage so that they persist across sessions.
+|*Reliability & Robustness*|Medium-High|*Scenario:* The visual feed is interrupted briefly by glares, shadows, or hand tremors.
+*Mitigation:* The erasure-coding layer continues generating distinct repair frames, meaning the receiver does not need to pause or request missing packets. Progress is preserved, and the receiver catches up immediately once visual contact is restored.
+|===
+
+=== Stakeholders
+
+[options="header",cols="1,2,2"]
+|===
+|Role/Name|Contact|Expectations
+|*Sender Operator*|System User|Wants a simple interface to load text or a single file, verify its preflight statistics, select pre-tuned transmission speed presets, and run a reliable broadcast.
+|*Receiver Operator*|System User|Expects a responsive camera frame capture window, live diagnostics (decode rate, ETA, binary progress grid), and immediate, verified exposure of the payload for copying, saving, or downloading under the original filename.
+|*Calibrator*|System User|Needs a clear workflow to automatically run transmission sweeps between their devices to establish local baseline performance presets.
+|*Developer / Maintainer*|Architecture Team|Wants a modular, framework-free TypeScript codebase with minimal dependencies, high unit test coverage (via Vitest), and integrated E2E browser tests (via Playwright).
+|*Security Auditor*|Compliance Team|Demands absolute assurance that no network access points, analytics trackers, or telemetry lines exist in the application, and that user payload data stays strictly in volatile memory.
+|===

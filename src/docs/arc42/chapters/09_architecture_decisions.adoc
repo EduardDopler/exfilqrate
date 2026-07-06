@@ -1,0 +1,61 @@
+:jbake-title: Architecture Decisions
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 9
+:filename: /chapters/09_architecture_decisions.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-design-decisions]]
+== Architecture Decisions
+
+This section details the critical architectural decisions (ADRs) compiled during the design of exfilqrate.
+
+=== ADR 1: Unidirectional Optical Transfer
+
+* *Status:* Accepted.
+* *Context:* Technical users need to transfer small files and Unicode configuration snippets across isolated security zones (air gaps). Typical physical mechanisms (USB drives, serial cables) are restricted by local port policies. Standard local networks (Wi-Fi, Bluetooth, NFC, Audio) expose adjacent nodes to network exfiltration risk and require complex handshake protocols.
+* *Decision:* The application shall communicate exclusively via a unidirectional, physical optical path: on-screen barcode sequences captured by a receiving webcam. The system eliminates any direct network, radio, or acoustic feedback.
+* *Consequences:*
+** *Positive:* Absolute isolation at the network layer. Zero host port exposure or incoming socket listeners. Zero exfiltration risks.
+** *Negative:* The link is simplex (one-way). The sender cannot get completion feedback. Manual physical alignment of cameras is required, and throughput is restricted by optical display/camera resolutions and frames-per-second.
+
+=== ADR 2: Fountain-Code Erasure coding Layer
+
+* *Status:* Accepted.
+* *Context:* Simplex optical links are highly susceptible to frame omissions, glare interruptions, physical hand-tremor blurs, or focus drops. In a traditional network model, receivers utilize automatic repeat requests (ARQs) to ask formissing data packs. In a visual-only simplex loop, this mechanism is impossible. If the receiver misses frame 5 out of 100, the packet is lost.
+* *Decision:* The encoding layer must utilize Fountain erasure coding (e.g. Luby Transform or a systematic counterpart):
+1. Slices the source file into K source blocks.
+2. Loops individual source blocks first (*Systematic Phase*).
+3. Loops infinite randomized XOR combinations of source blocks (*Repair Phase*).
+4. Solves the linear math matrix on the receiver once the received symbol pool reaches N ≥ K·(1 + θ).
+* *Consequences:*
+** *Positive:* Extreme resilience to visual interruptions. If focus is lost for 10 seconds, progress is not lost; the receiver simply picks up current blocks when contact is re-established. Allows modern *Join-in-progress* behavior.
+** *Negative:* Algorithmic complexity is higher. Solving matrix inversions on mobile devices incurs single-threaded CPU and batterypenalty over simple packet assembly.
+
+=== ADR 3: Pure Volatile In-Memory Payload Lifecycle
+
+* *Status:* Accepted.
+* *Context:* Technical operators often transfer high-sensitivity credentials, configuration credentials, or key files. Local storage persistence (such as IndexedDB, browser cookies, or persistent cache) represents a massive threat vector for data compliance leakages, as sensitive keys could be harvested from disk storage backups.
+* *Decision:* Raw user files, decoded UTF-8 text strings, and session-assembly states are restricted strictly to JavaScript heap memory during execution. No database commit or localStorage storage is allowed for actual payloads. The state must completely scrub on browser reload or PWA reset.
+* *Consequences:*
+** *Positive:* Zero disk forensic foot-print. Maximum data compliance and security alignment.
+** *Negative:* Active transfer progress cannot survive an accidental page refresh. The operator must keep the PWA active to complete assembly.
+
+=== ADR 4: Single Integer Protocol Version Boundaries
+
+* *Status:* Accepted.
+* *Context:* Rapid iteration leads to protocol differences. An outdated receiver reading upgraded frames could crash, experience decoding memory overflow, or misassemble files without warning.
+* *Decision:* Every frame carrying data carries an explicit protocol compatibility number formatted as a single integer (such as `1`). Receivers must read this field instantly. If it does not equal the compiled system integer exactly, scanning halts immediately, and the FSM switches to a safe Blocked state with user guidance prompts.
+* *Consequences:*
+** *Positive:* Fail-fast safety. Prevents corrupted buffer processing and guarantees correct mathematical assembly on the target.
+** *Negative:* Requires exact matching; slightly looser compatible features are blocked even if they are harmless. Operators must reload/re-cache their PWAs to match host versions.
+
+
+
+
+

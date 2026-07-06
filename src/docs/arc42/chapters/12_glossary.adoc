@@ -1,0 +1,84 @@
+:jbake-title: Glossary
+:jbake-type: page_toc
+:jbake-status: published
+:jbake-menu: arc42
+:jbake-order: 12
+:filename: /chapters/12_glossary.adoc
+ifndef::imagesdir[:imagesdir: ../../images]
+
+:toc:
+
+
+
+[[section-glossary]]
+== Glossary
+
+This glossary defines the shared domain vocabulary (Ubiquitous Language) used throughout exfilqrate's specification, design, and code assets.
+
+[cols="e,2" options="header"]
+|===
+|Term |Definition
+
+|Active Transfer State
+|The transient collection of payload buffers, calculated checksums, and tracking metrics held entirely in browser volatile application memory (the heap), completely wiped upon page reloads.
+
+|Calibration Result
+|A stored profile on local browser storage holding performance measurements (frame rate, densities, error correction rates) from testing sweeps, used to recommend baseline presets for next-session loads.
+
+|DataFrame
+|A single visual barcode containing one or more encoded Fountain repair/source symbols.
+
+|DataFrameBody
+|The binary structure of a data frame containing mathematical block IDs and symbol bytes.
+
+|Decoder
+|The mathematical engine on the receiver side that collects independent symbols and applies matrix inversion solvers to rebuild original payloads.
+
+|Encoder
+|The mathematical engine on the sender side that splits payloads into source blocks and continuously generates combinatorial linear system check symbols.
+
+|FilePayload
+|A payload subclass that carries unmodified raw file bytes, original Unicode filenames, and MIME types.
+
+|Fountain Erasure Coding
+|A rateless erasure coding methodology where a transmitter continuously emits randomized linear combinations of source packets. This allows receivers to reassemble the entire database once they capture an arbitrary, sufficient fraction of independent frames.
+
+|Frame
+|A single flashed barcode image representing a complete, self-describing visual packet.
+
+|FrameEnvelope
+|The global wire-format container carried by every frame. Holds the compatibility integer, transfer ID, sequence number, checksum, and payload bytes.
+
+|Header
+|The self-describing metadata block summarizing payload types, file sizes, file properties, and expected SHA-256 validation sums.
+
+|HeaderFrame
+|A frame that carries a serialized Header. Repeated throughout the visual stream to support late subscribers.
+
+|Payload
+|The user data carried by a unique Transfer; specialization is strictly restricted to either a single text string or a single binary file.
+
+|Protocol Version
+|A single integer compatibility identifier representing the wire-framing standard in use. Must match exactly between sender and receiver.
+
+|Receive Session
+|The volatile state tracker on the receiver side that coordinates camera stream acquisition, handles packet filtration, updates binary progress grids, and executes final SHA-256 verifications.
+
+|Sender Settings
+|The configuration of the displayed barcode (frame rates, symbol densities, sizes, and QR error correction levels) selected viaPresets or overridden manually.
+
+|StoredCalibrationResult
+|A serialized representation of CalibrationResults, filtered through host allowlists to prevent sensitive credential storage.
+
+|Symbol
+|A single mathematical unit produced by the erasure coding layer. Specialized as a systematic *source symbol* (direct chunk of raw file) or a *repair symbol* (randomized XOR checksum).
+
+|TextPayload
+|A payload subclass carrying entered Unicode strings encoded verbatim to UTF-8 without operating system normalized line conversions.
+
+|Transfer
+|One attempt to move exactly one payload from a sender to a receiver, identified by a high-entropy, random transfer ID.
+
+|Verifying State
+|The critical transition state where the receiver computes the SHA-256 of the compiled byte stream and verifies it against the header's expected hash, gating delivery actions.
+|===
