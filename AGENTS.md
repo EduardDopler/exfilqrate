@@ -17,11 +17,13 @@
 ## Code Style
 
 - TypeScript strict mode
+- Keep logic and presentation separate
 - Prettier for code formatting with default settings, no .prettierrc
 - pnpm for package management
 - Modern web features
 - No framework
 - Minimal dependencies
+- Most recent dependency versions, if appropriate for a task
 - Vitest for unit tests (logic tests only)
 - Playwright for E2E tests (to verify DOM interactions)
 
