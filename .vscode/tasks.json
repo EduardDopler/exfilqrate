@@ -1,0 +1,14 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build Documentation",
+            "type": "shell",
+            "command": "./dtcw generateHtml",
+            "options": {
+                "cwd": "${workspaceFolder}/src/docs"
+            },
+            "group": "build"
+        }
+    ]
+}

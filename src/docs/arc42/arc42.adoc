@@ -1,4 +1,4 @@
-:imagesdir: ../images
+:imagesdir: ./images
 :jbake-menu: -
 // header file for arc42-template
 //

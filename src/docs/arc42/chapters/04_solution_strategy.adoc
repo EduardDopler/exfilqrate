@@ -4,7 +4,7 @@
 :jbake-menu: arc42
 :jbake-order: 4
 :filename: /chapters/04_solution_strategy.adoc
-ifndef::imagesdir[:imagesdir: ../../images]
+ifndef::imagesdir[:imagesdir: ../images]
 
 :toc:
 

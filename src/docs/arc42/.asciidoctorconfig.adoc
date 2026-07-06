@@ -1,2 +1,2 @@
-:imagesdir: ../images
+:imagesdir: ./images
 

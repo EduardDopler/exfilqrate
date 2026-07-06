@@ -22,11 +22,12 @@ Thumbs.db
 .idea/
 
 # docToolchain & Gradle
-.gradle/
-build/
-.gradle-enterprise/
-**/build/
 **/out/
+.gradle/
+.gradle-enterprise/
+**/.asciidoctor/**/*.cache
+# Keep build folder for prerendered arc42 output: build/
+# Keep build folder for prerendered arc42 output: **/build/
 
 # Node.js & pnpm (Frontend Stack)
 node_modules/
