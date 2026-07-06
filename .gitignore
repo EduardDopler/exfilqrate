@@ -1,0 +1,60 @@
+# OS / System
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Editors and IDEs
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.vscode/*.log
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.idea/
+
+# docToolchain & Gradle
+.gradle/
+build/
+.gradle-enterprise/
+**/build/
+**/out/
+
+# Node.js & pnpm (Frontend Stack)
+node_modules/
+jspm_packages/
+web_modules/
+.pnpm-debug.log*
+.pnpm-store/
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+.playwright-targets/
+
+# Build & Bundler Outputs
+dist/
+dist-ssr/
+*.local
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
