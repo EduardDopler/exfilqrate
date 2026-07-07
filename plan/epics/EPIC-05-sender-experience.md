@@ -1,6 +1,6 @@
 # EPIC-05: Sender Experience
 
-**Status:** todo
+**Status:** in-progress (blocked — see note below)
 
 **Labels:** `epic`, `epic: sender`, `priority: must`
 
@@ -55,3 +55,19 @@ stream, with clear review and control.
 - PRD: _Sender Payload Input_, _Sender Payload Review_, _Sender Settings_,
   _Barcode Formats_, _Sender Transmission Behavior_.
 - Use Cases: UC-01, UC-02, UC-03.
+
+## Progress note (2026-07-07 18:55)
+
+Completed and set to `in-review` on `epic/05-sender-experience`: US-019, US-020,
+US-022, US-023, US-027 (one commit each).
+
+Every remaining child story — US-021, US-024, US-025, US-026, US-028, US-029 —
+is blocked, directly or transitively, on US-041 (Sender SHA-256), which belongs
+to EPIC-07 and is still `todo`. US-021 (Review the payload before sending) is
+the first to need it (the review screen must show the SHA-256 hash); US-024,
+US-025, US-028, and US-029 all depend on US-021 in turn, and US-026 depends on
+US-024. None of this is a same-branch `in-review` case — EPIC-07 has not been
+started, so this is a genuine cross-epic block, not an eligibility nuance.
+
+This epic cannot be completed until EPIC-07 (or at least US-041) lands. Do not
+mark this epic `done` yet.
