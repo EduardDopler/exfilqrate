@@ -1,6 +1,7 @@
 import { getAppName } from "./core/app-info";
 import { createUpdateCoordinator, registerServiceWorker } from "./core/pwa";
 import { createAppState } from "./core/state";
+import { renderReceiverScreen } from "./receiver";
 import { renderSenderScreen } from "./sender";
 import {
   renderModeSelector,
@@ -39,6 +40,11 @@ if (root) {
   root.append(senderScreen);
   renderSenderScreen(senderScreen);
 
+  const receiverScreen = document.createElement("section");
+  receiverScreen.setAttribute("aria-label", "Receiver");
+  root.append(receiverScreen);
+  renderReceiverScreen(receiverScreen, appState);
+
   const syncSenderVisibility = (
     snapshot: ReturnType<typeof appState.getState>,
   ): void => {
@@ -46,4 +52,12 @@ if (root) {
   };
   syncSenderVisibility(appState.getState());
   appState.subscribe(syncSenderVisibility);
+
+  const syncReceiverVisibility = (
+    snapshot: ReturnType<typeof appState.getState>,
+  ): void => {
+    receiverScreen.hidden = snapshot.mode !== "receiver";
+  };
+  syncReceiverVisibility(appState.getState());
+  appState.subscribe(syncReceiverVisibility);
 }
