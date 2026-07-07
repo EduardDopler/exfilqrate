@@ -1,6 +1,6 @@
 # US-003: Define provisional preset parameter mappings
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: discovery`, `priority: must`, `type: spike`
 **Epic:** EPIC-01
