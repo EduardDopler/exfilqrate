@@ -1,6 +1,6 @@
 # US-013: Compute and verify per-frame CRC-32 checksums
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: protocol`, `priority: must`, `area: core`
 **Epic:** EPIC-03

@@ -1,6 +1,6 @@
 # US-014: Interleave repeated header frames
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: protocol`, `priority: must`, `area: core`
 **Epic:** EPIC-03
