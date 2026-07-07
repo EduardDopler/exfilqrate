@@ -1,6 +1,6 @@
 # US-001: Evaluate and select the fountain erasure coding implementation
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: discovery`, `priority: must`, `type: spike`
 **Epic:** EPIC-01
