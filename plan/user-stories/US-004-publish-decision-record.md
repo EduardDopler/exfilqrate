@@ -1,6 +1,6 @@
 # US-004: Publish the technical discovery decision record
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: discovery`, `priority: must`, `type: docs`
 **Epic:** EPIC-01
