@@ -1,6 +1,6 @@
 # US-008: Reset active transfer state on reload
 
-**Status:** in-review
+**Status:** done
 **Labels:** `user-story`, `epic: foundation`, `priority: must`, `area: core`
 **Epic:** EPIC-02
 **Depends on:** US-005
