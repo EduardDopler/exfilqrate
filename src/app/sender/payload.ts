@@ -62,3 +62,27 @@ export function createTextPayload(text: string): TextPayload {
     characterCount: [...text].length,
   };
 }
+
+/**
+ * Builds a {@link FilePayload} from a single selected file, preserving its
+ * bytes exactly and capturing its name and MIME type when the browser reports
+ * them. No file selected is rejected with {@link EmptyPayloadError}, the same
+ * result code as an empty text payload (US-019), per the shared result model.
+ * @see US-020
+ */
+export async function createFilePayload(
+  file: File | null,
+): Promise<FilePayload> {
+  if (!file) {
+    throw new EmptyPayloadError();
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return {
+    type: "file",
+    bytes,
+    byteSize: bytes.byteLength,
+    fileName: file.name || null,
+    mimeType: file.type || null,
+  };
+}
