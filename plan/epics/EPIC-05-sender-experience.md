@@ -1,5 +1,7 @@
 # EPIC-05: Sender Experience
 
+**Status:** todo
+
 **Labels:** `epic`, `epic: sender`, `priority: must`
 
 ## Summary

@@ -1,5 +1,7 @@
 # EPIC-08: Calibration
 
+**Status:** todo
+
 **Labels:** `epic`, `epic: calibration`, `priority: should`
 
 ## Summary

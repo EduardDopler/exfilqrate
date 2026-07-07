@@ -1,5 +1,7 @@
 # EPIC-06: Receiver Experience
 
+**Status:** todo
+
 **Labels:** `epic`, `epic: receiver`, `priority: must`
 
 ## Summary

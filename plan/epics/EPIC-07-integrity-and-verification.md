@@ -1,5 +1,7 @@
 # EPIC-07: Integrity & Verification
 
+**Status:** todo
+
 **Labels:** `epic`, `epic: integrity`, `priority: must`
 
 ## Summary

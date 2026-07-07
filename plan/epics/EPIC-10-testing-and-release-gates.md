@@ -1,5 +1,7 @@
 # EPIC-10: Testing & Release Gates
 
+**Status:** todo
+
 **Labels:** `epic`, `epic: testing`, `priority: must`
 
 ## Summary

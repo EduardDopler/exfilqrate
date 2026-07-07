@@ -1,5 +1,7 @@
 # EPIC-02: Application Shell, PWA & Foundation
 
+**Status:** in-progress
+
 **Labels:** `epic`, `epic: foundation`, `priority: must`
 
 ## Summary
