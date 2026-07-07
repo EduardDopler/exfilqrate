@@ -2,6 +2,98 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Dev Server",
+            "type": "shell",
+            "command": "pnpm dev",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated"
+            }
+        },
+        {
+            "label": "Build",
+            "type": "shell",
+            "command": "pnpm build",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": [
+                "$tsc"
+            ]
+        },
+        {
+            "label": "Preview",
+            "type": "shell",
+            "command": "pnpm preview",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "isBackground": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "Test",
+            "type": "shell",
+            "command": "pnpm test",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Test (watch)",
+            "type": "shell",
+            "command": "pnpm vitest",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "isBackground": true,
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "E2E Tests",
+            "type": "shell",
+            "command": "pnpm test:e2e",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Type-check (lint)",
+            "type": "shell",
+            "command": "pnpm lint",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [
+                "$tsc"
+            ]
+        },
+        {
+            "label": "Format",
+            "type": "shell",
+            "command": "pnpm format",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "Build Documentation",
             "type": "shell",
             "command": "./dtcw generateHtml",
@@ -12,3 +104,4 @@
         }
     ]
 }
+
