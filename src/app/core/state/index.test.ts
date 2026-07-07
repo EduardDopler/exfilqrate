@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppState, type OperationMode } from "./index";
 
 // US-006: Select Sender or Receiver operation mode.
@@ -75,5 +75,44 @@ describe("createAppState", () => {
 
     expect(applied).toBe(true);
     expect(appState.getState().mode).toBe("receiver");
+  });
+});
+
+// US-008: Reset active transfer state on reload (VR-17 — active state is
+// in memory only).
+describe("createAppState persistence guard", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("never reads from or writes to persistent storage", () => {
+    const localStorageSpy = {
+      getItem: vi.fn(),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+      clear: vi.fn(),
+    };
+    const sessionStorageSpy = {
+      getItem: vi.fn(),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+      clear: vi.fn(),
+    };
+    vi.stubGlobal("localStorage", localStorageSpy);
+    vi.stubGlobal("sessionStorage", sessionStorageSpy);
+
+    const appState = createAppState();
+    appState.selectMode("sender");
+    appState.setTransferActive(true);
+    appState.selectMode("receiver");
+    appState.setTransferActive(false);
+    appState.selectMode("receiver");
+
+    for (const spy of [localStorageSpy, sessionStorageSpy]) {
+      expect(spy.getItem).not.toHaveBeenCalled();
+      expect(spy.setItem).not.toHaveBeenCalled();
+      expect(spy.removeItem).not.toHaveBeenCalled();
+      expect(spy.clear).not.toHaveBeenCalled();
+    }
   });
 });
