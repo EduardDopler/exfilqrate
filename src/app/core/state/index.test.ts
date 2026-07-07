@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppState, type OperationMode } from "./index";
+import {
+  createAppState,
+  generateTransferId,
+  type OperationMode,
+} from "./index";
 
 // US-006: Select Sender or Receiver operation mode.
 describe("createAppState", () => {
@@ -170,5 +174,70 @@ describe("createAppState persistence guard", () => {
       expect(spy.removeItem).not.toHaveBeenCalled();
       expect(spy.clear).not.toHaveBeenCalled();
     }
+  });
+});
+
+// US-044: Generate random high-entropy transfer IDs.
+describe("generateTransferId", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns an unsigned 32-bit integer in [1, 4294967295]", () => {
+    const id = generateTransferId();
+
+    expect(Number.isInteger(id)).toBe(true);
+    expect(id).toBeGreaterThanOrEqual(1);
+    expect(id).toBeLessThanOrEqual(4294967295);
+  });
+
+  it("draws from crypto.getRandomValues, a cryptographically strong source", () => {
+    const spy = vi.spyOn(crypto, "getRandomValues");
+
+    generateTransferId();
+
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it("differs from the previous transfer's id on a restart", () => {
+    const first = generateTransferId();
+
+    const second = generateTransferId(first);
+
+    expect(second).not.toBe(first);
+  });
+
+  it("rerolls a zero draw, since 0 is outside the valid range", () => {
+    const draws = [0, 42];
+    let call = 0;
+    vi.spyOn(crypto, "getRandomValues").mockImplementation(((
+      array: unknown,
+    ) => {
+      (array as Uint32Array)[0] = draws[call] ?? 0;
+      call += 1;
+      return array;
+    }) as typeof crypto.getRandomValues);
+
+    const id = generateTransferId();
+
+    expect(id).toBe(42);
+    expect(call).toBe(2);
+  });
+
+  it("rerolls when the draw collides with the previous transfer's id", () => {
+    const draws = [7, 7, 9];
+    let call = 0;
+    vi.spyOn(crypto, "getRandomValues").mockImplementation(((
+      array: unknown,
+    ) => {
+      (array as Uint32Array)[0] = draws[call] ?? 0;
+      call += 1;
+      return array;
+    }) as typeof crypto.getRandomValues);
+
+    const id = generateTransferId(7);
+
+    expect(id).toBe(9);
+    expect(call).toBe(3);
   });
 });
