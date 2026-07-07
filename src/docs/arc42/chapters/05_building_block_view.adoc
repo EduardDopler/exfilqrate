@@ -57,8 +57,9 @@ Rel(ui_node, store_node, "Saves and retrieves performance logs")
 [options="header",cols="1,2,3"]
 |===
 |Component Name|Directory Path (provisional)|Major Responsibility
-|*UI Rendering Core*|`src/ui/`|Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews.
+|*UI Rendering Core*|`src/ui/`|Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews. Holds the shared app shell and the Sender/Receiver mode selection; mode-specific screens live under `src/sender/` and `src/receiver/`.
 |*State Coordinator*|`src/core/state/`|Drives the central finite state machines. Emits safety-critical lifecycle events like reset bounds and competing transfer traps.
+|*Optical Protocol*|`src/core/protocol/`|Defines the header and data frame schemas, per-frame checksums, header interleaving, and the single integer protocol version. Mode-agnostic; shared by sender and receiver.
 |*Ingestion & Security*|`src/core/io/`|Safely handles file drop/file selection inputs. Encodes UTF-8 text verbatim (no OS conversion), and hashes full payloads with the browser-native `SubtleCrypto` library.
 |*Fountain Erasure Codec*|`src/core/codec/erasure/`|Implements fountain erasure coding. Transforms payload chunks into systematic block symbols, adds density overheads, and runs linear algebra solvers to reconstruct buffers.
 |*QR Matrix Translator*|`src/core/codec/qr/`|Wraps selected physical QR reading and generation libraries. Coordinates QR error-correction limits, densities, and binary byte mode packaging.
@@ -97,4 +98,26 @@ Rel(ui_node, store_node, "Saves and retrieves performance logs")
 * *Purpose:* Interacts with lower-level physical matrix generation. Converts binary symbol buffers directly into standard QR Code frames, and scans incoming matrix streams back to binary envelopes.
 * *Interfaces:* Wraps external high-performance QR libraries and exposes clean visual matrices as Canvas pixels.
 * *Fulfilled Requirements:* Standard QR format support, hidden manual settings configuration overrides, and protocol-level versioning boundaries.
+
+=== Source Code Organization
+
+The source tree follows a hybrid layout: a mode-agnostic `src/core/` holds the shared building blocks above, while two thin orchestration layers compose them into the sender and receiver flows. This mirrors the backlog, where the two flows are separate epics (EPIC-05 Sender, EPIC-06 Receiver) built on one shared engine. ADR 6 records the decision and its trade-offs.
+
+----
+src/
+  main.ts            Entry point; app-shell wiring and mode selection.
+  ui/                Shared shell: layout, mode selection, common components.
+  sender/            Sender flow (EPIC-05): payload input, preflight, broadcast loop.
+  receiver/          Receiver flow (EPIC-06): camera capture, scan/decode loop, delivery.
+  core/              Mode-agnostic building blocks, shared by both flows:
+    protocol/          Frame and header schema, checksums, protocol version.
+    codec/erasure/     Fountain erasure coding.
+    codec/qr/          QR encode/decode wrapper.
+    io/                Payload ingestion and SHA-256.
+    media/             Webcam frame capture.
+    state/             Central state machine.
+    storage/           Calibration storage guard.
+e2e/                 Playwright end-to-end tests (run against the served app; never shipped).
+----
+
 
