@@ -134,8 +134,14 @@ Carries one or more encoded symbols for the coding layer.
 [source,typescript]
 ----
 interface EncodedSymbol {
-  /** Block or symbol identifier the coding layer needs to place the data. */
-  blockId: number;
+  /**
+   * The set of one or more source-symbol indices this symbol combines
+   * (degree >= 1). A degree-1 symbol is a direct source symbol; a higher
+   * degree is a repair symbol. Each index in [0, totalSourceSymbols - 1].
+   * A seed-based codec would carry a seed that expands to this same set;
+   * the adopted luby-transform codec transmits the indices explicitly.
+   */
+  sourceIndices: number[];
   /** The encoded symbol payload bytes. */
   bytes: Uint8Array;
 }

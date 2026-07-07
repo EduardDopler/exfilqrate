@@ -160,7 +160,7 @@ This interface defines the schema and sequencing of the QR frames flashed on scr
 . The system shall partition the payload bytes into `K` source symbols of `L` bytes each _(the exact codec, `K`, and `L` are provisional pending the spike)_.
 . The system shall instantiate a permissively licensed fountain-style erasure coder (for example a Luby Transform or equivalent rateless code; the codec choice is deferred to the PRD's _Required Technical Discovery_) to generate encoding symbols dynamically from the `K` source blocks.
 . The system shall compute the SHA-256 over the full payload bytes and place it in the header (`UC-01 BR-003`, `UC-02 BR-003`).
-. The system shall construct periodic *Header Frames* and interleave them with *Data Frames* at the configured `headerInterval` _(default every 5th frame, provisional)_, so late joiners can read metadata (`UC-01 BR-011`).
+. The system shall construct periodic *Header Frames* and interleave them with *Data Frames* at the configured `headerInterval` (a header before the first data frame and again after every `headerInterval` data frames; _default 5, provisional_), so late joiners can read metadata (`UC-01 BR-011`).
 . The system shall compute a per-frame CRC-32 checksum so the receiver can reject corrupted frames early (`UC-04 BR-003`, `UC-05 BR-003`).
 . The system shall not normalize text or convert line endings (`UC-01 BR-004`), and shall carry file name and MIME metadata when available (`UC-02 BR-004`).
 
@@ -270,7 +270,7 @@ Data frames contain the actual erasure-coded payload blocks.
   "v": 1,
   "id": 4294967295,
   "seq": 152,
-  "s": 98310,
+  "ix": [3, 17, 42],
   "d": "SGVsbG8gV29ybGQ=",
   "c": 12345678
 }
@@ -300,10 +300,10 @@ Data frames contain the actual erasure-coded payload blocks.
 | Integer
 | Output counter, range `[0, 2147483647]`
 
-| `s`
-| Fountain Code Seed/Index
-| Integer
-| Used by fountain decoding math to identify block combination, range `[0, 4294967295]`
+| `ix`
+| Encoded Symbol Source Indices
+| Integer array
+| The set of one or more source-symbol indices this encoded symbol combines (degree ≥ 1). A degree-1 symbol is a direct source symbol; a higher degree is a repair symbol combining several source symbols. Each index in `[0, sym - 1]` (`sym` is the header's total source-symbol count). _(Serialization provisional; see note below.)_
 
 | `d`
 | Encoded Symbol Data
@@ -315,6 +315,22 @@ Data frames contain the actual erasure-coded payload blocks.
 | Integer
 | Unsigned 32-bit CRC-32 computed over the serialized frame bytes with `c` set to `0`, identical to the header-frame rule
 |===
+
+[NOTE]
+====
+Earlier drafts modeled the symbol identifier as a single "seed/index" scalar,
+assuming a seed-derived index set. The adopted fountain codec (ADR 5,
+`luby-transform`) instead transmits the *explicit* set of source-symbol indices
+per symbol, because its repair phase uses non-seeded randomness that a receiver
+cannot reproduce from a seed alone. The field set above is therefore normative
+as an index *set* (`ix`). The concrete wire layout stays _(provisional)_: the
+codec's native per-block layout also repeats `k` and a block checksum that are
+redundant with the header's `sym` and the per-frame `c`, so the final binary
+framing (and whether those are dropped) is fixed by the sender streaming work
+(`US-024`) once measured against real QR byte-mode capacity. Per-frame protocol
+overhead is variable and degree-dependent (4 bytes per combined index in the
+codec's native layout), not a fixed reserve.
+====
 
 === Error Handling & Recovery Hints
 * *Checksum Error*: if a decoded frame's CRC-32 does not match its `c` field, the frame shall be discarded immediately. No user-facing dialog is triggered; the camera keeps reading frames (frame-skipping resilience, `UC-04 BR-003`).
@@ -340,7 +356,7 @@ Data frames contain the actual erasure-coded payload blocks.
 
 === System Requirements (EARS Syntax)
 * `SYS-SI1-001`: *When* the Sender presses the Start Transfer button, the system *shall* generate a random 32-bit unsigned integer `transferID` and begin formatting frames.
-* `SYS-SI1-002`: *While* displaying the visual stream on the sender, the system *shall* interleave a Header Frame (`t == "H"`) every `N` frames, where `N` is the `headerInterval` setting, so late joiners can read metadata (`UC-01 BR-011`, `UC-06`).
+* `SYS-SI1-002`: *While* displaying the visual stream on the sender, the system *shall* interleave a Header Frame (`t == "H"`) so that at most `N` data frames separate consecutive headers, where `N` is the `headerInterval` setting (one header repeat cycle is `N` data frames plus one header), so late joiners can read metadata (`UC-01 BR-011`, `UC-06`).
 * `SYS-SI1-003`: *If* the Receiver decodes a frame whose CRC-32 checksum calculation fails, the system *shall* skip that frame and continue processing subsequent camera frames.
 * `SYS-SI1-004`: *If* the Receiver reads a Header frame containing a protocol version `v` that differs from its own local protocol version, the system *shall* block the receive sequence and present error `ERR_PROTO_MISMATCH`.
 * `SYS-SI1-005`: *If* the Receiver decodes sustained frames (at least 3 in a row) with a different `transferID` than the active session, the system *shall* prompt the user with a choice event and pause integration of the current transfer (`UC-07 BR-001`, `UC-07 BR-002`).

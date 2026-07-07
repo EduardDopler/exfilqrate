@@ -71,7 +71,7 @@ class Frame <<Abstract>> {
 }
 
 class DataFrame {
-  + blockId : integer
+  + sourceIndices : integer[]
   + encodedSymbol : binary
 }
 

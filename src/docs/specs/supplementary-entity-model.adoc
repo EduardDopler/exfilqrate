@@ -30,7 +30,9 @@ persisted, and only within the limits stated below.
   stream so a receiver can join late.
 * *Frame* — one on-screen barcode, either a header frame or a data frame.
 * *Symbol* — a unit produced by the erasure-coding layer: a source symbol carries
-  original payload data; a repair symbol reconstructs missing data.
+  original payload data; a repair symbol carries a linear combination of several
+  source symbols. Each symbol names the set of source-symbol indices it combines
+  (degree 1 for a direct source symbol, higher for a repair symbol).
 * *Sender settings* — the barcode configuration chosen from a preset or set
   manually.
 * *Receive session* — the receiver-side state of collecting, reconstructing, and
@@ -168,7 +170,7 @@ Carries one or more encoded symbols.
 |===
 | Attribute | Type | Notes
 
-| blockId | integer | Block or symbol identifier the coding layer needs.
+| sourceIndices | integer[] | The set of one or more source-symbol indices this symbol combines (degree 1 for a direct source symbol, higher for a repair symbol).
 | encodedSymbol | binary | The encoded symbol payload.
 |===
 
@@ -411,7 +413,7 @@ entity HeaderFrame {
 }
 
 entity DataFrame {
-  blockId : integer
+  sourceIndices : integer[]
   encodedSymbol : binary
 }
 

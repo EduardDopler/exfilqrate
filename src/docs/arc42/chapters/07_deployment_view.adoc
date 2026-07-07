@@ -58,7 +58,7 @@ receiver_exec .right.> receiver_cache : Runs completely offline
 [options="header",cols="1,2,3"]
 |===
 |Deployment Node|Component mapped|Responsibility
-|*Static Web Server / CDN*|`build/html5/` assets bundle|Holds and services the static distribution files (*index.html*, compiled Javascript chunks, stylesheet nodes, web manifests, and service worker files). Compatible with zero-logic hosts like Amazon S3, CloudFront, Cloudflare Pages, Netlify, or local air-gapped webservers.
+|*Static Web Server / CDN*|`dist/` assets bundle|Holds and services the static distribution files (*index.html*, compiled Javascript chunks, stylesheet nodes, web manifests, and service worker files). Compatible with zero-logic hosts like Amazon S3, CloudFront, Cloudflare Pages, Netlify, or local air-gapped webservers.
 |*Sender Device Browser Sandbox*|`sender_exec`|Execution context of the sender. Once the offline assets are registered inside cache registries, this system runs with physical network interfaces completely disabled.
 |*Receiver Device Browser Sandbox*|`receiver_exec`|Execution context of the receiver. Captures camera frames and reconstructs payload wholly within browser memory limits.
 |===
@@ -67,7 +67,7 @@ receiver_exec .right.> receiver_cache : Runs completely offline
 
 To support instant start in secure air-gapped environments with zero network carriage, the system incorporates a rigid offline Service Worker strategy:
 
-* *Cache-First Strategy:* At install time, the Service Worker (`sw.js`) grabs the core ES6 script files, HTML layouts, and fonts, mapping them into browser `CacheStorage`. When executing subsequent route matching requests, the handler serves immediately from cache, bypassing standard sockets completely.
+* *Network-First, Cache Fallback:* At install time, the Service Worker (`sw.js`) precaches the core ES6 script files, HTML layouts, and fonts into browser `CacheStorage`. On subsequent requests it tries the network first and falls back to the cache only when the network is unreachable, so a reachable server always wins and a stale cache can never mask a version bump. In a fully air-gapped or offline environment every request is therefore served straight from cache.
 * *Background Version Detection:* To avoid blocking transfers or causing operational disruptions, the Service Worker polls for updates in the background:
   1. When a new version is detected on the static CDN, the service worker caches the upgraded files in an isolated cache bucket.
   2. The application signals non-blocking UI notifications informing the user that an upgrade is available (`EVT_UPDATE_AVAILABLE`).

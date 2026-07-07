@@ -29,7 +29,7 @@ This glossary defines the shared domain vocabulary (Ubiquitous Language) used th
 |A single visual barcode containing one or more encoded Fountain repair/source symbols.
 
 |DataFrameBody
-|The binary structure of a data frame containing mathematical block IDs and symbol bytes.
+|The binary structure of a data frame containing each symbol's source-index set and symbol bytes.
 
 |Decoder
 |The mathematical engine on the receiver side that collects independent symbols and applies matrix inversion solvers to rebuild original payloads.

@@ -73,3 +73,13 @@ collaborators.
 - Wrong frame type (`t !== "D"`) rejected, mirroring US-011.
 
 **Open questions.** None.
+
+## Follow-up (from EPIC-04)
+
+The `s: number` ("Fountain Code Seed/Index") field modeled here is a placeholder
+and is **superseded** by the source-index *set* now normative in SI-1 (`ix`):
+the adopted `luby-transform` codec identifies each symbol by an explicit
+`indices: number[]` (degree 1..K), which a single seed cannot represent. The
+`DataFrame` type keeps `s: number` until **US-024** rewires the codec into the
+frame and fixes the real serialization. This divergence is intentional (docs
+lead the code); see US-024's carry-forward notes.
