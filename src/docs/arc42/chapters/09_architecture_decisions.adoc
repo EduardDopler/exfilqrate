@@ -55,6 +55,44 @@ This section details the critical architectural decisions (ADRs) compiled during
 ** *Positive:* Fail-fast safety. Prevents corrupted buffer processing and guarantees correct mathematical assembly on the target.
 ** *Negative:* Requires exact matching; slightly looser compatible features are blocked even if they are harmless. Operators must reload/re-cache their PWAs to match host versions.
 
+=== ADR 5: QR and Fountain-Coding Technical Stack Selection
+
+* *Status:* Accepted.
+* *Context:* The PRD's _Required Technical Discovery_ section requires a spike, completed before v1 implementation, that decides whether to adopt or build the fountain-code implementation, which QR encoder and decoder libraries to use, and the initial QR capacities, frame rates, and ECC mappings for the Reliable, Balanced, Fast, and Maximum presets. EPIC-01 (US-001 through US-003) carried out this spike.
+* *Decision:*
+** *Fountain erasure codec:* Adopt link:https://www.npmjs.com/package/luby-transform[`luby-transform`] (MIT), a pure-TypeScript implementation extracted from the `qifi-dev/qrs` project. It supports a systematic phase (`encoder.createBlock(indices)`) and a repair phase (`encoder.fountain()`, Ideal Soliton Distribution), and its decoder accepts blocks incrementally in any arrival order, tolerating missing, duplicate, and out-of-order symbols (US-001).
+** *QR encoder:* Adopt link:https://www.npmjs.com/package/qrcode[`qrcode`] (`soldair/node-qrcode`, MIT), a pure-JavaScript byte-mode encoder with explicit `errorCorrectionLevel` and `version` options and no native/WASM dependency (US-002).
+** *QR decoder:* Adopt link:https://www.npmjs.com/package/qr-scanner[`qr-scanner`] (`nimiq/qr-scanner`, MIT), a pure-JavaScript, Web-Worker-based decoder purpose-built for continuous webcam scanning, which transparently uses the native `BarcodeDetector` API where available (Chromium) and falls back to a bundled JS decoder elsewhere (Safari best effort) (US-002).
+** *Provisional preset parameters:* Reliable, Balanced, Fast, and Maximum each map to a QR version, ECC level, frame rate, header repeat interval, fountain source-symbol (chunk) size, and redundancy target, chosen together as one tuple per targeted operating condition (US-003):
++
+[cols="1,1,1,1,1,1,1"]
+|===
+|Preset |QR version |ECC level |Raw byte capacity |Chunk size |Frame rate |Header interval
+
+|Reliable |15 |H (~30%) |220 B |204 B |2 fps |every 5 data frames
+|Balanced |25 |Q (~25%) |715 B |699 B |5 fps |every 10 data frames
+|Fast |30 |L (~7%) |1,732 B |1,716 B |10 fps |every 20 data frames
+|Maximum |40 |L (~7%) |2,953 B |2,937 B |15 fps |every 30 data frames
+|===
++
+Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes reserve a provisional 16-byte placeholder per frame for protocol overhead (frame type, transfer ID, block index/indices, per-frame checksum), pending the frame formats fixed by US-011 through US-013.
+* *Rejected alternatives:*
+** `raptorq` (RFC 6330, Apache-2.0): a mature, spec-compliant RaptorQ implementation, rejected for v1 due to the WASM toolchain/build cost it adds and a 3-year gap in npm publishes; kept as a fallback if `luby-transform` proves insufficient.
+** `@davidcal/fec-raptorq`, `ltcode`, `luby`: rejected for low adoption, unclear or absent browser/ESM support, and no visible test coverage of missing/duplicate/out-of-order symbol handling.
+** `qrcode-generator` (encoder, MIT): rejected for less active maintenance and no built-in canvas/SVG rendering compared to `qrcode`.
+** `zxing-wasm` (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image `readBarcodes()` call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if `qr-scanner`'s real-device detection rate proves insufficient.
+** `jsqr` (decoder, Apache-2.0): rejected as the primary decoder for lacking webcam/worker integration and having had no release in 5 years, though `qr-scanner` itself is built on an improved, bundled fork of its decoding core.
+** `@zxing/library` / `@zxing/browser` (decoder, Apache-2.0): rejected because the core library's own README states it is in "maintenance mode only" with no active roadmap, despite a recent wrapper publish.
+* *Remaining implementation risks:*
+** `luby-transform` is a small, pre-1.0 package (version `0.2.0`, ~150 weekly downloads); pin the exact version and be ready to vendor its source if upstream is abandoned (US-016/US-017).
+** `luby-transform` uses non-seeded `Math.random()` internally, so round-trip property tests (not byte-for-byte snapshots) are required for its encode/decode behavior (US-016/US-017).
+** `qr-scanner`'s last npm publish was 4 years ago; it is small and dependency-free but a critical bug would need a fork or patch rather than an upstream fix.
+** Live QR decode performance on real mobile hardware is currently an estimate based on `qr-scanner`'s documented design and published benchmarks, not a measurement; US-030 and US-034 should capture a real measurement once a camera feed exists, falling back to `zxing-wasm` if the Safari (no native `BarcodeDetector`) path proves too slow.
+** The provisional 16-byte per-frame protocol-overhead reserve used to size chunk sizes above must be corrected once US-011 through US-013 fix the actual header/data frame binary layout.
+** None of the preset parameters above have been validated against real decode-rate/goodput measurements; the PRD's calibration feature (US-045 through US-048) is the traceable test evidence that will confirm or adjust them.
+* *Consequences:*
+** *Positive:* Downstream epics (EPIC-03 through EPIC-06, EPIC-08) build on fixed library choices and concrete, sourced preset numbers instead of placeholders, unblocking protocol frame design, codec implementation, sender/receiver UI, and calibration.
+** *Negative:* All preset parameters and both third-party libraries carry residual risk (unmeasured real-device performance, small/slow-moving upstream projects) that must be revisited as those downstream epics implement against real hardware.
 
 
 
