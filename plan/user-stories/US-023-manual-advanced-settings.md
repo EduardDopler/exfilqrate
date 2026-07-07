@@ -1,6 +1,6 @@
 # US-023: Adjust manual and advanced settings
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: should`, `area: ui`
 **Epic:** EPIC-05

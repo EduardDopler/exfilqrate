@@ -1,6 +1,6 @@
 # US-019: Enter a text payload
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: must`, `area: ui`
 **Epic:** EPIC-05

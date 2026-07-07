@@ -1,6 +1,6 @@
 # US-020: Select a file payload
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: must`, `area: ui`
 **Epic:** EPIC-05

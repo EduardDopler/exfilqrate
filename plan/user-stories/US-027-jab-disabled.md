@@ -1,6 +1,6 @@
 # US-027: Show JAB as a disabled future format
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: should`, `area: ui`
 **Epic:** EPIC-05
