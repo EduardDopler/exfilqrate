@@ -4,7 +4,9 @@
 // this module wires those pieces to the DOM. @see US-019 onward
 
 import { ERR_EMPTY_PAYLOAD, EmptyPayloadError } from "../payload";
+import { createSenderSettings } from "../settings";
 import { createPayloadInput } from "./payload-input";
+import { renderSettingsPanel } from "./settings-panel";
 
 /**
  * Renders the sender screen into `container`. The start control reads the
@@ -16,6 +18,11 @@ export function renderSenderScreen(container: HTMLElement): void {
 
   const payloadInput = createPayloadInput();
   container.append(payloadInput.element);
+
+  const settings = createSenderSettings();
+  const settingsContainer = document.createElement("div");
+  container.append(settingsContainer);
+  renderSettingsPanel(settingsContainer, settings);
 
   const status = document.createElement("p");
   status.className = "sender-screen__status";
