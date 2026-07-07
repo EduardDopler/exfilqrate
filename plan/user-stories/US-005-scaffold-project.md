@@ -43,32 +43,30 @@ Feature: Project scaffolding
 
 ## Analysis (2026-07-07 00:00)
 
-**Approach:** Scaffold a plain Vite + TypeScript (strict) project at the
-repository root's `package.json`/config level, with source code under
-`src/app/` (kept separate from `src/docs/`, which holds the docToolchain
-arc42/spec build). The arc42 building-block paths (`src/ui/`, `src/core/...`)
-from `05_building_block_view.adoc` are nested under `src/app/` so that the
-existing `src/docs/` docToolchain tree is untouched and Vite has a single
-clean root to build from (`src/app/index.html` as entry point, `src/app/src/`
-for TypeScript sources — matching arc42 paths `src/ui/`, `src/core/state/`,
-`src/core/io/`, `src/core/codec/erasure/`, `src/core/codec/qr/`,
-`src/core/media/`, `src/core/storage/`).
+**Approach:** Scaffold a plain Vite + TypeScript (strict) project rooted at the
+repository top level (`package.json`, `tsconfig.json`, `vite.config.ts`,
+`playwright.config.ts` all at the root), keeping the existing `src/docs/`
+docToolchain tree untouched. Application sources live under `src/` following
+the arc42 building-block paths (`src/ui/`, `src/core/...`); `index.html` at the
+root is the Vite entry point. Prettier is scoped by globs (and `.prettierignore`)
+to the app source and config files so it never reformats the prose under
+`src/docs/`, `plan/`, or `.agents/`.
 
 **Affected files/modules (new):**
 - `package.json`, `pnpm-lock.yaml`, `tsconfig.json` at repo root (single pnpm
-  workspace root; simplest option since there is only one JS package).
-- `vite.config.ts`, `vitest` config (co-located in `vite.config.ts` via
-  `test` key), `playwright.config.ts`.
+  package; simplest option since there is only one JS project).
+- `vite.config.ts` (Vitest config co-located via the `test` key, importing
+  `defineConfig` from `vitest/config`), `playwright.config.ts`.
 - `.prettierrc` is intentionally omitted per AGENTS.md ("Prettier for code
-  formatting with default settings, no .prettierrc").
-- `eslint.config.js` for lint script (TypeScript strict + no-implicit-any is
-  enforced primarily by `tsconfig.json`; ESLint adds general lint coverage).
-- `src/app/index.html`, `src/app/src/ui/`, `src/app/src/core/...` per the
-  building-block paths, with one placeholder module each so the directory
-  layout exists from day one.
-- `src/app/src/core/example.ts` + `src/app/tests/example.test.ts` (Vitest
-  example test).
-- `src/app/e2e/example.spec.ts` (Playwright example test).
+  formatting with default settings, no .prettierrc"); `.prettierignore` scopes
+  the run.
+- `index.html`, `src/main.ts`, and one placeholder module per building-block
+  directory (`src/ui/`, `src/core/state/`, `src/core/io/`,
+  `src/core/codec/erasure/`, `src/core/codec/qr/`, `src/core/media/`,
+  `src/core/storage/`) so the layout exists from day one.
+- `src/core/app-info.ts` + `src/core/app-info.test.ts` (Vitest example test).
+- `e2e/example.spec.ts` (Playwright example test), kept top-level because E2E
+  tests run against the served app and never ship in the bundle.
 - `.gitignore` already covers `node_modules/`, `dist/`,
   `playwright-report/`, `test-results/` — no changes needed.
 
@@ -92,3 +90,21 @@ Chicago-style (state-based, no mocks needed for trivial pure functions).
 **Open questions:** None blocking. Later tickets (US-006 onward) will flesh
 out the placeholder modules; this ticket only needs the toolchain and
 directory skeleton to exist and be provably functional.
+
+## Update (2026-07-07 12:00) — code-review refinements
+
+Three changes from review, applied on the same epic branch:
+
+- **Linting:** ESLint (and `typescript-eslint`/`@eslint/js`) was dropped in
+  favour of `tsc --noEmit` as the `lint` script. Strict `tsc` already covers
+  unused variables and type safety, so a separate linter added little to a
+  no-framework project bound by the "minimal dependencies" rule. The earlier
+  note about `eslint.config.js` above is therefore superseded.
+- **Build target:** `tsconfig` `target`/`lib` moved from `ES2022` to `ES2024`
+  for a modern PWA baseline.
+- **Source layout:** adopted the hybrid layout recorded in arc42 ADR 6 — a
+  mode-agnostic `src/core/` (now including a `protocol/` building block) with
+  thin `src/sender/` and `src/receiver/` orchestration layers and a shared
+  `src/ui/` shell. This still satisfies the acceptance criterion that the
+  layout follow the arc42 building-block paths, which were updated to match.
+
