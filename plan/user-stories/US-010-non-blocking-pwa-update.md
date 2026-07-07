@@ -1,6 +1,6 @@
 # US-010: Offer a non-blocking PWA update
 
-**Status:** in-review
+**Status:** done
 **Labels:** `user-story`, `epic: foundation`, `priority: should`, `area: pwa`
 **Epic:** EPIC-02
 **Depends on:** US-007
