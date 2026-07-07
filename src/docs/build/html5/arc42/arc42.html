@@ -478,6 +478,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <ul class="sectlevel2">
 <li><a href="#_whitebox_overall_system">5.1. Whitebox Overall System</a></li>
 <li><a href="#_level_2_building_block_specification">5.2. Level 2 building block specification</a></li>
+<li><a href="#_source_code_organization">5.3. Source Code Organization</a></li>
 </ul>
 </li>
 <li><a href="#section-runtime-view">6. Runtime View</a>
@@ -507,6 +508,8 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_adr_2_fountain_code_erasure_coding_layer">9.2. ADR 2: Fountain-Code Erasure coding Layer</a></li>
 <li><a href="#_adr_3_pure_volatile_in_memory_payload_lifecycle">9.3. ADR 3: Pure Volatile In-Memory Payload Lifecycle</a></li>
 <li><a href="#_adr_4_single_integer_protocol_version_boundaries">9.4. ADR 4: Single Integer Protocol Version Boundaries</a></li>
+<li><a href="#_adr_5_qr_and_fountain_coding_technical_stack_selection">9.5. ADR 5: QR and Fountain-Coding Technical Stack Selection</a></li>
+<li><a href="#_adr_6_hybrid_source_layout_shared_core_plus_sender_and_receiver">9.6. ADR 6: Hybrid Source Layout (Shared Core plus Sender and Receiver)</a></li>
 </ul>
 </li>
 <li><a href="#section-quality-scenarios">10. Quality Requirements</a>
@@ -1095,37 +1098,42 @@ exfilqrate solves this by implementing a Fountain erasure coding design:</p>
 <tbody>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>UI Rendering Core</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/ui/</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/ui/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews. Holds the shared app shell and the Sender/Receiver mode selection; mode-specific screens live under <code>src/app/sender/</code> and <code>src/app/receiver/</code>.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>State Coordinator</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/core/state/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/core/state/</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Drives the central finite state machines. Emits safety-critical lifecycle events like reset bounds and competing transfer traps.</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Optical Protocol</strong></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/core/protocol/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Defines the header and data frame schemas, per-frame checksums, header interleaving, and the single integer protocol version. Mode-agnostic; shared by sender and receiver.</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Ingestion &amp; Security</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/core/io/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/core/io/</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Safely handles file drop/file selection inputs. Encodes UTF-8 text verbatim (no OS conversion), and hashes full payloads with the browser-native <code>SubtleCrypto</code> library.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Fountain Erasure Codec</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/core/codec/erasure/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/core/codec/erasure/</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Implements fountain erasure coding. Transforms payload chunks into systematic block symbols, adds density overheads, and runs linear algebra solvers to reconstruct buffers.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>QR Matrix Translator</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/core/codec/qr/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/core/codec/qr/</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Wraps selected physical QR reading and generation libraries. Coordinates QR error-correction limits, densities, and binary byte mode packaging.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Webcam Frame Capture</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/core/media/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/core/media/</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Abstracts MediaStream API capabilities. Initializes cameras, requests context permissions, and grabs snapshot canvas bitmaps during receive cycles.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Storage Guard</strong></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/core/storage/</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>src/app/core/storage/</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Saves and loads performance sweep maps to LocalStorage. Prunes outdated measurements on compatibility version mismatches.</p></td>
 </tr>
 </tbody>
@@ -1213,8 +1221,41 @@ exfilqrate solves this by implementing a Fountain erasure coding design:</p>
 </li>
 </ul>
 </div>
-<div style="page-break-after: always;"></div>
 </div>
+</div>
+<div class="sect2">
+<h3 id="_source_code_organization"><a class="anchor" href="#_source_code_organization"></a>5.3. Source Code Organization</h3>
+<div class="paragraph">
+<p>Application code lives under <code>src/app/</code>, kept separate from the documentation
+toolchain under <code>src/docs/</code>. Within <code>src/app/</code>, the tree follows a hybrid
+layout: a mode-agnostic <code>core/</code> holds the shared building blocks above, while
+two thin orchestration layers compose them into the sender and receiver flows.
+This mirrors the backlog, where the two flows are separate epics (EPIC-05
+Sender, EPIC-06 Receiver) built on one shared engine. ADR 6 records the
+decision and its trade-offs.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>src/
+  app/               Application code (the Vite build root).
+    index.html         Vite entry document.
+    main.ts            Entry point; app-shell wiring and mode selection.
+    ui/                Shared shell: layout, mode selection, common components.
+    sender/            Sender flow (EPIC-05): payload input, preflight, broadcast loop.
+    receiver/          Receiver flow (EPIC-06): camera capture, scan/decode loop, delivery.
+    core/              Mode-agnostic building blocks, shared by both flows:
+      protocol/          Frame and header schema, checksums, protocol version.
+      codec/erasure/     Fountain erasure coding.
+      codec/qr/          QR encode/decode wrapper.
+      io/                Payload ingestion and SHA-256.
+      media/             Webcam frame capture.
+      state/             Central state machine.
+      storage/           Calibration storage guard.
+  docs/              arc42 and specification sources (docToolchain).
+e2e/                 Playwright end-to-end tests (run against the served app; never shipped).</pre>
+</div>
+</div>
+<div style="page-break-after: always;"></div>
 </div>
 </div>
 </div>
@@ -1669,6 +1710,205 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 </li>
 <li>
 <p><strong>Negative:</strong> Requires exact matching; slightly looser compatible features are blocked even if they are harmless. Operators must reload/re-cache their PWAs to match host versions.</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_adr_5_qr_and_fountain_coding_technical_stack_selection"><a class="anchor" href="#_adr_5_qr_and_fountain_coding_technical_stack_selection"></a>9.5. ADR 5: QR and Fountain-Coding Technical Stack Selection</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Status:</strong> Accepted.</p>
+</li>
+<li>
+<p><strong>Context:</strong> The PRD&#8217;s <em>Required Technical Discovery</em> section requires a spike, completed before v1 implementation, that decides whether to adopt or build the fountain-code implementation, which QR encoder and decoder libraries to use, and the initial QR capacities, frame rates, and ECC mappings for the Reliable, Balanced, Fast, and Maximum presets. EPIC-01 (US-001 through US-003) carried out this spike.</p>
+</li>
+<li>
+<p><strong>Decision:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Fountain erasure codec:</strong> Adopt <a href="https://www.npmjs.com/package/luby-transform"><code>luby-transform</code></a> (MIT), a pure-TypeScript implementation extracted from the <code>qifi-dev/qrs</code> project. It supports a systematic phase (<code>encoder.createBlock(indices)</code>) and a repair phase (<code>encoder.fountain()</code>, Ideal Soliton Distribution), and its decoder accepts blocks incrementally in any arrival order, tolerating missing, duplicate, and out-of-order symbols (US-001).</p>
+</li>
+<li>
+<p><strong>QR encoder:</strong> Adopt <a href="https://www.npmjs.com/package/qrcode"><code>qrcode</code></a> (<code>soldair/node-qrcode</code>, MIT), a pure-JavaScript byte-mode encoder with explicit <code>errorCorrectionLevel</code> and <code>version</code> options and no native/WASM dependency (US-002).</p>
+</li>
+<li>
+<p><strong>QR decoder:</strong> Adopt <a href="https://www.npmjs.com/package/qr-scanner"><code>qr-scanner</code></a> (<code>nimiq/qr-scanner</code>, MIT), a pure-JavaScript, Web-Worker-based decoder purpose-built for continuous webcam scanning, which transparently uses the native <code>BarcodeDetector</code> API where available (Chromium) and falls back to a bundled JS decoder elsewhere (Safari best effort) (US-002).</p>
+</li>
+<li>
+<p><strong>Provisional preset parameters:</strong> Reliable, Balanced, Fast, and Maximum each map to a QR version, ECC level, frame rate, header repeat interval, fountain source-symbol (chunk) size, and redundancy target, chosen together as one tuple per targeted operating condition (US-003):</p>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 14.2857%;">
+<col style="width: 14.2857%;">
+<col style="width: 14.2857%;">
+<col style="width: 14.2857%;">
+<col style="width: 14.2857%;">
+<col style="width: 14.2857%;">
+<col style="width: 14.2858%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Preset</th>
+<th class="tableblock halign-left valign-top">QR version</th>
+<th class="tableblock halign-left valign-top">ECC level</th>
+<th class="tableblock halign-left valign-top">Raw byte capacity</th>
+<th class="tableblock halign-left valign-top">Chunk size</th>
+<th class="tableblock halign-left valign-top">Frame rate</th>
+<th class="tableblock halign-left valign-top">Header interval</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Reliable</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">15</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">H (~30%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">220 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">204 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2 fps</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">every 5 data frames</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Balanced</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">25</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Q (~25%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">715 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">699 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">5 fps</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">every 10 data frames</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Fast</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">30</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">L (~7%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1,732 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1,716 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">10 fps</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">every 20 data frames</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Maximum</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">40</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">L (~7%)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2,953 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2,937 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">15 fps</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">every 30 data frames</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes reserve a provisional 16-byte placeholder per frame for protocol overhead (frame type, transfer ID, block index/indices, per-frame checksum), pending the frame formats fixed by US-011 through US-013.</p>
+</div>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>Rejected alternatives:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>raptorq</code> (RFC 6330, Apache-2.0): a mature, spec-compliant RaptorQ implementation, rejected for v1 due to the WASM toolchain/build cost it adds and a 3-year gap in npm publishes; kept as a fallback if <code>luby-transform</code> proves insufficient.</p>
+</li>
+<li>
+<p><code>@davidcal/fec-raptorq</code>, <code>ltcode</code>, <code>luby</code>: rejected for low adoption, unclear or absent browser/ESM support, and no visible test coverage of missing/duplicate/out-of-order symbol handling.</p>
+</li>
+<li>
+<p><code>qrcode-generator</code> (encoder, MIT): rejected for less active maintenance and no built-in canvas/SVG rendering compared to <code>qrcode</code>.</p>
+</li>
+<li>
+<p><code>zxing-wasm</code> (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image <code>readBarcodes()</code> call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if `qr-scanner&#8217;s real-device detection rate proves insufficient.</p>
+</li>
+<li>
+<p><code>jsqr</code> (decoder, Apache-2.0): rejected as the primary decoder for lacking webcam/worker integration and having had no release in 5 years, though <code>qr-scanner</code> itself is built on an improved, bundled fork of its decoding core.</p>
+</li>
+<li>
+<p><code>@zxing/library</code> / <code>@zxing/browser</code> (decoder, Apache-2.0): rejected because the core library&#8217;s own README states it is in "maintenance mode only" with no active roadmap, despite a recent wrapper publish.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>Remaining implementation risks:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>luby-transform</code> is a small, pre-1.0 package (version <code>0.2.0</code>, ~150 weekly downloads); pin the exact version and be ready to vendor its source if upstream is abandoned (US-016/US-017).</p>
+</li>
+<li>
+<p><code>luby-transform</code> uses non-seeded <code>Math.random()</code> internally, so round-trip property tests (not byte-for-byte snapshots) are required for its encode/decode behavior (US-016/US-017).</p>
+</li>
+<li>
+<p>`qr-scanner&#8217;s last npm publish was 4 years ago; it is small and dependency-free but a critical bug would need a fork or patch rather than an upstream fix.</p>
+</li>
+<li>
+<p>Live QR decode performance on real mobile hardware is currently an estimate based on <code>qr-scanner&#8217;s documented design and published benchmarks, not a measurement; US-030 and US-034 should capture a real measurement once a camera feed exists, falling back to `zxing-wasm</code> if the Safari (no native <code>BarcodeDetector</code>) path proves too slow.</p>
+</li>
+<li>
+<p>The provisional 16-byte per-frame protocol-overhead reserve used to size chunk sizes above must be corrected once US-011 through US-013 fix the actual header/data frame binary layout.</p>
+</li>
+<li>
+<p>None of the preset parameters above have been validated against real decode-rate/goodput measurements; the PRD&#8217;s calibration feature (US-045 through US-048) is the traceable test evidence that will confirm or adjust them.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>Consequences:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Positive:</strong> Downstream epics (EPIC-03 through EPIC-06, EPIC-08) build on fixed library choices and concrete, sourced preset numbers instead of placeholders, unblocking protocol frame design, codec implementation, sender/receiver UI, and calibration.</p>
+</li>
+<li>
+<p><strong>Negative:</strong> All preset parameters and both third-party libraries carry residual risk (unmeasured real-device performance, small/slow-moving upstream projects) that must be revisited as those downstream epics implement against real hardware.</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_adr_6_hybrid_source_layout_shared_core_plus_sender_and_receiver"><a class="anchor" href="#_adr_6_hybrid_source_layout_shared_core_plus_sender_and_receiver"></a>9.6. ADR 6: Hybrid Source Layout (Shared Core plus Sender and Receiver)</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Status:</strong> Accepted.</p>
+</li>
+<li>
+<p><strong>Context:</strong> The scaffold (US-005) had to fix a top-level source layout. Two shapes were on the table. A pure technical-layer layout groups code by kind (<code>ui</code>, <code>state</code>, <code>io</code>, <code>codec</code>, <code>media</code>, <code>storage</code>). A pure mode layout groups code by flow (<code>sender</code>, <code>receiver</code>, <code>shared</code>). The application has two opposite-direction flows that the backlog already treats as separate epics (EPIC-05 Sender, EPIC-06 Receiver), yet most of the engine is shared: the protocol frame format, the fountain codec, the QR wrapper, SHA-256, the state machine, and calibration storage all serve both directions.</p>
+</li>
+<li>
+<p><strong>Decision:</strong> Adopt a hybrid layout under <code>src/app/</code> (kept separate from the documentation toolchain in <code>src/docs/</code>). A mode-agnostic <code>src/app/core/</code> holds the shared building blocks (<code>protocol</code>, <code>codec/erasure</code>, <code>codec/qr</code>, <code>io</code>, <code>media</code>, <code>state</code>, <code>storage</code>). Two thin orchestration layers, <code>src/app/sender/</code> and <code>src/app/receiver/</code>, compose those blocks into the two flows. A shared <code>src/app/ui/</code> holds the app shell and the mode selection; mode-specific screens live under their flow. End-to-end tests stay in a top-level <code>e2e/</code> directory because they exercise the served app and never ship in the bundle.</p>
+</li>
+<li>
+<p><strong>Consequences:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Positive:</strong> <code>src/app/sender/</code> and <code>src/app/receiver/</code> map one-to-one onto EPIC-05 and EPIC-06, so a reader sees the two flows immediately (a "screaming architecture" cue).</p>
+</li>
+<li>
+<p><strong>Positive:</strong> Shared engine code lives once in <code>core/</code>, avoiding duplication between the two directions and keeping the protocol and codec in a single place.</p>
+</li>
+<li>
+<p><strong>Positive:</strong> Naming the shared tier <code>core/</code> (rather than <code>shared/</code>) states an intent — "the protocol and its engines" — which resists the junk-drawer drift a catch-all <code>shared/</code> invites.</p>
+</li>
+<li>
+<p><strong>Positive:</strong> Nesting all application code under <code>src/app/</code> keeps it cleanly separate from the <code>src/docs/</code> documentation toolchain, so the Vite build root, type-check scope, and formatter globs all target one self-contained tree.</p>
+</li>
+<li>
+<p><strong>Negative:</strong> The split is asymmetric. Because so much is shared, <code>core/</code> is large while <code>sender/</code> and <code>receiver/</code> stay thin, which can read as lopsided.</p>
+</li>
+<li>
+<p><strong>Negative:</strong> Placing a genuinely mode-leaning wrapper (camera capture is receiver-only, ingestion is sender-only) in <code>core/</code> is a deliberate simplification; the line between "shared building block" and "mode orchestration" needs judgement as those modules grow.</p>
 </li>
 </ul>
 </div>

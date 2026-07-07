@@ -1,5 +1,7 @@
 # EPIC-03: Optical Protocol & Frame Format (SI-1)
 
+**Status:** todo
+
 **Labels:** `epic`, `epic: protocol`, `priority: must`
 
 ## Summary
