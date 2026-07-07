@@ -1,5 +1,7 @@
 # US-012: Define the data frame schema
 
+**Status:** done
+
 **Labels:** `user-story`, `epic: protocol`, `priority: must`, `area: core`
 **Epic:** EPIC-03
 **Depends on:** US-004
@@ -37,3 +39,37 @@ Feature: Data frame schema
 
 - System Use Cases: SI-1 (Data / Symbol Frame Schema).
 - PRD: _Frame Model_.
+
+## Analysis (2026-07-07 09:20)
+
+**Approach.** Mirror US-011's shape in a new `src/app/core/protocol/data-frame.ts`:
+a `DataFrame` interface from SI-1's data-frame table (`t`, `v`, `id`, `seq`, `s`,
+`d`, `c`), `buildDataFrame(fields)` for the trusted sender side (`c` seeded at
+`0`, sealed later by US-013), and `validateDataFrame(candidate, expectedTransferId?)`
+for the receiver side. `d` (the encoded symbol payload) is modeled as a
+`Uint8Array` rather than the illustrative Base64 string in the spec's JSON
+example — SI-1 explicitly calls Base64-in-JSON a display convenience and asks
+for compact binary framing on the wire, so the in-memory type should already be
+raw bytes. The second Gherkin scenario ("its transfer ID must match the active
+header's transfer ID") is handled by an optional `expectedTransferId` parameter
+on `validateDataFrame`: when provided, a mismatch is reported as a validation
+error, keeping the single-transfer binding check (VR-08, "no merging across
+transfer IDs") next to the rest of the frame's structural checks instead of a
+separate function.
+
+**Affected files.** New `src/app/core/protocol/data-frame.ts` and
+`data-frame.test.ts`; barrel `index.ts` updated to re-export it.
+
+**TDD school.** Chicago — same reasoning as US-011: pure data validation, no
+collaborators.
+
+**Edge cases from the Gherkin / SI-1 table.**
+- `seq` boundaries `0` and `2147483647`; negative or fractional rejected.
+- `s` boundaries `0` and `4294967295`.
+- `d` empty (zero-length) rejected — a data frame must carry symbol bytes.
+- `d` of a non-`Uint8Array` type rejected.
+- Transfer ID mismatch against an `expectedTransferId` reported distinctly from
+  a structurally-invalid `id`.
+- Wrong frame type (`t !== "D"`) rejected, mirroring US-011.
+
+**Open questions.** None.
