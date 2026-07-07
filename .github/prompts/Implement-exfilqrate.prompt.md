@@ -20,7 +20,8 @@ Everything is local Git — never use GitHub/GitLab, never push to a remote.
 # Ticket status convention
 
 Each user story carries a status line near the top. If missing, treat it as
-`Status: todo`. Valid values: `todo`, `in-progress`, `in-review`, `done`.
+`Status: todo`. Valid values: `todo`, `in-progress`, `in-review`, `done`. Just one
+value, no additional description.
 
 # Your task: complete exactly ONE ticket, then stop
 
