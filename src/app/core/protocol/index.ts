@@ -8,3 +8,4 @@ export * from "./crc32";
 export * from "./serialize";
 export * from "./checksum";
 export * from "./interleave";
+export * from "./version";
