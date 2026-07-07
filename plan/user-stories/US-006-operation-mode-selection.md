@@ -1,6 +1,6 @@
 # US-006: Select Sender or Receiver operation mode
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: foundation`, `priority: must`, `area: ui`
 **Epic:** EPIC-02

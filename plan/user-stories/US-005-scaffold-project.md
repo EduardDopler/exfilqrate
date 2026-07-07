@@ -1,6 +1,6 @@
 # US-005: Scaffold the project and toolchain
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: foundation`, `priority: must`, `type: chore`
 **Epic:** EPIC-02
