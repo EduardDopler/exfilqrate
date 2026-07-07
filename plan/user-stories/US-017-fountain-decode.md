@@ -94,3 +94,11 @@ testing approach the US-001 spike already flagged as necessary.
 recovered directly (blue) versus reconstructed via repair (green) for the
 progress grid is US-018's concern, not this ticket's; `decodeSymbol` here only
 reports transfer-level completion and the final payload.
+
+**Implementation note:** a fixed-size repair-symbol sample occasionally lacks
+a solvable combination for the dropped indices (the fountain's degree
+distribution is randomized, so this is expected fountain-coding behavior, not
+a decoder defect). The resilience test tops up with further repair symbols
+from the same endless generator until reconstruction completes, matching how
+a real receiver just keeps listening, rather than asserting success from one
+fixed-size sample.

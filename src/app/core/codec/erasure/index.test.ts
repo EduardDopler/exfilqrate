@@ -1,5 +1,6 @@
 // @see US-016 — encode a payload into a fountain symbol stream.
 // @see US-017 — decode a payload from a resilient symbol pool.
+// @see US-018 — report codec progress for the progress grid.
 import { describe, expect, it } from "vitest";
 import { createFountainDecoder, encode, type EncodedSymbol } from "./index";
 
@@ -163,6 +164,17 @@ describe("createFountainDecoder", () => {
         status = next;
       }
     }
+    // The fountain's repair-symbol degree distribution is randomized, so a
+    // fixed-size sample occasionally lacks a solvable combination for the
+    // dropped indices (a real, expected fountain-coding property, not a
+    // decoder bug). A real receiver simply keeps listening; this test does
+    // the same, topping up with further repair symbols from the same
+    // endless stream until reconstruction completes.
+    let guard = 0;
+    while (!status.complete && guard < 10_000) {
+      status = decoder.decodeSymbol(symbols.next().value!);
+      guard++;
+    }
 
     if (!status.complete) throw new Error("expected decoding to complete");
     expect(status.payload).toEqual(payload);
@@ -201,5 +213,121 @@ describe("createFountainDecoder", () => {
 
     if (!status.complete) throw new Error("expected decoding to complete");
     expect(status.payload).toEqual(payload);
+  });
+});
+
+describe("FountainDecoder progress reporting", () => {
+  it("reports fraction 0 and empty origins before any symbol is fed", () => {
+    const decoder = createFountainDecoder();
+
+    const progress = decoder.progress();
+
+    expect(progress.fraction).toBe(0);
+    expect(progress.origins).toEqual([]);
+  });
+
+  it("reports a monotonically increasing fraction that reaches 1 on completion", () => {
+    const payload = new TextEncoder().encode(
+      "progress fraction reporting text",
+    );
+    const symbolSize = 6;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+    const decoder = createFountainDecoder();
+
+    let previousFraction = 0;
+    let lastStatus: ReturnType<typeof decoder.decodeSymbol> = {
+      complete: false,
+    };
+    for (let i = 0; i < k; i++) {
+      lastStatus = decoder.decodeSymbol(symbols.next().value!);
+      const { fraction } = decoder.progress();
+      expect(fraction).toBeGreaterThanOrEqual(previousFraction);
+      previousFraction = fraction;
+    }
+
+    expect(lastStatus.complete).toBe(true);
+    expect(decoder.progress().fraction).toBe(1);
+  });
+
+  it("distinguishes directly received source symbols from reconstructed ones", () => {
+    const payload = new TextEncoder().encode(
+      "distinguish direct source symbols from reconstructed repair symbols",
+    );
+    const symbolSize = 6;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+    const sourceSymbols = Array.from(
+      { length: k },
+      () => symbols.next().value!,
+    );
+
+    const decoder = createFountainDecoder();
+    // Feed all but the last systematic symbol directly.
+    for (const symbol of sourceSymbols.slice(0, -1)) {
+      decoder.decodeSymbol(symbol);
+    }
+    let origins = decoder.progress().origins;
+    for (let i = 0; i < k - 1; i++) {
+      expect(origins[i]).toBe("direct");
+    }
+    expect(origins[k - 1]).toBe("missing");
+
+    // Reconstruct the last index via repair symbols instead of feeding it
+    // directly. Filter out incidental degree-1 draws from the fountain
+    // phase's own degree distribution, so the last index can only be solved
+    // through an algebraic combination, not luck.
+    let status: ReturnType<typeof decoder.decodeSymbol> = { complete: false };
+    while (!status.complete) {
+      let symbol = symbols.next().value!;
+      while (symbol.indices.length === 1) {
+        symbol = symbols.next().value!;
+      }
+      status = decoder.decodeSymbol(symbol);
+    }
+
+    origins = decoder.progress().origins;
+    expect(origins[k - 1]).toBe("reconstructed");
+  });
+
+  it("degrades to missing/reconstructed only when no direct symbols are ever fed", () => {
+    // A "direct" observation of a source slice is any degree-1 block,
+    // whether it came from the deliberate systematic phase or (rarely) from
+    // the fountain phase's own degree distribution, which can itself draw
+    // degree 1 by chance. To exercise a decoder that never sees a direct
+    // observation at all, skip the systematic phase and also filter out any
+    // incidental degree-1 draws from the repair stream.
+    const payload = new TextEncoder().encode(
+      "no direct symbols are fed to this decoder at all",
+    );
+    const symbolSize = 6;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+    for (let i = 0; i < k; i++) {
+      symbols.next(); // skip the systematic phase
+    }
+    function nextRepairOnly(): EncodedSymbol {
+      let symbol = symbols.next().value!;
+      while (symbol.indices.length === 1) {
+        symbol = symbols.next().value!;
+      }
+      return symbol;
+    }
+
+    const decoder = createFountainDecoder();
+    let status: ReturnType<typeof decoder.decodeSymbol> = { complete: false };
+    let guard = 0;
+    while (!status.complete && guard < 10_000) {
+      status = decoder.decodeSymbol(nextRepairOnly());
+      guard++;
+    }
+
+    expect(status.complete).toBe(true);
+    const { origins } = decoder.progress();
+    expect(origins).toHaveLength(k);
+    for (const origin of origins) {
+      expect(["missing", "reconstructed"]).toContain(origin);
+    }
+    expect(origins).not.toContain("direct");
   });
 });

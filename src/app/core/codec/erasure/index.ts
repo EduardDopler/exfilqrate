@@ -46,6 +46,20 @@ export type ReconstructionStatus =
   | { readonly complete: true; readonly payload: Uint8Array }
   | { readonly complete: false };
 
+/** Where one source index's data came from, for progress-grid coloring
+ * (arc42 `08_concepts.adoc`, Binary Progress Grid): grey/missing, blue/direct,
+ * or green/reconstructed. @see US-018 */
+export type SymbolOrigin = "missing" | "direct" | "reconstructed";
+
+/** A point-in-time snapshot of decoding progress. `origins` has one entry per
+ * source index (length `0` until the first symbol establishes `k`). @see
+ * US-018 */
+export interface ProgressSnapshot {
+  /** Fraction of the payload recoverable so far, in `[0, 1]`. */
+  readonly fraction: number;
+  readonly origins: readonly SymbolOrigin[];
+}
+
 /** A fountain decoder that accumulates symbols from an unordered pool and
  * reconstructs the original payload once enough independent symbols have
  * arrived, tolerating missing, duplicate, and out-of-order symbols. @see
@@ -54,19 +68,39 @@ export interface FountainDecoder {
   /** Feeds one symbol to the decoder. Symbols may arrive in any order and be
    * duplicated; duplicates and already-solved symbols are ignored. */
   decodeSymbol(symbol: EncodedSymbol): ReconstructionStatus;
+  /** Reports current decoding progress for the progress bar and grid. @see
+   * US-018 */
+  progress(): ProgressSnapshot;
 }
 
 /** Creates a fresh, stateful fountain decoder for one transfer. @see US-017 */
 export function createFountainDecoder(): FountainDecoder {
   const decoder = createDecoder();
+  const origins: SymbolOrigin[] = [];
 
   return {
     decodeSymbol(symbol: EncodedSymbol): ReconstructionStatus {
+      const wasDirect = symbol.indices.length === 1;
       const complete = decoder.addBlock(symbol);
+
+      if (origins.length === 0 && decoder.meta) {
+        origins.push(...Array<SymbolOrigin>(decoder.meta.k).fill("missing"));
+      }
+      decoder.decodedData.forEach((data, index) => {
+        if (data != null && origins[index] === "missing") {
+          origins[index] = wasDirect ? "direct" : "reconstructed";
+        }
+      });
+
       if (!complete) {
         return { complete: false };
       }
       return { complete: true, payload: decoder.getDecoded()! };
+    },
+    progress(): ProgressSnapshot {
+      const k = decoder.meta?.k ?? 0;
+      const fraction = k === 0 ? 0 : decoder.decodedCount / k;
+      return { fraction, origins: [...origins] };
     },
   };
 }
