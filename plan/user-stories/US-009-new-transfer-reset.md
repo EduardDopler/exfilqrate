@@ -1,6 +1,6 @@
 # US-009: Clear state with a New Transfer action
 
-**Status:** in-review
+**Status:** done
 **Labels:** `user-story`, `epic: foundation`, `priority: must`, `area: ui`
 **Epic:** EPIC-02
 **Depends on:** US-008
