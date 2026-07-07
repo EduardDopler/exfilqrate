@@ -1,6 +1,6 @@
 # US-007: Provide offline-capable PWA caching
 
-**Status:** in-review
+**Status:** done
 **Labels:** `user-story`, `epic: foundation`, `priority: must`, `area: pwa`
 **Epic:** EPIC-02
 **Depends on:** US-005
