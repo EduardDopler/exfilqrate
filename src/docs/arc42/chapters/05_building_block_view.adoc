@@ -57,14 +57,14 @@ Rel(ui_node, store_node, "Saves and retrieves performance logs")
 [options="header",cols="1,2,3"]
 |===
 |Component Name|Directory Path (provisional)|Major Responsibility
-|*UI Rendering Core*|`src/ui/`|Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews. Holds the shared app shell and the Sender/Receiver mode selection; mode-specific screens live under `src/sender/` and `src/receiver/`.
-|*State Coordinator*|`src/core/state/`|Drives the central finite state machines. Emits safety-critical lifecycle events like reset bounds and competing transfer traps.
-|*Optical Protocol*|`src/core/protocol/`|Defines the header and data frame schemas, per-frame checksums, header interleaving, and the single integer protocol version. Mode-agnostic; shared by sender and receiver.
-|*Ingestion & Security*|`src/core/io/`|Safely handles file drop/file selection inputs. Encodes UTF-8 text verbatim (no OS conversion), and hashes full payloads with the browser-native `SubtleCrypto` library.
-|*Fountain Erasure Codec*|`src/core/codec/erasure/`|Implements fountain erasure coding. Transforms payload chunks into systematic block symbols, adds density overheads, and runs linear algebra solvers to reconstruct buffers.
-|*QR Matrix Translator*|`src/core/codec/qr/`|Wraps selected physical QR reading and generation libraries. Coordinates QR error-correction limits, densities, and binary byte mode packaging.
-|*Webcam Frame Capture*|`src/core/media/`|Abstracts MediaStream API capabilities. Initializes cameras, requests context permissions, and grabs snapshot canvas bitmaps during receive cycles.
-|*Storage Guard*|`src/core/storage/`|Saves and loads performance sweep maps to LocalStorage. Prunes outdated measurements on compatibility version mismatches.
+|*UI Rendering Core*|`src/app/ui/`|Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews. Holds the shared app shell and the Sender/Receiver mode selection; mode-specific screens live under `src/app/sender/` and `src/app/receiver/`.
+|*State Coordinator*|`src/app/core/state/`|Drives the central finite state machines. Emits safety-critical lifecycle events like reset bounds and competing transfer traps.
+|*Optical Protocol*|`src/app/core/protocol/`|Defines the header and data frame schemas, per-frame checksums, header interleaving, and the single integer protocol version. Mode-agnostic; shared by sender and receiver.
+|*Ingestion & Security*|`src/app/core/io/`|Safely handles file drop/file selection inputs. Encodes UTF-8 text verbatim (no OS conversion), and hashes full payloads with the browser-native `SubtleCrypto` library.
+|*Fountain Erasure Codec*|`src/app/core/codec/erasure/`|Implements fountain erasure coding. Transforms payload chunks into systematic block symbols, adds density overheads, and runs linear algebra solvers to reconstruct buffers.
+|*QR Matrix Translator*|`src/app/core/codec/qr/`|Wraps selected physical QR reading and generation libraries. Coordinates QR error-correction limits, densities, and binary byte mode packaging.
+|*Webcam Frame Capture*|`src/app/core/media/`|Abstracts MediaStream API capabilities. Initializes cameras, requests context permissions, and grabs snapshot canvas bitmaps during receive cycles.
+|*Storage Guard*|`src/app/core/storage/`|Saves and loads performance sweep maps to LocalStorage. Prunes outdated measurements on compatibility version mismatches.
 |===
 
 === Level 2 building block specification
@@ -101,23 +101,33 @@ Rel(ui_node, store_node, "Saves and retrieves performance logs")
 
 === Source Code Organization
 
-The source tree follows a hybrid layout: a mode-agnostic `src/core/` holds the shared building blocks above, while two thin orchestration layers compose them into the sender and receiver flows. This mirrors the backlog, where the two flows are separate epics (EPIC-05 Sender, EPIC-06 Receiver) built on one shared engine. ADR 6 records the decision and its trade-offs.
+Application code lives under `src/app/`, kept separate from the documentation
+toolchain under `src/docs/`. Within `src/app/`, the tree follows a hybrid
+layout: a mode-agnostic `core/` holds the shared building blocks above, while
+two thin orchestration layers compose them into the sender and receiver flows.
+This mirrors the backlog, where the two flows are separate epics (EPIC-05
+Sender, EPIC-06 Receiver) built on one shared engine. ADR 6 records the
+decision and its trade-offs.
 
 ----
 src/
-  main.ts            Entry point; app-shell wiring and mode selection.
-  ui/                Shared shell: layout, mode selection, common components.
-  sender/            Sender flow (EPIC-05): payload input, preflight, broadcast loop.
-  receiver/          Receiver flow (EPIC-06): camera capture, scan/decode loop, delivery.
-  core/              Mode-agnostic building blocks, shared by both flows:
-    protocol/          Frame and header schema, checksums, protocol version.
-    codec/erasure/     Fountain erasure coding.
-    codec/qr/          QR encode/decode wrapper.
-    io/                Payload ingestion and SHA-256.
-    media/             Webcam frame capture.
-    state/             Central state machine.
-    storage/           Calibration storage guard.
+  app/               Application code (the Vite build root).
+    index.html         Vite entry document.
+    main.ts            Entry point; app-shell wiring and mode selection.
+    ui/                Shared shell: layout, mode selection, common components.
+    sender/            Sender flow (EPIC-05): payload input, preflight, broadcast loop.
+    receiver/          Receiver flow (EPIC-06): camera capture, scan/decode loop, delivery.
+    core/              Mode-agnostic building blocks, shared by both flows:
+      protocol/          Frame and header schema, checksums, protocol version.
+      codec/erasure/     Fountain erasure coding.
+      codec/qr/          QR encode/decode wrapper.
+      io/                Payload ingestion and SHA-256.
+      media/             Webcam frame capture.
+      state/             Central state machine.
+      storage/           Calibration storage guard.
+  docs/              arc42 and specification sources (docToolchain).
 e2e/                 Playwright end-to-end tests (run against the served app; never shipped).
 ----
+
 
 

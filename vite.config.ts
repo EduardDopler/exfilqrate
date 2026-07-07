@@ -1,13 +1,14 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  root: ".",
+  root: "src/app",
   base: "./",
   build: {
-    outDir: "dist",
+    outDir: "../../dist",
+    emptyOutDir: true,
   },
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["**/*.test.ts"],
     environment: "node",
   },
 });

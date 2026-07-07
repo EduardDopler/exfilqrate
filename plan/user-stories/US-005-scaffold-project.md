@@ -102,9 +102,14 @@ Three changes from review, applied on the same epic branch:
   note about `eslint.config.js` above is therefore superseded.
 - **Build target:** `tsconfig` `target`/`lib` moved from `ES2022` to `ES2024`
   for a modern PWA baseline.
-- **Source layout:** adopted the hybrid layout recorded in arc42 ADR 6 — a
-  mode-agnostic `src/core/` (now including a `protocol/` building block) with
-  thin `src/sender/` and `src/receiver/` orchestration layers and a shared
-  `src/ui/` shell. This still satisfies the acceptance criterion that the
+- **Source layout:** adopted the hybrid layout recorded in arc42 ADR 6, now
+  nested under `src/app/` to separate application code from the `src/docs/`
+  documentation toolchain. `src/app/` holds a mode-agnostic `core/` (including
+  a `protocol/` building block), thin `sender/` and `receiver/` orchestration
+  layers, a shared `ui/` shell, and `index.html`/`main.ts`. Vite's root is
+  `src/app/`, its build output still lands in `dist/` at the repo root, and
+  `e2e/` stays top-level. This still satisfies the acceptance criterion that the
   layout follow the arc42 building-block paths, which were updated to match.
+  The `src/…`-rooted paths named earlier in this analysis are superseded by
+  their `src/app/…` equivalents.
 
