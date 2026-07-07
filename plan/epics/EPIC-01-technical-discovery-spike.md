@@ -1,5 +1,9 @@
 # EPIC-01: Technical Discovery Spike (QR + Fountain Coding)
 
+**Status:** in-review — all child user stories (US-001–US-004) are complete;
+awaiting review approval before merging `epic/01-technical-discovery-spike`
+into main.
+
 **Labels:** `epic`, `epic: discovery`, `priority: must`
 
 ## Summary
