@@ -1,6 +1,6 @@
 # EPIC-06: Receiver Experience
 
-**Status:** in-progress
+**Status:** in-progress (blocked — see note below)
 
 **Labels:** `epic`, `epic: receiver`, `priority: must`
 
@@ -56,3 +56,17 @@ verified payload with clear feedback throughout.
   Guidance_, _Progress and ETA_, _Progress Visualization_, _Integrity and
   Delivery_.
 - Use Cases: UC-04, UC-05, UC-06, UC-07.
+
+## Progress note (2026-07-07)
+
+Completed and set to `done` on `epic/06-receiver-experience`: US-030 (Grant
+camera access with recovery guidance), reviewed and approved.
+
+Every remaining child story — US-031, US-032, US-033, US-034, US-035, US-036,
+US-037, US-038, US-039, US-040 — is blocked, directly or transitively, on
+US-031 (Detect a transfer and display its header). US-031 itself depends on
+US-024 (Broadcast barcode stream), which belongs to EPIC-05 and is still
+`todo` (EPIC-05 is in turn blocked on EPIC-07's US-041). None of this is a
+same-branch `in-review` case — this is a genuine cross-epic block, not an
+eligibility nuance. Next step once US-024 lands: resume this branch and do
+US-031 next.
