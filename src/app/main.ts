@@ -1,7 +1,7 @@
 import { getAppName } from "./core/app-info";
 import { registerServiceWorker } from "./core/pwa";
 import { createAppState } from "./core/state";
-import { renderModeSelector } from "./ui";
+import { renderModeSelector, renderNewTransferAction } from "./ui";
 
 registerServiceWorker();
 
@@ -16,4 +16,8 @@ if (root) {
   const modeSelector = document.createElement("div");
   root.append(modeSelector);
   renderModeSelector(modeSelector, appState);
+
+  const newTransferAction = document.createElement("div");
+  root.append(newTransferAction);
+  renderNewTransferAction(newTransferAction, appState);
 }

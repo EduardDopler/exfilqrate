@@ -26,6 +26,13 @@ export interface AppState {
   selectMode(mode: OperationMode): boolean;
   /** Marks whether a transfer is currently active, gating mode switches. */
   setTransferActive(active: boolean): void;
+  /**
+   * Clears the current payload and transfer state, returning to a fresh,
+   * ready-to-start state. Unlike `selectMode`, this is not gated by
+   * `transferActive`: choosing New Transfer instead of restarting clears
+   * state outright, even mid-transfer. @see US-009
+   */
+  reset(): void;
 }
 
 /** Creates a fresh, in-memory app state coordinator. @see US-006 */
@@ -60,6 +67,13 @@ export function createAppState(): AppState {
         return;
       }
       state = { ...state, transferActive: active };
+      notify();
+    },
+    reset() {
+      if (state.mode === null && !state.transferActive) {
+        return;
+      }
+      state = { mode: null, transferActive: false };
       notify();
     },
   };

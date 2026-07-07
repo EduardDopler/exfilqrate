@@ -41,3 +41,27 @@ export function renderModeSelector(
   render(appState.getState());
   appState.subscribe(render);
 }
+
+/**
+ * Renders a "New Transfer" button into `container` that clears the current
+ * payload and transfer state, returning the app to a ready-to-start state.
+ * Disabled whenever there is nothing to clear. @see US-009
+ */
+export function renderNewTransferAction(
+  container: HTMLElement,
+  appState: AppState,
+): void {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "New Transfer";
+  button.addEventListener("click", () => appState.reset());
+  container.append(button);
+
+  const render = (snapshot: ReturnType<AppState["getState"]>): void => {
+    const hasStateToClear = snapshot.mode !== null || snapshot.transferActive;
+    button.disabled = !hasStateToClear;
+  };
+
+  render(appState.getState());
+  appState.subscribe(render);
+}

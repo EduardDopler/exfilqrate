@@ -78,6 +78,62 @@ describe("createAppState", () => {
   });
 });
 
+// US-009: Clear state with a New Transfer action.
+describe("createAppState reset", () => {
+  it("clears the selected mode and transfer-active flag", () => {
+    const appState = createAppState();
+    appState.selectMode("sender");
+    appState.setTransferActive(true);
+
+    appState.reset();
+
+    expect(appState.getState()).toEqual({ mode: null, transferActive: false });
+  });
+
+  it("clears state even while a transfer is active", () => {
+    const appState = createAppState();
+    appState.selectMode("receiver");
+    appState.setTransferActive(true);
+
+    appState.reset();
+
+    expect(appState.getState().transferActive).toBe(false);
+  });
+
+  it("allows selecting a mode again after resetting", () => {
+    const appState = createAppState();
+    appState.selectMode("sender");
+    appState.setTransferActive(true);
+
+    appState.reset();
+    const applied = appState.selectMode("receiver");
+
+    expect(applied).toBe(true);
+    expect(appState.getState().mode).toBe("receiver");
+  });
+
+  it("notifies subscribers when state is cleared", () => {
+    const appState = createAppState();
+    appState.selectMode("sender");
+    const seenStates: Array<ReturnType<typeof appState.getState>> = [];
+    appState.subscribe((state) => seenStates.push(state));
+
+    appState.reset();
+
+    expect(seenStates).toEqual([{ mode: null, transferActive: false }]);
+  });
+
+  it("does not notify subscribers when already in the ready-to-start state", () => {
+    const appState = createAppState();
+    const seenStates: Array<ReturnType<typeof appState.getState>> = [];
+    appState.subscribe((state) => seenStates.push(state));
+
+    appState.reset();
+
+    expect(seenStates).toEqual([]);
+  });
+});
+
 // US-008: Reset active transfer state on reload (VR-17 — active state is
 // in memory only).
 describe("createAppState persistence guard", () => {
