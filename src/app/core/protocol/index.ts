@@ -3,3 +3,4 @@
 // schemas, per-frame checksums, header interleaving, and the single integer
 // protocol version. Implemented across EPIC-03 (US-011 onward).
 export * from "./header-frame";
+export * from "./data-frame";
