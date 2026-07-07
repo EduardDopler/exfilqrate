@@ -4,7 +4,11 @@
 // Wraps `luby-transform` (US-001/ADR 5) behind Ubiquitous-Language-shaped
 // types so the rest of the codebase talks about "symbols", not the library's
 // own vocabulary.
-import { createEncoder, type EncodedBlock } from "luby-transform";
+import {
+  createDecoder,
+  createEncoder,
+  type EncodedBlock,
+} from "luby-transform";
 
 /** A single systematic (source) or repair symbol produced by the fountain
  * encoder. `indices.length === 1` marks a systematic symbol carrying one
@@ -33,4 +37,36 @@ export function* encode(
     yield encoder.createBlock([index]);
   }
   yield* encoder.fountain();
+}
+
+/** Outcome of feeding one symbol to a fountain decoder. `complete` is `true`
+ * exactly once the full payload has been reconstructed, at which point
+ * `payload` carries the original bytes. @see US-017 */
+export type ReconstructionStatus =
+  | { readonly complete: true; readonly payload: Uint8Array }
+  | { readonly complete: false };
+
+/** A fountain decoder that accumulates symbols from an unordered pool and
+ * reconstructs the original payload once enough independent symbols have
+ * arrived, tolerating missing, duplicate, and out-of-order symbols. @see
+ * US-017 */
+export interface FountainDecoder {
+  /** Feeds one symbol to the decoder. Symbols may arrive in any order and be
+   * duplicated; duplicates and already-solved symbols are ignored. */
+  decodeSymbol(symbol: EncodedSymbol): ReconstructionStatus;
+}
+
+/** Creates a fresh, stateful fountain decoder for one transfer. @see US-017 */
+export function createFountainDecoder(): FountainDecoder {
+  const decoder = createDecoder();
+
+  return {
+    decodeSymbol(symbol: EncodedSymbol): ReconstructionStatus {
+      const complete = decoder.addBlock(symbol);
+      if (!complete) {
+        return { complete: false };
+      }
+      return { complete: true, payload: decoder.getDecoded()! };
+    },
+  };
 }
