@@ -1,6 +1,6 @@
 # EPIC-03: Optical Protocol & Frame Format (SI-1)
 
-**Status:** todo
+**Status:** in-review
 
 **Labels:** `epic`, `epic: protocol`, `priority: must`
 
@@ -38,11 +38,15 @@ joiner can read and that rejects corrupted frames early.
 
 ## Child User Stories
 
-- US-011 Define the header frame schema
-- US-012 Define the data frame schema
-- US-013 Compute and verify per-frame CRC-32 checksums
-- US-014 Interleave repeated header frames
-- US-015 Carry and validate the integer protocol version
+- US-011 Define the header frame schema — in-review
+- US-012 Define the data frame schema — in-review
+- US-013 Compute and verify per-frame CRC-32 checksums — in-review
+- US-014 Interleave repeated header frames — in-review
+- US-015 Carry and validate the integer protocol version — in-review
+
+All five child stories are implemented on `epic/03-optical-protocol-frame-format`
+under `src/app/core/protocol/` and are `in-review`; this epic itself is left
+`in-review` rather than `done` pending merge-request review.
 
 ## References
 
