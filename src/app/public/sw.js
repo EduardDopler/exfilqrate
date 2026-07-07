@@ -1,4 +1,5 @@
-// Service worker for exfilqrate (US-007: offline-capable PWA caching).
+// Service worker for exfilqrate (US-007: offline-capable PWA caching;
+// US-010: non-blocking update).
 // See arc42 04_solution_strategy.adoc, "Service Worker Resource Cache".
 //
 // Strategy: network-first, falling back to the cache when the network is
@@ -13,7 +14,17 @@
 const CACHE_NAME = "exfilqrate-runtime-v1";
 
 self.addEventListener("install", () => {
-  self.skipWaiting();
+  // No self.skipWaiting() here: the very first install still activates
+  // immediately (there's no existing controller to replace), but a later
+  // update deliberately stays "waiting" until the page asks it to take
+  // over via the SKIP_WAITING message below — the app only sends that
+  // message once the user opts into a non-blocking update prompt (US-010).
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

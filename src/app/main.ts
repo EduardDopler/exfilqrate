@@ -1,9 +1,17 @@
 import { getAppName } from "./core/app-info";
-import { registerServiceWorker } from "./core/pwa";
+import { createUpdateCoordinator, registerServiceWorker } from "./core/pwa";
 import { createAppState } from "./core/state";
-import { renderModeSelector, renderNewTransferAction } from "./ui";
+import {
+  renderModeSelector,
+  renderNewTransferAction,
+  renderUpdateAction,
+} from "./ui";
 
-registerServiceWorker();
+const updateCoordinator = createUpdateCoordinator();
+void registerServiceWorker({
+  onUpdateAvailable: (applyUpdate) =>
+    updateCoordinator.markAvailable(applyUpdate),
+});
 
 const root = document.querySelector<HTMLDivElement>("#app");
 
@@ -20,4 +28,8 @@ if (root) {
   const newTransferAction = document.createElement("div");
   root.append(newTransferAction);
   renderNewTransferAction(newTransferAction, appState);
+
+  const updateAction = document.createElement("div");
+  root.append(updateAction);
+  renderUpdateAction(updateAction, appState, updateCoordinator);
 }
