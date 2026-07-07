@@ -1,5 +1,5 @@
 ---
-name: Implement-exfilqrate
+name: implement-exfilqrate
 description: Spec-driven implementation loop — build exfilqrate one ticket at a time
 ---
 
