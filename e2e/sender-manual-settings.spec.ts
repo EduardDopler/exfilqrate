@@ -9,7 +9,9 @@ test.describe("Manual and advanced settings", () => {
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByRole("button", { name: "Manual" }).click();
 
-    await expect(page.getByLabel("Barcode format")).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Barcode format" }),
+    ).toBeVisible();
     await expect(page.getByLabel("Frame rate (fps)")).toBeVisible();
   });
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createSenderSettings, PRESET_PARAMETERS } from "./settings";
+import {
+  createSenderSettings,
+  ERR_UNSUPPORTED_FORMAT,
+  PRESET_PARAMETERS,
+  UnsupportedFormatError,
+} from "./settings";
 
 // US-022: Choose a sender preset.
 describe("createSenderSettings", () => {
@@ -55,5 +60,31 @@ describe("createSenderSettings", () => {
 
     settings.setField("frameRate", PRESET_PARAMETERS.Reliable.frameRate);
     expect(settings.getState().preset).toBe("Reliable");
+  });
+
+  it("keeps QR as the only selectable barcode format", () => {
+    const settings = createSenderSettings();
+
+    settings.setField("barcodeFormat", "QR");
+
+    expect(settings.getState().barcodeFormat).toBe("QR");
+  });
+
+  it("rejects selecting JAB with ERR_UNSUPPORTED_FORMAT, leaving state unchanged", () => {
+    const settings = createSenderSettings();
+    const before = settings.getState();
+
+    expect(() => settings.setField("barcodeFormat", "JAB")).toThrow(
+      UnsupportedFormatError,
+    );
+    try {
+      settings.setField("barcodeFormat", "JAB");
+      expect.unreachable("selecting JAB should throw");
+    } catch (error) {
+      expect((error as UnsupportedFormatError).code).toBe(
+        ERR_UNSUPPORTED_FORMAT,
+      );
+    }
+    expect(settings.getState()).toEqual(before);
   });
 });

@@ -80,7 +80,9 @@ export function renderSettingsPanel(
 
 /**
  * Renders barcode format and frame rate — the manual basic settings that are
- * visible as soon as the Manual panel opens. @see US-023
+ * visible as soon as the Manual panel opens. QR is selectable; JAB is shown
+ * as a disabled-but-focusable future format with an explanation, per US-027.
+ * @see US-023, US-027
  */
 function renderManualBasicSettings(
   container: HTMLElement,
@@ -93,24 +95,53 @@ function renderManualBasicSettings(
   legend.textContent = "Manual settings";
   fieldset.append(legend);
 
-  const formatLabel = document.createElement("label");
-  formatLabel.textContent = "Barcode format";
-  const formatSelect = document.createElement("select");
-  formatSelect.setAttribute("aria-label", "Barcode format");
-  const qrOption = document.createElement("option");
-  qrOption.value = "QR";
-  qrOption.textContent = "QR";
-  formatSelect.append(qrOption);
-  formatLabel.append(formatSelect);
-  fieldset.append(formatLabel);
+  const formatGroup = document.createElement("div");
+  formatGroup.className = "settings-panel__format";
+  formatGroup.setAttribute("role", "group");
+  formatGroup.setAttribute("aria-label", "Barcode format");
+  fieldset.append(formatGroup);
 
-  formatSelect.addEventListener("change", () => {
-    settings.setField(
-      "barcodeFormat",
-      formatSelect.value as ReturnType<
-        SenderSettingsCoordinator["getState"]
-      >["barcodeFormat"],
-    );
+  const qrButton = document.createElement("button");
+  qrButton.type = "button";
+  qrButton.textContent = "QR";
+  formatGroup.append(qrButton);
+
+  const jabExplanation = "JAB will arrive in a later version.";
+  const jabButton = document.createElement("button");
+  jabButton.type = "button";
+  jabButton.textContent = "JAB";
+  jabButton.title = jabExplanation;
+  jabButton.setAttribute("aria-disabled", "true");
+  jabButton.id = "settings-panel-jab-format";
+  const jabDescriptionId = "settings-panel-jab-format-description";
+  jabButton.setAttribute("aria-describedby", jabDescriptionId);
+  formatGroup.append(jabButton);
+
+  const jabDescription = document.createElement("span");
+  jabDescription.id = jabDescriptionId;
+  jabDescription.className = "settings-panel__jab-description";
+  jabDescription.textContent = jabExplanation;
+  formatGroup.append(jabDescription);
+
+  const formatStatus = document.createElement("p");
+  formatStatus.className = "settings-panel__format-status";
+  formatStatus.setAttribute("role", "alert");
+  fieldset.append(formatStatus);
+
+  qrButton.addEventListener("click", () => {
+    settings.setField("barcodeFormat", "QR");
+    formatStatus.textContent = "";
+  });
+  jabButton.addEventListener("click", () => {
+    try {
+      settings.setField("barcodeFormat", "JAB");
+    } catch (error) {
+      if (error instanceof Error && "code" in error) {
+        formatStatus.textContent = `${(error as { code: string }).code}: ${jabExplanation}`;
+        return;
+      }
+      throw error;
+    }
   });
 
   const frameRateLabel = document.createElement("label");
@@ -133,7 +164,7 @@ function renderManualBasicSettings(
 
   const render = (): void => {
     const state = settings.getState();
-    formatSelect.value = state.barcodeFormat;
+    qrButton.setAttribute("aria-pressed", String(state.barcodeFormat === "QR"));
     frameRateInput.value = String(state.frameRate);
   };
   render();

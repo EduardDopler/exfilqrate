@@ -77,6 +77,25 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
 /** The default preset, per the entity model's "Default Balanced" note. */
 const DEFAULT_PRESET: PresetName = "Balanced";
 
+/**
+ * Result code raised when a sender selects a disabled or future barcode
+ * format (only JAB, in v1). Mirrors the shared result model in
+ * `system-use-cases.adoc`. @see US-027
+ */
+export const ERR_UNSUPPORTED_FORMAT = "ERR_UNSUPPORTED_FORMAT";
+
+/** Error thrown when an unsupported barcode format is selected. @see US-027 */
+export class UnsupportedFormatError extends Error {
+  readonly code = ERR_UNSUPPORTED_FORMAT;
+
+  constructor(
+    message = "JAB is not supported yet; it will arrive in a later version.",
+  ) {
+    super(message);
+    this.name = "UnsupportedFormatError";
+  }
+}
+
 export type SenderSettingsListener = (state: SenderSettings) => void;
 
 export interface SenderSettingsCoordinator {
@@ -87,7 +106,8 @@ export interface SenderSettingsCoordinator {
   /**
    * Applies one manual field change. The active preset becomes `Custom`
    * unless the resulting settings still match a preset's tuple exactly.
-   * @see US-023
+   * Throws {@link UnsupportedFormatError} for a disabled barcode format
+   * (`JAB`) without changing state. @see US-023, US-027
    */
   setField<K extends keyof SenderSettingsParameters>(
     field: K,
@@ -149,6 +169,9 @@ export function createSenderSettings(): SenderSettingsCoordinator {
       notify();
     },
     setField(field, value) {
+      if (field === "barcodeFormat" && value !== "QR") {
+        throw new UnsupportedFormatError();
+      }
       const parameters: SenderSettingsParameters = { ...state, [field]: value };
       state = { ...parameters, preset: derivePresetName(parameters) };
       notify();
