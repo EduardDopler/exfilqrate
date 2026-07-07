@@ -1,6 +1,9 @@
 import { getAppName } from "./core/app-info";
+import { registerServiceWorker } from "./core/pwa";
 import { createAppState } from "./core/state";
 import { renderModeSelector } from "./ui";
+
+registerServiceWorker();
 
 const root = document.querySelector<HTMLDivElement>("#app");
 
