@@ -1,6 +1,6 @@
 # EPIC-07: Integrity & Verification
 
-**Status:** todo
+**Status:** in-progress (blocked)
 
 **Labels:** `epic`, `epic: integrity`, `priority: must`
 
@@ -44,3 +44,21 @@ payload hash matches the header hash exactly.
 - PRD: _Integrity and Delivery_, _Security, Privacy, and Safety Requirements_.
 - arc42: `04_solution_strategy.adoc` (Integrity Criterion),
   `05_building_block_view.adoc` (Ingestion & Security).
+
+## Progress (2026-07-07)
+
+US-041 (Sender SHA-256) and US-044 (Transfer ID entropy) are done
+(`in-review`), committed on `epic/07-integrity-and-verification`. The
+remaining children are blocked outside this epic:
+
+- US-042 (Receiver verification) depends on `US-031` (Transfer detection,
+  EPIC-06), which is still `todo` and itself blocked on EPIC-05's broadcast
+  work — a genuine cross-epic block, not the same-branch `in-review`
+  eligibility nuance (US-031 lives on a different epic's branch, not this
+  one).
+- US-043 (Verified indicator) depends on US-042, so it is blocked
+  transitively.
+
+No further EPIC-07 ticket is eligible this run. Once EPIC-06's `US-031`
+lands, resume this branch and do US-042 next, then US-043.
+
