@@ -47,9 +47,9 @@ payload hash matches the header hash exactly.
 
 ## Progress (2026-07-07)
 
-US-041 (Sender SHA-256) and US-044 (Transfer ID entropy) are done
-(`in-review`), committed on `epic/07-integrity-and-verification`. The
-remaining children are blocked outside this epic:
+US-041 (Sender SHA-256) and US-044 (Transfer ID entropy) are `done` (review
+approved), committed on `epic/07-integrity-and-verification`. The remaining
+children are blocked outside this epic:
 
 - US-042 (Receiver verification) depends on `US-031` (Transfer detection,
   EPIC-06), which is still `todo` and itself blocked on EPIC-05's broadcast

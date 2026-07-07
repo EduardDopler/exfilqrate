@@ -1,6 +1,6 @@
 # US-041: Compute the sender payload SHA-256
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: integrity`, `priority: must`, `area: core`
 **Epic:** EPIC-07

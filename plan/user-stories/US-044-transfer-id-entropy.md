@@ -1,6 +1,6 @@
 # US-044: Generate random high-entropy transfer IDs
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: integrity`, `priority: must`, `area: core`
 **Epic:** EPIC-07
