@@ -78,3 +78,21 @@ export function createAppState(): AppState {
     },
   };
 }
+
+/**
+ * Generates a random, cryptographically strong, unsigned 32-bit transfer ID
+ * in `[1, 4294967295]`, matching the header frame's `id` field range
+ * (`US-011`). `0` is re-rolled since it is outside that range. When
+ * `previousId` is given (a restart), a draw that collides with it is also
+ * re-rolled, guaranteeing — not just making overwhelmingly likely — that the
+ * new transfer's ID differs from the one before it. @see US-044
+ */
+export function generateTransferId(previousId?: number): number {
+  const buffer = new Uint32Array(1);
+  let id: number;
+  do {
+    crypto.getRandomValues(buffer);
+    id = buffer[0] as number;
+  } while (id === 0 || id === previousId);
+  return id;
+}
