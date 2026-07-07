@@ -1,6 +1,6 @@
 # US-016: Encode a payload into a fountain symbol stream
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: codec`, `priority: must`, `area: core`
 **Epic:** EPIC-04

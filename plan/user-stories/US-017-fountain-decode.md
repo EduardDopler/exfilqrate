@@ -1,6 +1,6 @@
 # US-017: Decode a payload from a resilient symbol pool
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: codec`, `priority: must`, `area: core`
 **Epic:** EPIC-04

@@ -1,6 +1,6 @@
 # US-018: Report codec progress for the progress grid
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: codec`, `priority: should`, `area: core`
 **Epic:** EPIC-04
