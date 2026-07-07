@@ -2,4 +2,42 @@
 // Mode-agnostic layout, the Sender/Receiver mode selection, and common
 // components reused by both flows. Mode-specific screens live under
 // `../sender/` and `../receiver/`. Implemented starting with US-006.
-export {};
+import type { AppState, OperationMode } from "../core/state";
+
+const MODE_LABELS: Record<OperationMode, string> = {
+  sender: "Sender",
+  receiver: "Receiver",
+};
+
+/**
+ * Renders the Sender/Receiver mode toggle into `container` and keeps it in
+ * sync with `appState`. Mode switching stays available until a transfer is
+ * active, per US-006.
+ */
+export function renderModeSelector(
+  container: HTMLElement,
+  appState: AppState,
+): void {
+  const buttons = new Map<OperationMode, HTMLButtonElement>();
+
+  for (const mode of Object.keys(MODE_LABELS) as OperationMode[]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = MODE_LABELS[mode];
+    button.addEventListener("click", () => appState.selectMode(mode));
+    buttons.set(mode, button);
+    container.append(button);
+  }
+
+  const render = (snapshot: ReturnType<AppState["getState"]>): void => {
+    for (const [mode, button] of buttons) {
+      const isSelected = snapshot.mode === mode;
+      button.setAttribute("aria-pressed", String(isSelected));
+      button.classList.toggle("selected", isSelected);
+      button.disabled = snapshot.transferActive;
+    }
+  };
+
+  render(appState.getState());
+  appState.subscribe(render);
+}
