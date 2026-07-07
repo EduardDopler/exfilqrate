@@ -1,6 +1,6 @@
 # EPIC-04: Fountain Erasure Coding Engine
 
-**Status:** todo
+**Status:** in-review
 
 **Labels:** `epic`, `epic: codec`, `priority: must`
 
