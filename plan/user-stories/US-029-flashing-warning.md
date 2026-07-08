@@ -1,6 +1,6 @@
 # US-029: Warn about rapid flashing
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: should`, `area: ui`, `type: safety`
 **Epic:** EPIC-05

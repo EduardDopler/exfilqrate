@@ -1,6 +1,6 @@
 # US-028: Preview an image thumbnail on preflight
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: should`, `area: ui`
 **Epic:** EPIC-05

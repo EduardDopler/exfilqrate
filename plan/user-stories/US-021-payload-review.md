@@ -1,6 +1,6 @@
 # US-021: Review the payload before sending
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: must`, `area: ui`
 **Epic:** EPIC-05

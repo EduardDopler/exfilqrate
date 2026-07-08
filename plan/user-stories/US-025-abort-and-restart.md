@@ -1,6 +1,6 @@
 # US-025: Abort and restart under a new transfer ID
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: must`, `area: core`
 **Epic:** EPIC-05
