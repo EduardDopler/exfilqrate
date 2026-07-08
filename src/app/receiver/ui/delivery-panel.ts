@@ -7,8 +7,16 @@
 // presentation only. @see US-038
 
 import type { TransferCollection } from "../collection";
-import { decodeVerifiedText, TEXT_DOWNLOAD_FILE_NAME } from "../delivery";
+import {
+  decodeVerifiedText,
+  suggestedFileName,
+  TEXT_DOWNLOAD_FILE_NAME,
+} from "../delivery";
 import type { TransferVerification } from "../verification";
+
+/** MIME type used for a file download when the header did not report one
+ * (US-040). */
+const DEFAULT_FILE_MIME_TYPE = "application/octet-stream";
 
 /** How long the copy button shows its "Copied" confirmation before
  * reverting to its resting label. @see US-038 */
@@ -80,6 +88,15 @@ export function renderDelivery(
           new Blob([text], { type: "text/plain" }),
           TEXT_DOWNLOAD_FILE_NAME,
         );
+    } else {
+      textBox.hidden = true;
+      copyButton.hidden = true;
+      saveButton.hidden = false;
+      const fileName = suggestedFileName(header.n);
+      const mimeType = header.m ?? DEFAULT_FILE_MIME_TYPE;
+      const payload = collectionState.payload;
+      saveButton.onclick = () =>
+        downloadBlob(new Blob([payload.slice()], { type: mimeType }), fileName);
     }
   };
 
