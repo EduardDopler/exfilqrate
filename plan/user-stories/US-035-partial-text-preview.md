@@ -1,6 +1,6 @@
 # US-035: Preview partial text before verification
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: receiver`, `priority: should`, `area: ui`
 **Epic:** EPIC-06

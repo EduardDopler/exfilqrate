@@ -1,6 +1,6 @@
 # US-033: Show progress and estimated remaining time
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: receiver`, `priority: must`, `area: ui`
 **Epic:** EPIC-06

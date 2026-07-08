@@ -1,6 +1,6 @@
 # US-034: Show contextual aiming guidance
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: receiver`, `priority: should`, `area: ui`
 **Epic:** EPIC-06

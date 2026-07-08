@@ -1,6 +1,6 @@
 # US-032: Join a transfer already in progress
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: receiver`, `priority: must`, `area: core`
 **Epic:** EPIC-06

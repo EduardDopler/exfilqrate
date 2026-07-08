@@ -1,6 +1,6 @@
 # US-031: Detect a transfer and display its header
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: receiver`, `priority: must`, `area: core`
 **Epic:** EPIC-06

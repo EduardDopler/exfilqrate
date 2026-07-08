@@ -74,8 +74,8 @@ US-031 next.
 ## Progress note (2026-07-08)
 
 Resumed on `epic/06-receiver-experience` (merged `main` first to pick up
-EPIC-05's completed US-024 and everything else landed since). Completed and
-set to `in-review`, one commit each: US-031 (Detect a transfer and display
+EPIC-05's completed US-024 and everything else landed since). **Completed,
+reviewed, approved, and set to `done`:** US-031 (Detect a transfer and display
 its header), US-032 (Join a transfer already in progress), US-033 (Show
 progress and estimated remaining time), US-036 (Show the binary progress
 grid), US-037 (Resolve a competing-transfer conflict), US-034 (Show
