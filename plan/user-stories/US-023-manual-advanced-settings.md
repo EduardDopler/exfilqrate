@@ -19,6 +19,14 @@ Manual basic settings expose barcode format and frame rate. Advanced settings
 interval, coding overhead/redundancy target, and source-symbol/chunk size. Any
 deviation from a preset becomes Custom.
 
+> **Amended by US-057 (2026-07-08):** chunk size is no longer an independently
+> settable advanced field. It is now derived from density level + ECC level
+> (`deriveChunkSize`) and shown read-only in Advanced settings — setting it
+> independently was the root cause of repeated capacity-mismatch bugs and had
+> no reliability benefit even when set correctly (see US-057 for the full
+> analysis). The "Advanced settings behind a toggle" scenario below is
+> superseded: chunk size is *shown*, not *set*.
+
 ## Acceptance Criteria
 
 ```gherkin
@@ -32,8 +40,9 @@ Feature: Manual and advanced settings
   Scenario: Advanced settings behind a toggle
     Given the manual panel is open
     When I enable Advanced
-    Then I can set ECC level, density, header interval, redundancy target,
-      and chunk size
+    Then I can set ECC level, density, header interval, and redundancy
+      target, and I can see the derived chunk size (superseded by US-057 —
+      chunk size is shown read-only, not set)
 
   Scenario: Deviation becomes Custom
     Given a preset is selected

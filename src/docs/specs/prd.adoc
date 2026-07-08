@@ -167,7 +167,9 @@ Advanced settings:
 * Symbol or density level.
 * Header repeat interval.
 * Coding overhead or redundancy target.
-* Source-symbol or chunk size.
+* Source-symbol or chunk size, shown as a derived, read-only value computed
+  from the density and ECC level — it is not an independently settable
+  control (see ADR 9's post-implementation finding).
 
 If the user changes settings away from a preset, the app must treat the result as
 Custom rather than leaving the original preset selected.

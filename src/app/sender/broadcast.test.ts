@@ -3,7 +3,11 @@ import { create as createQrCode } from "qrcode";
 import { bytesToBase64 } from "../core/codec/qr";
 import { serializeDataFrame, verifyFrameChecksum } from "../core/protocol";
 import { createTextPayload } from "./payload";
-import { PRESET_PARAMETERS, type SenderSettingsParameters } from "./settings";
+import {
+  deriveChunkSize,
+  PRESET_PARAMETERS,
+  type SenderSettingsParameters,
+} from "./settings";
 import { createFrameStream } from "./broadcast";
 
 // US-024: Broadcast the barcode stream.
@@ -14,8 +18,8 @@ const settings: SenderSettingsParameters = {
   densityLevel: 10,
   headerRepeatInterval: 3,
   redundancyTarget: 0.25,
-  chunkSize: 8,
 };
+const chunkSize = deriveChunkSize(settings.densityLevel, settings.eccLevel);
 
 const fields = {
   payload: createTextPayload("a".repeat(40)),
@@ -37,10 +41,8 @@ describe("createFrameStream", () => {
       expect(first.h).toBe(fields.hash);
       expect(first.pt).toBe("text");
       expect(first.sz).toBe(fields.payload.byteSize);
-      expect(first.symSz).toBe(settings.chunkSize);
-      expect(first.sym).toBe(
-        Math.ceil(fields.payload.byteSize / settings.chunkSize),
-      );
+      expect(first.symSz).toBe(chunkSize);
+      expect(first.sym).toBe(Math.ceil(fields.payload.byteSize / chunkSize));
       expect(first.fps).toBe(settings.frameRate);
       expect(first.ecc).toBe(settings.eccLevel);
     }
@@ -80,7 +82,7 @@ describe("createFrameStream", () => {
     const stream = createFrameStream(fields);
     stream.next(); // header
 
-    const k = Math.ceil(fields.payload.byteSize / settings.chunkSize);
+    const k = Math.ceil(fields.payload.byteSize / chunkSize);
     const sourceIndices: number[] = [];
     for (let i = 0; i < k; i++) {
       let frame = stream.next().value;
@@ -124,17 +126,21 @@ describe("createFrameStream", () => {
 describe("serialized data frames against real preset QR capacity", () => {
   // Regression guard for the capacity bug found while implementing US-024
   // (and re-derived against optical capacity for US-031): every preset's
-  // `chunkSize` is sized so a degree-1 data frame, *after Base64 transport
-  // encoding* (US-031), still fits its QR code. This renders the frame the
-  // exact way `renderQrFrame` does — Base64 the serialized bytes, then a
-  // byte-mode segment — so if either the wire layout or the transport
-  // encoding grows, the first data frame of every transfer would silently
-  // fail to fit and be skipped forever.
+  // derived chunk size (US-057) is sized so a degree-1 data frame, *after
+  // Base64 transport encoding* (US-031), still fits its QR code. This
+  // renders the frame the exact way `renderQrFrame` does — Base64 the
+  // serialized bytes, then a byte-mode segment — so if either the wire
+  // layout or the transport encoding grows, the first data frame of every
+  // transfer would silently fail to fit and be skipped forever.
   it.each(Object.entries(PRESET_PARAMETERS))(
     "fits a Base64-encoded degree-1 data frame at %s's declared density and ECC level",
     (_name, preset) => {
+      const presetChunkSize = deriveChunkSize(
+        preset.densityLevel,
+        preset.eccLevel,
+      );
       const stream = createFrameStream({
-        payload: createTextPayload("x".repeat(preset.chunkSize)),
+        payload: createTextPayload("x".repeat(presetChunkSize)),
         settings: preset,
         transferId: 1,
         hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -158,23 +164,33 @@ describe("serialized data frames against real preset QR capacity", () => {
   );
 });
 
-describe("mismatched manual density/chunk size settings", () => {
-  // Reproduces a reported bug: choosing Manual settings, lowering the
-  // density level (QR version) in Advanced without also lowering the chunk
-  // size left over from the previous preset (Balanced's 699 bytes) made
-  // every data frame too big for the new, lower-capacity QR version. Every
-  // data frame silently failed to encode and was skipped, leaving only the
-  // (byte-for-byte identical) header frame to redraw on every repeat — which
-  // looks like a single static QR code, not a changing stream.
-  const mismatched: SenderSettingsParameters = {
+describe("chunk size follows a manually lowered density level", () => {
+  // Reproduces (as a now-passing positive guarantee) a reported bug: Manual
+  // settings used to let density level (QR version) and chunk size be set
+  // independently, so lowering density without also lowering chunk size left
+  // every data frame too big for the new, lower-capacity QR version. Since
+  // US-057 made chunk size a derived value (never an independent setting),
+  // that mismatch can no longer occur by construction — lowering density
+  // always lowers the derived chunk size with it, so this now asserts the
+  // stream keeps fitting and streaming real data after such a change.
+  const lowered: SenderSettingsParameters = {
     ...PRESET_PARAMETERS.Balanced,
-    densityLevel: 18, // lowered manually; chunkSize (699) is unchanged
+    densityLevel: 18, // lowered manually from Balanced's 25
   };
 
-  it("clamps the header's declared symbol size to what the chosen density/ECC can hold", () => {
+  it("derives a smaller symbol size than the original preset's density level", () => {
+    const originalChunkSize = deriveChunkSize(
+      PRESET_PARAMETERS.Balanced.densityLevel,
+      PRESET_PARAMETERS.Balanced.eccLevel,
+    );
+    const loweredChunkSize = deriveChunkSize(
+      lowered.densityLevel,
+      lowered.eccLevel,
+    );
+
     const stream = createFrameStream({
       payload: createTextPayload("ABC"),
-      settings: mismatched,
+      settings: lowered,
       transferId: 1,
       hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     });
@@ -183,14 +199,15 @@ describe("mismatched manual density/chunk size settings", () => {
     expect(header?.t).toBe("H");
     if (header?.t !== "H") return;
 
-    expect(header.symSz).toBeLessThan(mismatched.chunkSize);
+    expect(loweredChunkSize).toBeLessThan(originalChunkSize);
+    expect(header.symSz).toBe(loweredChunkSize);
     expect(header.symSz).toBeGreaterThan(0);
   });
 
-  it("yields data frames that actually fit the chosen density/ECC level, so the stream is not silently all-header", () => {
+  it("yields data frames that actually fit the lowered density/ECC level, so the stream keeps changing", () => {
     const stream = createFrameStream({
       payload: createTextPayload("ABC"),
-      settings: mismatched,
+      settings: lowered,
       transferId: 1,
       hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     });
@@ -203,8 +220,8 @@ describe("mismatched manual density/chunk size settings", () => {
     const bytes = serializeDataFrame(dataFrame);
     expect(() =>
       createQrCode([{ mode: "byte", data: bytes }], {
-        version: mismatched.densityLevel,
-        errorCorrectionLevel: mismatched.eccLevel,
+        version: lowered.densityLevel,
+        errorCorrectionLevel: lowered.eccLevel,
       }),
     ).not.toThrow();
   });

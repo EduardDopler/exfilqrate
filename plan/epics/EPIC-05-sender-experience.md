@@ -49,6 +49,7 @@ stream, with clear review and control.
 - US-027 Show JAB as a disabled future format
 - US-028 Preview an image thumbnail on preflight
 - US-029 Warn about rapid flashing
+- US-057 Derive chunk size from density and ECC
 
 ## References
 

@@ -81,14 +81,14 @@ test.describe("Barcode broadcast", () => {
     await expect(frame).toHaveAttribute("src", stoppedSrc ?? "");
   });
 
-  test("keeps streaming changing frames after manually lowering the density level below the current chunk size", async ({
+  test("keeps streaming changing frames after manually lowering the density level", async ({
     page,
   }) => {
-    // Reproduces a reported bug: Manual + Advanced settings let the density
-    // level (QR version) and chunk size be set independently. Lowering the
-    // density level while a much larger chunk size carries over from the
-    // default preset must not silently drop every data frame — the sender
-    // must still see a genuinely changing stream, not one static QR code.
+    // Chunk size is derived from density/ECC (US-057), not an independent
+    // setting, so lowering density can no longer leave a too-large chunk
+    // size behind (the historical bug this test used to reproduce). This
+    // now asserts the positive guarantee: lowering density still streams a
+    // genuinely changing sequence of frames, not one static QR code.
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("ABC");

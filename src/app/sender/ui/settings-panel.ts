@@ -18,7 +18,8 @@ const ECC_LEVELS: EccLevel[] = ["L", "M", "Q", "H"];
  * Renders the settings panel into `container`: preset buttons first, with
  * Maximum marked demanding, and a Manual toggle that reveals manual basic
  * settings (barcode format, frame rate) plus an Advanced toggle for ECC
- * level, density, header interval, redundancy target, and chunk size.
+ * level, density, header interval, redundancy target, and a derived,
+ * read-only chunk size (US-057).
  * @see US-022, US-023
  */
 export function renderSettingsPanel(
@@ -174,8 +175,10 @@ function renderManualBasicSettings(
 
 /**
  * Renders ECC level, density level, header repeat interval, redundancy
- * target, and chunk size behind an "Advanced" toggle, hidden by default.
- * @see US-023
+ * target, and a derived, read-only chunk size behind an "Advanced" toggle,
+ * hidden by default. Chunk size is not editable here (US-057) — see
+ * `deriveChunkSize`'s doc comment in `../settings.ts` for why.
+ * @see US-023, US-057
  */
 function renderAdvancedSettings(
   container: HTMLElement,
@@ -292,20 +295,18 @@ function renderAdvancedSettings(
     }
   });
 
+  // Chunk size is derived from density + ECC, not an independent setting
+  // (US-057): under a fixed density/ECC, under-filling a QR code buys no
+  // extra reliability and just wastes capacity as inert padding, so there is
+  // nothing useful for a sender to tune here directly. Shown read-only via
+  // an `<output>` so it stays associated with its label for assistive tech,
+  // and updates automatically whenever density or ECC change below.
   const chunkSizeLabel = document.createElement("label");
   chunkSizeLabel.textContent = "Chunk size (bytes)";
-  const chunkSizeInput = document.createElement("input");
-  chunkSizeInput.type = "number";
-  chunkSizeInput.min = "1";
-  chunkSizeInput.setAttribute("aria-label", "Chunk size (bytes)");
-  chunkSizeLabel.append(chunkSizeInput);
+  const chunkSizeOutput = document.createElement("output");
+  chunkSizeOutput.setAttribute("aria-label", "Chunk size (bytes)");
+  chunkSizeLabel.append(chunkSizeOutput);
   fieldset.append(chunkSizeLabel);
-  chunkSizeInput.addEventListener("change", () => {
-    const value = Number(chunkSizeInput.value);
-    if (Number.isFinite(value)) {
-      settings.setField("chunkSize", value);
-    }
-  });
 
   const render = (): void => {
     const state = settings.getState();
@@ -313,7 +314,7 @@ function renderAdvancedSettings(
     densityInput.value = String(state.densityLevel);
     headerIntervalInput.value = String(state.headerRepeatInterval);
     redundancyInput.value = String(state.redundancyTarget);
-    chunkSizeInput.value = String(state.chunkSize);
+    chunkSizeOutput.value = String(state.chunkSize);
   };
   render();
   settings.subscribe(render);

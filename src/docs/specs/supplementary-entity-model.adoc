@@ -119,9 +119,10 @@ manually; any deviation from a preset becomes `Custom`.
   eccLevel note.
 | headerRepeatInterval | integer | Frames between repeated headers. Advanced.
 | redundancyTarget | number | Coding overhead or redundancy target. Advanced.
-| chunkSize | integer (bytes) | Source-symbol or chunk size. Advanced. The value
-  actually used is clamped down to what a data frame can hold at the chosen
-  density/ECC, so a mismatch never blocks streaming (see VR-25).
+| chunkSize | integer (bytes) | Source-symbol or chunk size. **Derived, not
+  independently settable** — computed from densityLevel/eccLevel as the
+  largest size a data frame can hold at that density/ECC (see VR-25). Shown
+  read-only in the UI; recomputed whenever density or ECC changes.
 |===
 
 === Header

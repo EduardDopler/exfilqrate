@@ -5,7 +5,12 @@
 // toggle" and "any deviation from a preset becomes Custom". @see US-022, US-023
 
 import { maxOpticalPayloadCapacity } from "../core/codec/qr";
-import { minimumHeaderFrameSize } from "../core/protocol";
+import {
+  buildDataFrame,
+  minimumHeaderFrameSize,
+  PROTOCOL_VERSION,
+  serializeDataFrame,
+} from "../core/protocol";
 
 /** QR error-correction levels, from lowest to highest recovery. */
 export type EccLevel = "L" | "M" | "Q" | "H";
@@ -25,12 +30,19 @@ export interface SenderSettingsParameters {
   readonly headerRepeatInterval: number;
   /** Fraction of extra repair symbols beyond the source symbols. */
   readonly redundancyTarget: number;
-  readonly chunkSize: number;
 }
 
-/** The full sender settings state, including which preset (if any) is active. */
+/**
+ * The full sender settings state, including which preset (if any) is active
+ * and the derived `chunkSize`. `chunkSize` is NOT an independently settable
+ * parameter (see `deriveChunkSize`'s doc comment for why) — it is always
+ * recomputed from `densityLevel`/`eccLevel` whenever state changes, so the
+ * displayed value and the transmitted `symSz` (`broadcast.ts`) can never
+ * drift apart. @see US-057
+ */
 export interface SenderSettings extends SenderSettingsParameters {
   readonly preset: SelectableSettingsName;
+  readonly chunkSize: number;
 }
 
 /**
@@ -38,16 +50,14 @@ export interface SenderSettings extends SenderSettingsParameters {
  * placeholders pending calibration (EPIC-08); only this table needs updating
  * if they are later corrected.
  *
- * Each `chunkSize` is the largest source-symbol size a degree-1 (systematic)
- * data frame can carry at that density/ECC, measured against the QR code's
- * *optical* capacity — the raw byte-mode capacity reduced by the ~33% Base64
- * transport encoding the receiver's camera-scanning library requires
- * (US-031), then minus the 16-byte degree-1 frame envelope. These are the
- * numbers that actually ship: `broadcast.ts`'s `effectiveSymbolSize` clamp
- * is now a safety net for manual combinations, not the primary sizing
- * mechanism, so a preset's declared `chunkSize` matches its transmitted
- * `symSz` exactly. (Earlier drafts sized these against *raw* capacity, which
- * overstated real throughput by ~25%.)
+ * No `chunkSize` field here (US-057) — it is derived from `densityLevel`/
+ * `eccLevel` by `deriveChunkSize`, so a preset's declared density/ECC always
+ * yields exactly the numbers this table used to hard-code (Reliable 149,
+ * Balanced 518, Fast 1283, Maximum 2198): the largest source-symbol size a
+ * degree-1 (systematic) data frame can carry at that density/ECC, measured
+ * against the QR code's *optical* capacity — the raw byte-mode capacity
+ * reduced by the ~33% Base64 transport encoding the receiver's
+ * camera-scanning library requires (US-031), then minus the frame envelope.
  */
 export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
   Reliable: {
@@ -57,7 +67,6 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 15,
     headerRepeatInterval: 5,
     redundancyTarget: 0.5,
-    chunkSize: 149,
   },
   Balanced: {
     barcodeFormat: "QR",
@@ -66,7 +75,6 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 25,
     headerRepeatInterval: 10,
     redundancyTarget: 0.25,
-    chunkSize: 518,
   },
   Fast: {
     barcodeFormat: "QR",
@@ -75,7 +83,6 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 30,
     headerRepeatInterval: 20,
     redundancyTarget: 0.15,
-    chunkSize: 1283,
   },
   Maximum: {
     barcodeFormat: "QR",
@@ -84,7 +91,6 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 40,
     headerRepeatInterval: 30,
     redundancyTarget: 0.1,
-    chunkSize: 2198,
   },
 };
 
@@ -141,6 +147,52 @@ function canCarryHeader(densityLevel: number, eccLevel: EccLevel): boolean {
   );
 }
 
+let dataFrameOverheadCache: number | undefined;
+
+/** Byte length of a minimal (degree-1, empty-payload) serialized data frame
+ * — every real data frame's fixed envelope (type/version byte, transfer ID,
+ * sequence, one source index, per-frame checksum). Memoized since it never
+ * changes at runtime. @see US-057 */
+function dataFrameOverhead(): number {
+  if (dataFrameOverheadCache === undefined) {
+    dataFrameOverheadCache = serializeDataFrame(
+      buildDataFrame({
+        v: PROTOCOL_VERSION,
+        id: 1,
+        seq: 0,
+        ix: [0],
+        d: new Uint8Array(0),
+      }),
+    ).length;
+  }
+  return dataFrameOverheadCache;
+}
+
+/**
+ * Derives the fountain source-symbol (chunk) size from `densityLevel`/
+ * `eccLevel`: the largest size a degree-1 data frame can carry at that
+ * density/ECC, measured against the real *optical* QR capacity (not the raw
+ * byte-mode capacity — frame bytes must survive a Base64 transport round
+ * trip through the receiver's camera-scanning library, US-031).
+ *
+ * Chunk size is deliberately NOT an independent setting (US-057): for a
+ * fixed density/ECC, under-filling a QR code buys no extra reliability
+ * (module size and error correction are already fixed by density/ECC; loss
+ * tolerance is `redundancyTarget`'s job) and just leaves the spare capacity
+ * as inert QR padding codewords, while over-filling is simply invalid. The
+ * only sizing that is ever correct is "fill the code", so this function is
+ * the single source of truth both the settings coordinator (for display)
+ * and the broadcast loop (for the actual transmitted `symSz`) use — they
+ * can never drift apart. @see US-057
+ */
+export function deriveChunkSize(
+  densityLevel: number,
+  eccLevel: EccLevel,
+): number {
+  const capacity = maxOpticalPayloadCapacity(densityLevel, eccLevel);
+  return Math.max(1, capacity - dataFrameOverhead());
+}
+
 export type SenderSettingsListener = (state: SenderSettings) => void;
 
 export interface SenderSettingsCoordinator {
@@ -167,6 +219,10 @@ export interface SenderSettingsCoordinator {
  * Finds the preset whose full parameter tuple matches `parameters` exactly,
  * or `"Custom"` when none does. Shared by `selectPreset` (always matches, by
  * construction) and `setField` (may or may not match after a manual change).
+ *
+ * No `chunkSize` comparison (US-057): since chunk size is derived from
+ * `densityLevel`/`eccLevel`, matching those two already implies a matching
+ * chunk size, so comparing it too would be redundant.
  */
 function derivePresetName(
   parameters: SenderSettingsParameters,
@@ -181,8 +237,7 @@ function derivePresetName(
       preset.eccLevel === parameters.eccLevel &&
       preset.densityLevel === parameters.densityLevel &&
       preset.headerRepeatInterval === parameters.headerRepeatInterval &&
-      preset.redundancyTarget === parameters.redundancyTarget &&
-      preset.chunkSize === parameters.chunkSize
+      preset.redundancyTarget === parameters.redundancyTarget
     ) {
       return name;
     }
@@ -190,12 +245,28 @@ function derivePresetName(
   return "Custom";
 }
 
+/** Builds a full `SenderSettings` state from a preset name and its parameter
+ * tuple, computing the derived `chunkSize` from the tuple's `densityLevel`/
+ * `eccLevel`. The computed fields are spread last so they always win over
+ * any stale `preset`/`chunkSize` keys carried on `parameters` at runtime
+ * (see the repo's "object spread order" note). @see US-057 */
+function buildSettingsState(
+  preset: SelectableSettingsName,
+  parameters: SenderSettingsParameters,
+): SenderSettings {
+  return {
+    ...parameters,
+    preset,
+    chunkSize: deriveChunkSize(parameters.densityLevel, parameters.eccLevel),
+  };
+}
+
 /** Creates a sender settings coordinator, defaulting to Balanced. @see US-022 */
 export function createSenderSettings(): SenderSettingsCoordinator {
-  let state: SenderSettings = {
-    preset: DEFAULT_PRESET,
-    ...PRESET_PARAMETERS[DEFAULT_PRESET],
-  };
+  let state: SenderSettings = buildSettingsState(
+    DEFAULT_PRESET,
+    PRESET_PARAMETERS[DEFAULT_PRESET],
+  );
   const listeners = new Set<SenderSettingsListener>();
 
   const notify = (): void => {
@@ -213,7 +284,7 @@ export function createSenderSettings(): SenderSettingsCoordinator {
       return () => listeners.delete(listener);
     },
     selectPreset(preset) {
-      state = { preset, ...PRESET_PARAMETERS[preset] };
+      state = buildSettingsState(preset, PRESET_PARAMETERS[preset]);
       notify();
     },
     setField(field, value) {
@@ -230,7 +301,7 @@ export function createSenderSettings(): SenderSettingsCoordinator {
         }
       }
       const parameters: SenderSettingsParameters = { ...state, [field]: value };
-      state = { ...parameters, preset: derivePresetName(parameters) };
+      state = buildSettingsState(derivePresetName(parameters), parameters);
       notify();
     },
   };

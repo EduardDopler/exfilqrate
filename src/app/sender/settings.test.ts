@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createSenderSettings,
   DensityTooLowError,
+  deriveChunkSize,
   ERR_DENSITY_TOO_LOW,
   ERR_UNSUPPORTED_FORMAT,
   PRESET_PARAMETERS,
@@ -17,6 +18,10 @@ describe("createSenderSettings", () => {
     expect(settings.getState()).toEqual({
       preset: "Balanced",
       ...PRESET_PARAMETERS.Balanced,
+      chunkSize: deriveChunkSize(
+        PRESET_PARAMETERS.Balanced.densityLevel,
+        PRESET_PARAMETERS.Balanced.eccLevel,
+      ),
     });
   });
 
@@ -30,6 +35,10 @@ describe("createSenderSettings", () => {
       expect(settings.getState()).toEqual({
         preset,
         ...PRESET_PARAMETERS[preset],
+        chunkSize: deriveChunkSize(
+          PRESET_PARAMETERS[preset].densityLevel,
+          PRESET_PARAMETERS[preset].eccLevel,
+        ),
       });
     },
   );
@@ -134,5 +143,56 @@ describe("density/ECC validation", () => {
     // accounted for (97 bytes of optical payload capacity).
     expect(() => settings.setField("densityLevel", 9)).not.toThrow();
     expect(settings.getState().densityLevel).toBe(9);
+  });
+});
+
+// US-057: chunk size is derived from density/ECC, not an independent setting.
+describe("derived chunk size", () => {
+  it("equals deriveChunkSize's result for the current density/ECC", () => {
+    const settings = createSenderSettings();
+
+    const state = settings.getState();
+    expect(state.chunkSize).toBe(
+      deriveChunkSize(state.densityLevel, state.eccLevel),
+    );
+  });
+
+  it("updates when the density level changes", () => {
+    const settings = createSenderSettings();
+    const before = settings.getState().chunkSize;
+
+    settings.setField("densityLevel", 10);
+
+    const after = settings.getState();
+    expect(after.chunkSize).toBe(
+      deriveChunkSize(after.densityLevel, after.eccLevel),
+    );
+    expect(after.chunkSize).not.toBe(before);
+  });
+
+  it("updates when the ECC level changes", () => {
+    const settings = createSenderSettings();
+    const before = settings.getState().chunkSize;
+
+    settings.setField("eccLevel", "L");
+
+    const after = settings.getState();
+    expect(after.chunkSize).toBe(
+      deriveChunkSize(after.densityLevel, after.eccLevel),
+    );
+    expect(after.chunkSize).not.toBe(before);
+  });
+
+  it("matches a preset's transmitted symbol size exactly", () => {
+    const settings = createSenderSettings();
+    settings.selectPreset("Maximum");
+
+    const state = settings.getState();
+    expect(state.chunkSize).toBe(
+      deriveChunkSize(
+        PRESET_PARAMETERS.Maximum.densityLevel,
+        PRESET_PARAMETERS.Maximum.eccLevel,
+      ),
+    );
   });
 });

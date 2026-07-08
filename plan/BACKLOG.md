@@ -90,6 +90,7 @@ absent). Within a priority, order follows dependencies — build top-down.
 | US-026 | [Receiver may be done](user-stories/US-026-receiver-may-be-done.md) | 05 | US-024, US-033 |
 | US-027 | [JAB disabled](user-stories/US-027-jab-disabled.md) | 05 | US-022 |
 | US-028 | [Image thumbnail preflight](user-stories/US-028-image-thumbnail-preflight.md) | 05 | US-021 |
+| US-057 | [Derive chunk size](user-stories/US-057-derive-chunk-size.md) | 05 | US-023, US-024 |
 | US-034 | [Aiming guidance](user-stories/US-034-aiming-guidance.md) | 06 | US-031 |
 | US-035 | [Partial text preview](user-stories/US-035-partial-text-preview.md) | 06 | US-018, US-031 |
 | US-039 | [Deliver image](user-stories/US-039-deliver-image.md) | 06 | US-042, US-040 |

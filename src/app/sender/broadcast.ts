@@ -8,18 +8,16 @@
 // is `ui/broadcast-view.ts`'s job. @see US-024
 
 import { encode as encodeFountainSymbols } from "../core/codec/erasure";
-import { maxOpticalPayloadCapacity } from "../core/codec/qr";
 import {
   buildDataFrame,
   buildHeaderFrame,
   PROTOCOL_VERSION,
   sealFrame,
-  serializeDataFrame,
   type DataFrame,
   type HeaderFrame,
 } from "../core/protocol";
 import type { Payload } from "./payload";
-import type { SenderSettingsParameters } from "./settings";
+import { deriveChunkSize, type SenderSettingsParameters } from "./settings";
 
 /** Everything the broadcast needs to build frames: the reviewed payload, the
  * chosen settings, and the values already established during review
@@ -35,41 +33,6 @@ export interface BroadcastFields {
 }
 
 /**
- * Returns the symbol size actually usable for `settings`: the requested
- * `chunkSize`, clamped down to whatever a degree-1 data frame can hold at
- * the chosen `densityLevel`/`eccLevel` (measured against the real QR
- * capacity, not assumed). Manual settings let a sender pick density and
- * chunk size independently, and a mismatched combination (e.g. a low
- * density level left paired with a large chunk size) would otherwise make
- * every data frame too big to encode — silently dropping all of them and
- * leaving only the unchanging header frame to render on repeat. Clamping
- * here guarantees at least the systematic (degree-1) source symbols always
- * fit, so a transfer always actually streams data regardless of how the
- * settings were chosen. @see US-024
- *
- * Uses `maxOpticalPayloadCapacity`, not the raw QR byte-mode capacity: the
- * receiver's camera-scanning library only returns a decoded *string*, so
- * frame bytes must survive a Base64 round trip through it, costing ~33%
- * of the raw capacity (US-031).
- */
-function effectiveSymbolSize(settings: SenderSettingsParameters): number {
-  const overhead = serializeDataFrame(
-    buildDataFrame({
-      v: PROTOCOL_VERSION,
-      id: 1,
-      seq: 0,
-      ix: [0],
-      d: new Uint8Array(0),
-    }),
-  ).length;
-  const capacity = maxOpticalPayloadCapacity(
-    settings.densityLevel,
-    settings.eccLevel,
-  );
-  return Math.max(1, Math.min(settings.chunkSize, capacity - overhead));
-}
-
-/**
  * Produces the endless, checksum-sealed frame sequence for one transfer: the
  * header frame first, then a source-then-repair-forever data-frame stream
  * (US-016), with the header repeated every `headerRepeatInterval` data
@@ -81,7 +44,7 @@ export function* createFrameStream(
   fields: BroadcastFields,
 ): Generator<HeaderFrame | DataFrame> {
   const { payload, settings, transferId, hash } = fields;
-  const symbolSize = effectiveSymbolSize(settings);
+  const symbolSize = deriveChunkSize(settings.densityLevel, settings.eccLevel);
   const totalSourceSymbols = Math.max(
     1,
     Math.ceil(payload.byteSize / symbolSize),
