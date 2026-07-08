@@ -20,6 +20,7 @@ import { createProgressEstimator } from "../progress";
 import { renderAimingGuidance } from "./aiming-panel";
 import { renderConflictPrompt } from "./conflict-panel";
 import { renderTransferDetection } from "./detection-panel";
+import { renderPartialTextPreview } from "./partial-text-panel";
 import { renderProgress } from "./progress-panel";
 import { renderProgressGrid } from "./progress-grid";
 
@@ -68,6 +69,9 @@ export function renderReceiverScreen(
   const progressGridContainer = document.createElement("div");
   renderProgressGrid(progressGridContainer, collection);
 
+  const partialTextContainer = document.createElement("div");
+  renderPartialTextPreview(partialTextContainer, collection);
+
   const conflictContainer = document.createElement("div");
   renderConflictPrompt(conflictContainer, collection);
 
@@ -81,6 +85,7 @@ export function renderReceiverScreen(
     detectionContainer,
     progressContainer,
     progressGridContainer,
+    partialTextContainer,
     conflictContainer,
     aimingContainer,
   );

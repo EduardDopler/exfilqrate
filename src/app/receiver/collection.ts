@@ -31,6 +31,7 @@ import {
   type HeaderFrame,
 } from "../core/protocol";
 import { decodeValidHeader } from "./detection";
+import { buildPartialTextPreview } from "./partial-text";
 
 /** More than this many consecutive frames from a different, fully
  * identified transfer trigger a competing-transfer conflict (system use
@@ -63,6 +64,17 @@ export interface TransferCollection {
   /** Reports current decoding progress (US-018, US-033); `{fraction: 0,
    * origins: []}` before collection has started. */
   getProgress(): ProgressSnapshot;
+  /**
+   * Returns a provisional preview of the payload as text, with a
+   * placeholder run standing in for each still-missing byte range.
+   * `undefined` before a transfer is detected, or when the detected
+   * payload type is not `"text"` (US-036's progress grid covers file
+   * payloads instead). Once `"complete"`, returns the exact, final text
+   * (still unverified until the caller separately checks the SHA-256 hash,
+   * US-041/US-042 — this preview is never itself a verification signal).
+   * @see US-035
+   */
+  getPartialText(): string | undefined;
   /**
    * Feeds one decoded barcode's raw bytes (already reversed from the QR
    * optical transport encoding). Data frames are only ever collected once a
@@ -211,6 +223,24 @@ export function createTransferCollection(): TransferCollection {
     },
     getProgress() {
       return decoder?.progress() ?? { fraction: 0, origins: [] };
+    },
+    getPartialText() {
+      if (state.status === "waiting") {
+        return undefined;
+      }
+      if (state.status === "complete") {
+        return state.header.pt === "text"
+          ? new TextDecoder().decode(state.payload)
+          : undefined;
+      }
+      if (state.header.pt !== "text" || !decoder) {
+        return undefined;
+      }
+      return buildPartialTextPreview(
+        decoder.partialData(),
+        state.header.sz,
+        state.header.symSz,
+      );
     },
     feedFrame(bytes) {
       const header = decodeValidHeader(bytes);

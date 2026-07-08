@@ -221,6 +221,45 @@ describe("createFountainDecoder", () => {
   });
 });
 
+// US-035: a receiver previews provisional partial text before full
+// reconstruction, using whichever source-index slices are already solved.
+describe("FountainDecoder partialData", () => {
+  it("reports no slices before any symbol is fed", () => {
+    const decoder = createFountainDecoder();
+
+    expect(decoder.partialData()).toEqual([]);
+  });
+
+  it("exposes each solved source index's real bytes, leaving unsolved ones undefined", () => {
+    const payload = new TextEncoder().encode("partial preview bytes");
+    const symbolSize = 4;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+    const sourceSymbols = Array.from(
+      { length: k },
+      () => symbols.next().value!,
+    );
+
+    const decoder = createFountainDecoder();
+    // Feed only every other systematic symbol.
+    sourceSymbols.forEach((symbol, index) => {
+      if (index % 2 === 0) {
+        decoder.decodeSymbol(symbol);
+      }
+    });
+
+    const partial = decoder.partialData();
+    expect(partial).toHaveLength(k);
+    sourceSymbols.forEach((symbol, index) => {
+      if (index % 2 === 0) {
+        expect(partial[index]).toEqual(symbol.data);
+      } else {
+        expect(partial[index]).toBeUndefined();
+      }
+    });
+  });
+});
+
 // US-032: a receiver reconstructs symbols from wire `DataFrame` fields
 // (`ix`/`d` plus the active header's `sym`/`sz`), which carry no genuine
 // per-block codec checksum — `buildSymbolFromFrame`'s fixed placeholder

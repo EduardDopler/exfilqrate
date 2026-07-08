@@ -174,6 +174,67 @@ describe("createTransferCollection", () => {
     expect(collection.getProgress().fraction).toBe(1);
   });
 
+  it("returns undefined for getPartialText before a header is detected", () => {
+    const collection = createTransferCollection();
+
+    expect(collection.getPartialText()).toBeUndefined();
+  });
+
+  it("returns a provisional preview with placeholders for missing text symbols", () => {
+    const payload = new TextEncoder().encode(
+      "AAAAAAAAAAAAAAAABBBBBBBBBBBBBBBB",
+    );
+    const symbolSize = 16;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 4,
+        sz: payload.length,
+        sym: k,
+        symSz: symbolSize,
+      }),
+    );
+    // No source index count is known yet (no symbol fed), so there is
+    // nothing to preview at all.
+    expect(collection.getPartialText()).toBe("");
+
+    const first = symbols.next().value!; // index 0: the "A" run
+    collection.feedFrame(sealedDataFrameBytes(4, 0, first.indices, first.data));
+
+    const preview = collection.getPartialText();
+    expect(preview?.startsWith("A".repeat(16))).toBe(true);
+    expect(preview).toHaveLength(payload.length);
+  });
+
+  it("returns the exact final text once complete", () => {
+    const payload = new TextEncoder().encode("hello receiver progress test");
+    const symbolSize = 16;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 6,
+        sz: payload.length,
+        sym: k,
+        symSz: symbolSize,
+      }),
+    );
+    let seq = 0;
+    for (let i = 0; i < k; i++) {
+      const symbol = symbols.next().value!;
+      collection.feedFrame(
+        sealedDataFrameBytes(6, seq++, symbol.indices, symbol.data),
+      );
+    }
+
+    expect(collection.getPartialText()).toBe("hello receiver progress test");
+  });
+
   it("notifies subscribers on both the collecting and complete transitions", () => {
     const payload = new TextEncoder().encode("hi");
     const symbolSize = 16;

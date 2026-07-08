@@ -99,6 +99,11 @@ export interface FountainDecoder {
   /** Reports current decoding progress for the progress bar and grid. @see
    * US-018 */
   progress(): ProgressSnapshot;
+  /** Returns the raw bytes solved so far for each source index, in order;
+   * `undefined` at an index not yet solved. Length `0` until the first
+   * symbol establishes `k`. Used for a provisional partial-payload preview
+   * before full reconstruction (US-035). @see US-035 */
+  partialData(): readonly (Uint8Array | undefined)[];
 }
 
 /** Creates a fresh, stateful fountain decoder for one transfer. @see US-017 */
@@ -129,6 +134,9 @@ export function createFountainDecoder(): FountainDecoder {
       const k = decoder.meta?.k ?? 0;
       const fraction = k === 0 ? 0 : decoder.decodedCount / k;
       return { fraction, origins: [...origins] };
+    },
+    partialData(): readonly (Uint8Array | undefined)[] {
+      return [...decoder.decodedData];
     },
   };
 }
