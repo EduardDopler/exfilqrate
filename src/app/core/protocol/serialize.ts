@@ -91,6 +91,35 @@ export function serializeHeaderFrame(frame: HeaderFrame): Uint8Array {
   return writer.toUint8Array();
 }
 
+let cachedMinimumHeaderFrameSize: number | undefined;
+
+/**
+ * The smallest a serialized header frame can ever be: a text payload (no
+ * file name/MIME metadata to add length) with the shortest possible other
+ * fields. No QR density/ECC combination that cannot hold at least this many
+ * bytes can ever carry a header frame at all, regardless of the payload —
+ * used to reject an unusably low density/ECC choice up front rather than
+ * silently streaming nothing. @see US-023
+ */
+export function minimumHeaderFrameSize(): number {
+  if (cachedMinimumHeaderFrameSize === undefined) {
+    cachedMinimumHeaderFrameSize = serializeHeaderFrame({
+      t: "H",
+      v: 0,
+      id: 1,
+      pt: "text",
+      sz: 0,
+      sym: 1,
+      symSz: 1,
+      h: "0".repeat(64),
+      fps: 1,
+      ecc: "L",
+      c: 0,
+    }).length;
+  }
+  return cachedMinimumHeaderFrameSize;
+}
+
 /** Encodes a data frame to bytes, with the checksum field always encoded as
  * zero (the checksum is computed over the frame with `c` zeroed). The index
  * set (`ix`) is written as a uint8 count followed by that many uint16
