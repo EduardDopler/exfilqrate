@@ -372,6 +372,39 @@ yields frames that actually decode.
 
 === Error Handling & Recovery Hints
 * *Checksum Error*: if a decoded frame's CRC-32 does not match its `c` field, the frame shall be discarded immediately. No user-facing dialog is triggered; the camera keeps reading frames (frame-skipping resilience, `UC-04 BR-003`).
+
+[NOTE]
+====
+*Integrity layering (why the per-frame CRC-32 coexists with the header
+SHA-256).* Corruption is guarded at four distinct layers, each covering a
+concern the others do not:
+
+. *QR Reed–Solomon error correction* (the ECC level itself) protects a single
+frame at the physical-channel layer. A QR code either decodes to its exact
+bytes or fails to decode entirely — it essentially never hands the receiver
+*silently wrong* bytes.
+. *Per-frame CRC-32* (`c`) is a cheap early guard: it rejects a decoded-but-wrong
+frame *before* it enters the fountain decoder. This matters because the
+XOR-based fountain decoder cannot tolerate even one corrupt symbol — a single
+bad symbol admitted into the linear system poisons every source block it
+combines, which the final hash would catch only after a full reconstruction
+attempt, forcing an expensive whole-transfer restart. The CRC also insures
+against decoder-library defects (the adopted decoder is a pinned, slow-moving
+dependency, ADR 5). It fires rarely *because* layer 1 already makes
+corrupt-but-decodable frames unlikely — that rarity is the nature of a cheap
+safety check, not evidence it is dead weight.
+. *Header SHA-256* (`h`) is the authoritative end-to-end guarantee, computed
+over the fully reconstructed payload; nothing is ever delivered as *Verified*
+without it (`UC-04 BR-002`).
+. The fountain codec's own per-block checksum is *not* relied upon on the
+receiver: a receiver reconstructing symbols from wire frames cannot compute the
+genuine value the codec expects (it is derived from the original payload), so
+that check is bypassed in favor of the SHA-256 above (see ADR 5, `US-032`
+post-implementation finding). Its removal from the receiver path is the
+meaningful simplification here; the per-frame CRC-32 is retained precisely
+because it is then the only *early* corruption guard in front of the
+fault-intolerant decoder.
+====
 * *Protocol Version Mismatch*: *if* a header frame's protocol version `v` does not match the receiver's, the system shall transition to the `BLOCKED_COMPATIBILITY` state, block reception, and output:
 *** *Code*: `ERR_PROTO_MISMATCH`
 *** *User Message*: "Incompatible transmission protocol. Sender version: {sender_v}, Receiver version: {receiver_v}."

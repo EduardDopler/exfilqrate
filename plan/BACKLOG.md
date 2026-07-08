@@ -105,6 +105,7 @@ absent). Within a priority, order follows dependencies — build top-down.
 |---|-------|------|-----------|
 | US-048 | [Reuse calibration](user-stories/US-048-reuse-calibration.md) | 08 | US-047 |
 | US-049 | [No reliable config](user-stories/US-049-no-reliable-config.md) | 08 | US-046 |
+| US-056 | [Base64 transport cost](user-stories/US-056-base64-transport-cost.md) | 08 | US-046, US-031 |
 
 ## Dependency graph (high level)
 

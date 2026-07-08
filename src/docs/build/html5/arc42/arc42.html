@@ -1744,13 +1744,14 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <p><strong>Provisional preset parameters:</strong> Reliable, Balanced, Fast, and Maximum each map to a QR version, ECC level, frame rate, header repeat interval, fountain source-symbol (chunk) size, and redundancy target, chosen together as one tuple per targeted operating condition (US-003):</p>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2858%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
 </colgroup>
 <thead>
 <tr>
@@ -1758,6 +1759,7 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <th class="tableblock halign-left valign-top">QR version</th>
 <th class="tableblock halign-left valign-top">ECC level</th>
 <th class="tableblock halign-left valign-top">Raw byte capacity</th>
+<th class="tableblock halign-left valign-top">Optical capacity (Base64)</th>
 <th class="tableblock halign-left valign-top">Chunk size</th>
 <th class="tableblock halign-left valign-top">Frame rate</th>
 <th class="tableblock halign-left valign-top">Header interval</th>
@@ -1769,7 +1771,8 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">15</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">H (~30%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">220 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">204 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">165 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">149 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">2 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 5 data frames</p></td>
 </tr>
@@ -1778,7 +1781,8 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">25</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Q (~25%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">715 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">699 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">534 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">518 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">5 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 10 data frames</p></td>
 </tr>
@@ -1787,7 +1791,8 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">30</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">L (~7%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">1,732 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">1,716 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1,299 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1,283 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">10 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 20 data frames</p></td>
 </tr>
@@ -1796,14 +1801,15 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">40</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">L (~7%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">2,953 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">2,937 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2,214 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2,198 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">15 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 30 data frames</p></td>
 </tr>
 </tbody>
 </table>
 <div class="paragraph">
-<p>Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes reserve a provisional 16-byte placeholder per frame for protocol overhead (frame type, transfer ID, block index/indices, per-frame checksum), pending the frame formats fixed by US-011 through US-013.</p>
+<p>Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes were revised for <code>US-031</code> against <strong>optical</strong> capacity — the raw QR byte-mode capacity reduced by the ~33% Base64 transport encoding the receiver&#8217;s camera-scanning library requires (see the post-implementation finding below and <code>system-use-cases.adoc</code>), then minus the 16-byte degree-1 frame envelope (frame type/version byte, transfer ID, sequence, one source index, per-frame checksum). The earlier draft sized them against raw capacity, overstating real per-frame throughput by ~25%.</p>
 </div>
 </li>
 </ul>
@@ -1823,7 +1829,7 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <p><code>qrcode-generator</code> (encoder, MIT): rejected for less active maintenance and no built-in canvas/SVG rendering compared to <code>qrcode</code>.</p>
 </li>
 <li>
-<p><code>zxing-wasm</code> (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image <code>readBarcodes()</code> call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if `qr-scanner&#8217;s real-device detection rate proves insufficient.</p>
+<p><code>zxing-wasm</code> (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image <code>readBarcodes()</code> call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if <code>qr-scanner&#8217;s real-device detection rate proves insufficient — and, per the `US-031</code> finding below, the leading candidate should raw-byte decoding (no Base64 transport cost) prove worth the loss of the native <code>BarcodeDetector</code> fast path (<code>US-056</code>).</p>
 </li>
 <li>
 <p><code>jsqr</code> (decoder, Apache-2.0): rejected as the primary decoder for lacking webcam/worker integration and having had no release in 5 years, though <code>qr-scanner</code> itself is built on an improved, bundled fork of its decoding core.</p>

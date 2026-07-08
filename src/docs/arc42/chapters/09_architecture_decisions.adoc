@@ -65,22 +65,22 @@ This section details the critical architectural decisions (ADRs) compiled during
 ** *QR decoder:* Adopt link:https://www.npmjs.com/package/qr-scanner[`qr-scanner`] (`nimiq/qr-scanner`, MIT), a pure-JavaScript, Web-Worker-based decoder purpose-built for continuous webcam scanning, which transparently uses the native `BarcodeDetector` API where available (Chromium) and falls back to a bundled JS decoder elsewhere (Safari best effort) (US-002).
 ** *Provisional preset parameters:* Reliable, Balanced, Fast, and Maximum each map to a QR version, ECC level, frame rate, header repeat interval, fountain source-symbol (chunk) size, and redundancy target, chosen together as one tuple per targeted operating condition (US-003):
 +
-[cols="1,1,1,1,1,1,1"]
+[cols="1,1,1,1,1,1,1,1"]
 |===
-|Preset |QR version |ECC level |Raw byte capacity |Chunk size |Frame rate |Header interval
+|Preset |QR version |ECC level |Raw byte capacity |Optical capacity (Base64) |Chunk size |Frame rate |Header interval
 
-|Reliable |15 |H (~30%) |220 B |204 B |2 fps |every 5 data frames
-|Balanced |25 |Q (~25%) |715 B |699 B |5 fps |every 10 data frames
-|Fast |30 |L (~7%) |1,732 B |1,716 B |10 fps |every 20 data frames
-|Maximum |40 |L (~7%) |2,953 B |2,937 B |15 fps |every 30 data frames
+|Reliable |15 |H (~30%) |220 B |165 B |149 B |2 fps |every 5 data frames
+|Balanced |25 |Q (~25%) |715 B |534 B |518 B |5 fps |every 10 data frames
+|Fast |30 |L (~7%) |1,732 B |1,299 B |1,283 B |10 fps |every 20 data frames
+|Maximum |40 |L (~7%) |2,953 B |2,214 B |2,198 B |15 fps |every 30 data frames
 |===
 +
-Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes reserve a provisional 16-byte placeholder per frame for protocol overhead (frame type, transfer ID, block index/indices, per-frame checksum), pending the frame formats fixed by US-011 through US-013.
+Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes were revised for `US-031` against *optical* capacity — the raw QR byte-mode capacity reduced by the ~33% Base64 transport encoding the receiver's camera-scanning library requires (see the post-implementation finding below and `system-use-cases.adoc`), then minus the 16-byte degree-1 frame envelope (frame type/version byte, transfer ID, sequence, one source index, per-frame checksum). The earlier draft sized them against raw capacity, overstating real per-frame throughput by ~25%.
 * *Rejected alternatives:*
 ** `raptorq` (RFC 6330, Apache-2.0): a mature, spec-compliant RaptorQ implementation, rejected for v1 due to the WASM toolchain/build cost it adds and a 3-year gap in npm publishes; kept as a fallback if `luby-transform` proves insufficient.
 ** `@davidcal/fec-raptorq`, `ltcode`, `luby`: rejected for low adoption, unclear or absent browser/ESM support, and no visible test coverage of missing/duplicate/out-of-order symbol handling.
 ** `qrcode-generator` (encoder, MIT): rejected for less active maintenance and no built-in canvas/SVG rendering compared to `qrcode`.
-** `zxing-wasm` (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image `readBarcodes()` call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if `qr-scanner`'s real-device detection rate proves insufficient.
+** `zxing-wasm` (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image `readBarcodes()` call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if `qr-scanner`'s real-device detection rate proves insufficient — and, per the `US-031` finding below, the leading candidate should raw-byte decoding (no Base64 transport cost) prove worth the loss of the native `BarcodeDetector` fast path (`US-056`).
 ** `jsqr` (decoder, Apache-2.0): rejected as the primary decoder for lacking webcam/worker integration and having had no release in 5 years, though `qr-scanner` itself is built on an improved, bundled fork of its decoding core.
 ** `@zxing/library` / `@zxing/browser` (decoder, Apache-2.0): rejected because the core library's own README states it is in "maintenance mode only" with no active roadmap, despite a recent wrapper publish.
 * *Remaining implementation risks:*
