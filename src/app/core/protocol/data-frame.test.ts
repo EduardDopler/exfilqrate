@@ -6,7 +6,7 @@ const validFields = {
   v: 1,
   id: 4294967295,
   seq: 152,
-  s: 98310,
+  ix: [98310],
   d: new Uint8Array([1, 2, 3, 4]),
 };
 
@@ -59,14 +59,20 @@ describe("validateDataFrame", () => {
     },
   );
 
-  it.each([-1, 4294967296, 1.5])(
-    "rejects an out-of-range fountain seed/index (%s)",
-    (s) => {
-      const frame = { ...buildDataFrame(validFields), s };
+  it.each([[[]], [[-1]], [[4294967296]], [[1.5]]])(
+    "rejects an invalid source-symbol index set (%j)",
+    (ix) => {
+      const frame = { ...buildDataFrame(validFields), ix };
 
       expect(validateDataFrame(frame).valid).toBe(false);
     },
   );
+
+  it("accepts a repair symbol combining several source-symbol indices", () => {
+    const frame = { ...buildDataFrame(validFields), ix: [1, 2, 3] };
+
+    expect(validateDataFrame(frame).valid).toBe(true);
+  });
 
   it("rejects empty symbol data", () => {
     const frame = { ...buildDataFrame(validFields), d: new Uint8Array(0) };

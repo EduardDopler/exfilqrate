@@ -1,11 +1,13 @@
 // Sender screen presentation (see arc42 05_building_block_view.adoc — Sender
-// Experience). Composes payload input, settings, and the start control into the
-// screen shown while Sender mode is active. Logic lives in `../` and `../../core`;
-// this module wires those pieces to the DOM. @see US-019 onward
+// Experience). Composes payload input, settings, review, and the start/stop
+// control into the screen shown while Sender mode is active. Logic lives in
+// `../` and `../../core`; this module wires those pieces to the DOM. @see
+// US-019 onward
 
 import { ERR_EMPTY_PAYLOAD, EmptyPayloadError } from "../payload";
-import { createPayloadReview } from "../review";
+import { createPayloadReview, type PayloadReviewController } from "../review";
 import { createSenderSettings } from "../settings";
+import { createBroadcastView } from "./broadcast-view";
 import { createPayloadInput } from "./payload-input";
 import { renderPayloadReview } from "./review-panel";
 import { renderSettingsPanel } from "./settings-panel";
@@ -13,8 +15,10 @@ import { renderSettingsPanel } from "./settings-panel";
 /**
  * Renders the sender screen into `container`. The start control reads the
  * current payload, surfaces `ERR_EMPTY_PAYLOAD` when nothing has been
- * entered, and otherwise shows the preflight review (US-021); broadcasting
- * the stream itself arrives with US-024. @see US-019
+ * entered, shows the preflight review (US-021), and once the payload's
+ * SHA-256 is ready, begins streaming the interleaved barcode frames
+ * (US-024). Pressing the control again while streaming stops the loop.
+ * @see US-019
  */
 export function renderSenderScreen(container: HTMLElement): void {
   container.classList.add("sender-screen");
@@ -35,22 +39,52 @@ export function renderSenderScreen(container: HTMLElement): void {
   const reviewContainer = document.createElement("div");
   reviewContainer.className = "sender-screen__review";
 
+  const broadcastView = createBroadcastView();
+
   const startButton = document.createElement("button");
   startButton.type = "button";
   startButton.className = "sender-screen__start";
   startButton.textContent = "Start transfer";
   startButton.addEventListener("click", () => {
+    if (broadcastView.isStreaming()) {
+      stopTransfer();
+      return;
+    }
     void startTransfer();
   });
 
-  container.append(startButton, status, reviewContainer);
+  container.append(startButton, status, reviewContainer, broadcastView.element);
+
+  let unsubscribeReview: (() => void) | undefined;
+
+  function stopTransfer(): void {
+    broadcastView.stop();
+    startButton.textContent = "Start transfer";
+  }
 
   async function startTransfer(): Promise<void> {
     try {
       const payload = await payloadInput.readPayload();
       status.dataset["result"] = "ok";
       status.textContent = "";
-      renderPayloadReview(reviewContainer, createPayloadReview(payload));
+
+      const review = createPayloadReview(payload);
+      renderPayloadReview(reviewContainer, review);
+
+      unsubscribeReview?.();
+      unsubscribeReview = beginBroadcastOnceHashed(review, () => {
+        const hashStatus = review.getState().hashStatus;
+        if (hashStatus.state !== "ready") {
+          return;
+        }
+        broadcastView.start({
+          payload,
+          settings: settings.getState(),
+          transferId: review.getState().transferId,
+          hash: hashStatus.hash,
+        });
+        startButton.textContent = "Stop transfer";
+      });
     } catch (error) {
       if (error instanceof EmptyPayloadError) {
         status.dataset["result"] = ERR_EMPTY_PAYLOAD;
@@ -63,4 +97,24 @@ export function renderSenderScreen(container: HTMLElement): void {
       throw error;
     }
   }
+}
+
+/**
+ * Waits for the review's SHA-256 to resolve (US-041), then runs `onReady`
+ * once. Runs immediately when the hash is already resolved. Returns an
+ * unsubscribe function so a later review can cancel a stale wait.
+ */
+function beginBroadcastOnceHashed(
+  review: PayloadReviewController,
+  onReady: () => void,
+): () => void {
+  if (review.getState().hashStatus.state === "ready") {
+    onReady();
+    return () => {};
+  }
+  return review.subscribe((state) => {
+    if (state.hashStatus.state === "ready") {
+      onReady();
+    }
+  });
 }

@@ -3,6 +3,22 @@
 // provisional"). @see US-013 — this fixed byte layout exists only so the
 // per-frame checksum has concrete bytes to hash; the exact layout may still
 // change once QR byte-mode capacity is exercised for real (EPIC-05/06).
+//
+// US-024 tightened this layout after measuring it against the presets'
+// actual QR byte-mode capacity (US-003): every preset's `chunkSize` leaves
+// only a 16-byte margin over its data-frame payload for the rest of the
+// frame, once a single source-symbol index is included. To fit that margin:
+// - The frame type and protocol version share one byte (`t` in the top bit,
+//   `v` in the low 7 bits) rather than a byte each. This provisionally caps
+//   the wire `v` at 0-127; the schema itself is unbounded, but a version
+//   this small is expected for the foreseeable future.
+// - A source-symbol index (`ix` entries) is a uint16, not a uint32: the
+//   header's own `sym` (total source symbols) field is documented as
+//   `[1, 65535]`, so no index can exceed that range either.
+// - The encoded symbol bytes (`d`) carry no length prefix: `d` is always the
+//   frame's last field and is always exactly the active header's `symSz`
+//   bytes long (the erasure codec never compresses), so a receiver already
+//   knows how many trailing bytes to read without an extra field.
 import type { HeaderFrame } from "./header-frame";
 import type { DataFrame } from "./data-frame";
 
@@ -46,12 +62,21 @@ class ByteWriter {
   }
 }
 
+/** Packs the frame type ("H"/"D") and protocol version into one byte: the
+ * type in the top bit, the version (0-127) in the low 7 bits. */
+function writeTypeAndVersion(
+  writer: ByteWriter,
+  type: "H" | "D",
+  version: number,
+): void {
+  writer.writeUint8(((type === "H" ? 1 : 0) << 7) | (version & 0x7f));
+}
+
 /** Encodes a header frame to bytes, with the checksum field always encoded as
  * zero (the checksum is computed over the frame with `c` zeroed). @see US-013 */
 export function serializeHeaderFrame(frame: HeaderFrame): Uint8Array {
   const writer = new ByteWriter();
-  writer.writeUint8(0x48); // "H"
-  writer.writeUint32(frame.v);
+  writeTypeAndVersion(writer, "H", frame.v);
   writer.writeUint32(frame.id);
   writer.writeUint8(frame.pt === "file" ? 1 : 0);
   writer.writeUint32(frame.sz);
@@ -67,15 +92,20 @@ export function serializeHeaderFrame(frame: HeaderFrame): Uint8Array {
 }
 
 /** Encodes a data frame to bytes, with the checksum field always encoded as
- * zero (the checksum is computed over the frame with `c` zeroed). @see US-013 */
+ * zero (the checksum is computed over the frame with `c` zeroed). The index
+ * set (`ix`) is written as a uint8 count followed by that many uint16
+ * indices — variable-length, since a repair symbol's degree (and so its
+ * index count) varies (SI-1's note on degree-dependent overhead). @see
+ * US-013, US-024 */
 export function serializeDataFrame(frame: DataFrame): Uint8Array {
   const writer = new ByteWriter();
-  writer.writeUint8(0x44); // "D"
-  writer.writeUint32(frame.v);
+  writeTypeAndVersion(writer, "D", frame.v);
   writer.writeUint32(frame.id);
   writer.writeUint32(frame.seq);
-  writer.writeUint32(frame.s);
-  writer.writeUint32(frame.d.length);
+  writer.writeUint8(frame.ix.length);
+  for (const index of frame.ix) {
+    writer.writeUint16(index);
+  }
   writer.writeBytes(frame.d);
   writer.writeUint32(0); // checksum, always zeroed for hashing
   return writer.toUint8Array();

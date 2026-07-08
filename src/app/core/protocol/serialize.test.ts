@@ -75,7 +75,7 @@ describe("serializeDataFrame", () => {
         v: 1,
         id: 42,
         seq: 1,
-        s: 2,
+        ix: [2],
         d: new Uint8Array([1, 2, 3]),
       }),
       c: 999,
@@ -91,10 +91,25 @@ describe("serializeDataFrame", () => {
       v: 1,
       id: 42,
       seq: 1,
-      s: 2,
+      ix: [2],
       d: new Uint8Array([1, 2, 3]),
     });
     const changed = { ...base, d: new Uint8Array([1, 2, 4]) };
+
+    expect(serializeDataFrame(changed)).not.toEqual(serializeDataFrame(base));
+  });
+});
+
+describe("serializeDataFrame ix (source-index set)", () => {
+  it("produces different bytes when the index set changes", () => {
+    const base = buildDataFrame({
+      v: 1,
+      id: 42,
+      seq: 1,
+      ix: [2],
+      d: new Uint8Array([1, 2, 3]),
+    });
+    const changed = { ...base, ix: [2, 5, 9] };
 
     expect(serializeDataFrame(changed)).not.toEqual(serializeDataFrame(base));
   });
