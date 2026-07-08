@@ -48,6 +48,9 @@ Because there is no network transport, the system reports outcomes as internal r
 | `ERR_UNSUPPORTED_FORMAT`
 | A disabled or future format (for example JAB) was selected.
 
+| `ERR_DENSITY_TOO_LOW`
+| A manual density/ECC combination too small to carry even a header frame was selected; the change is rejected and the previous value kept.
+
 | `ERR_FRAME_CHECKSUM`
 | A decoded frame failed its per-frame checksum and was discarded.
 
@@ -323,13 +326,22 @@ assuming a seed-derived index set. The adopted fountain codec (ADR 5,
 `luby-transform`) instead transmits the *explicit* set of source-symbol indices
 per symbol, because its repair phase uses non-seeded randomness that a receiver
 cannot reproduce from a seed alone. The field set above is therefore normative
-as an index *set* (`ix`). The concrete wire layout stays _(provisional)_: the
-codec's native per-block layout also repeats `k` and a block checksum that are
-redundant with the header's `sym` and the per-frame `c`, so the final binary
-framing (and whether those are dropped) is fixed by the sender streaming work
-(`US-024`) once measured against real QR byte-mode capacity. Per-frame protocol
-overhead is variable and degree-dependent (4 bytes per combined index in the
-codec's native layout), not a fixed reserve.
+as an index *set* (`ix`).
+
+The concrete wire layout remains _(provisional)_ but was fixed by the sender
+streaming work (`US-024`) against measured QR byte-mode capacity. The measured
+layout drops the codec's native per-block `k` and block checksum (redundant
+with the header's `sym` and the per-frame `c`), packs the frame type and
+protocol version into a single byte, encodes each `ix` entry as a 16-bit
+integer (bounded by `sym`'s `[1, 65535]` range), and omits any length prefix
+on the trailing symbol bytes `d` (always exactly `symSz` bytes). This lands a
+degree-1 (systematic) data frame within each provisional preset's raw QR
+capacity with an exact per-frame margin of 16 bytes; higher-degree repair
+symbols consume 2 further bytes per combined index and may not fit the
+tightest presets, in which case that individual symbol is skipped (the
+fountain stream is endless, so no single symbol is required). Per-frame
+protocol overhead is therefore *variable and degree-dependent*, not a fixed
+reserve.
 ====
 
 === Error Handling & Recovery Hints

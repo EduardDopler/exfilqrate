@@ -112,11 +112,16 @@ manually; any deviation from a preset becomes `Custom`.
 | barcodeFormat | enum {QR, JAB} | QR is the only enabled format in v1; JAB is
   visible but disabled.
 | frameRate | number (fps) | Basic manual setting.
-| eccLevel | enum | QR error-correction level. Advanced setting.
-| densityLevel | enum \| number | Symbol or density level. Advanced setting.
+| eccLevel | enum | QR error-correction level. Advanced setting. With
+  densityLevel, must be able to carry at least a minimal header frame, else the
+  change is rejected (`ERR_DENSITY_TOO_LOW`; see VR-25).
+| densityLevel | enum \| number | Symbol or density level. Advanced setting. See
+  eccLevel note.
 | headerRepeatInterval | integer | Frames between repeated headers. Advanced.
 | redundancyTarget | number | Coding overhead or redundancy target. Advanced.
-| chunkSize | integer (bytes) | Source-symbol or chunk size. Advanced.
+| chunkSize | integer (bytes) | Source-symbol or chunk size. Advanced. The value
+  actually used is clamped down to what a data frame can hold at the chosen
+  density/ECC, so a mismatch never blocks streaming (see VR-25).
 |===
 
 === Header
