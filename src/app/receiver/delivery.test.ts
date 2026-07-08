@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   decodeVerifiedText,
   suggestedFileName,
+  supportsImageCopy,
   TEXT_DOWNLOAD_FILE_NAME,
 } from "./delivery";
 
@@ -50,5 +51,32 @@ describe("suggestedFileName", () => {
 
   it("falls back to a generic name when no original file name is available", () => {
     expect(suggestedFileName(undefined)).toBe("download");
+  });
+});
+
+// US-039: Deliver a verified image.
+describe("supportsImageCopy", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns true when both ClipboardItem and navigator.clipboard.write exist", () => {
+    vi.stubGlobal("ClipboardItem", class {});
+    vi.stubGlobal("navigator", { clipboard: { write: vi.fn() } });
+
+    expect(supportsImageCopy()).toBe(true);
+  });
+
+  it("returns false when ClipboardItem is unavailable", () => {
+    vi.stubGlobal("navigator", { clipboard: { write: vi.fn() } });
+
+    expect(supportsImageCopy()).toBe(false);
+  });
+
+  it("returns false when navigator.clipboard.write is unavailable", () => {
+    vi.stubGlobal("ClipboardItem", class {});
+    vi.stubGlobal("navigator", {});
+
+    expect(supportsImageCopy()).toBe(false);
   });
 });

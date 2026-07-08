@@ -105,3 +105,28 @@ No further EPIC-06 ticket is eligible this run. Epic itself stays
 `in-progress` (do NOT mark done) — three children remain blocked outside
 this epic.
 
+## Progress note (2026-07-08, resumed)
+
+Resumed on `epic/06-receiver-experience` (merged `main` first to pick up
+EPIC-07's `done` US-042, plus US-057/US-058 landed directly on `main`).
+**Completed and set to `in-review`, one commit each:** US-038 (Deliver
+verified text), US-040 (Deliver a verified file), US-039 (Deliver a verified
+image) — done in that order since US-039 depends on US-040.
+
+All three share a new `src/app/receiver/delivery.ts` (pure logic:
+`decodeVerifiedText`, `suggestedFileName` with SI-3's dash-sanitization,
+`supportsImageCopy`) and `src/app/receiver/ui/delivery-panel.ts`
+(presentation, gated strictly on `TransferVerification` reporting
+`"verified"` — never before). `isImageMimeType` (built for US-028's sender
+thumbnail) was moved from `sender/payload.ts` into the mode-agnostic
+`core/io/index.ts` so the receiver could reuse it for US-039's image
+detection, a small justified refactor with no behavior change (verified by
+the full suite staying green before any new US-039 code was added).
+
+**Every EPIC-06 child story (US-030 through US-040) is now `done` or
+`in-review`** — no ticket in this epic remains `todo` or blocked. This epic
+is functionally complete; leaving `Status: in-progress` rather than `done`
+per this project's convention (only mark an epic `done` once told all
+reviews passed). 282 unit tests + `tsc --noEmit` + prettier + 45 e2e tests
+all green on `epic/06-receiver-experience` as of this note.
+

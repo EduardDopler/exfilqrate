@@ -6,10 +6,12 @@
 // displayable/deliverable content lives in `../delivery.ts`; this module is
 // presentation only. @see US-038
 
+import { isImageMimeType } from "../../core/io";
 import type { TransferCollection } from "../collection";
 import {
   decodeVerifiedText,
   suggestedFileName,
+  supportsImageCopy,
   TEXT_DOWNLOAD_FILE_NAME,
 } from "../delivery";
 import type { TransferVerification } from "../verification";
@@ -43,27 +45,30 @@ export function renderDelivery(
   textBox.readOnly = true;
   textBox.hidden = true;
 
+  const imagePreview = document.createElement("img");
+  imagePreview.className = "delivery__image-preview";
+  imagePreview.alt = "Verified image preview";
+  imagePreview.hidden = true;
+
   const copyButton = document.createElement("button");
   copyButton.type = "button";
   copyButton.textContent = "Copy";
   copyButton.hidden = true;
   let copyFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
-  copyButton.addEventListener("click", () => {
-    void navigator.clipboard?.writeText(textBox.value).then(() => {
-      copyButton.textContent = "Copied";
-      clearTimeout(copyFeedbackTimer);
-      copyFeedbackTimer = setTimeout(() => {
-        copyButton.textContent = "Copy";
-      }, COPY_FEEDBACK_MS);
-    });
-  });
+  const flashCopied = (): void => {
+    copyButton.textContent = "Copied";
+    clearTimeout(copyFeedbackTimer);
+    copyFeedbackTimer = setTimeout(() => {
+      copyButton.textContent = "Copy";
+    }, COPY_FEEDBACK_MS);
+  };
 
   const saveButton = document.createElement("button");
   saveButton.type = "button";
   saveButton.textContent = "Save / Download";
   saveButton.hidden = true;
 
-  container.append(textBox, copyButton, saveButton);
+  container.append(textBox, imagePreview, copyButton, saveButton);
 
   const render = (): void => {
     const verificationState = verification.getState();
@@ -81,22 +86,53 @@ export function renderDelivery(
       const text = decodeVerifiedText(collectionState.payload);
       textBox.value = text;
       textBox.hidden = false;
+      imagePreview.hidden = true;
       copyButton.hidden = false;
+      copyButton.onclick = () => {
+        void navigator.clipboard?.writeText(text).then(flashCopied);
+      };
       saveButton.hidden = false;
       saveButton.onclick = () =>
         downloadBlob(
           new Blob([text], { type: "text/plain" }),
           TEXT_DOWNLOAD_FILE_NAME,
         );
+      return;
+    }
+
+    textBox.hidden = true;
+    saveButton.hidden = false;
+    const fileName = suggestedFileName(header.n);
+    const mimeType = header.m ?? DEFAULT_FILE_MIME_TYPE;
+    const payload = collectionState.payload;
+    const blob = new Blob([payload.slice()], { type: mimeType });
+    saveButton.onclick = () => downloadBlob(blob, fileName);
+
+    // Verified image preview and Copy, offered only for image payloads and
+    // only once verified — never while a transfer is still in progress
+    // (US-039's "no preview before verification"; enforced structurally
+    // since this whole branch only runs when `verified` is true).
+    if (isImageMimeType(header.m ?? null)) {
+      const url = URL.createObjectURL(blob);
+      imagePreview.addEventListener("load", () => URL.revokeObjectURL(url), {
+        once: true,
+      });
+      imagePreview.src = url;
+      imagePreview.hidden = false;
+
+      if (supportsImageCopy()) {
+        copyButton.hidden = false;
+        copyButton.onclick = () => {
+          void navigator.clipboard
+            ?.write([new ClipboardItem({ [mimeType]: blob })])
+            .then(flashCopied);
+        };
+      } else {
+        copyButton.hidden = true;
+      }
     } else {
-      textBox.hidden = true;
+      imagePreview.hidden = true;
       copyButton.hidden = true;
-      saveButton.hidden = false;
-      const fileName = suggestedFileName(header.n);
-      const mimeType = header.m ?? DEFAULT_FILE_MIME_TYPE;
-      const payload = collectionState.payload;
-      saveButton.onclick = () =>
-        downloadBlob(new Blob([payload.slice()], { type: mimeType }), fileName);
     }
   };
 

@@ -37,6 +37,22 @@ export function suggestedFileName(originalName: string | undefined): string {
 }
 
 /**
+ * Whether the browser supports copying an image to the clipboard
+ * (`ClipboardItem` plus `navigator.clipboard.write`), so a verified image's
+ * Copy button is offered only "where the browser supports it" (US-039's
+ * Gherkin). References the globals directly, following the same pattern as
+ * `core/pwa`/`core/media` (stubbable in tests via `vi.stubGlobal`). @see
+ * US-039
+ */
+export function supportsImageCopy(): boolean {
+  return (
+    typeof ClipboardItem !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.clipboard?.write === "function"
+  );
+}
+
+/**
  * Decodes a verified text payload's reconstructed bytes as UTF-8, for
  * read-only display, Copy, and Save/Download. Uses the platform
  * `TextDecoder` with no normalization or line-ending conversion, so the
