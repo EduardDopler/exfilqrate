@@ -1,5 +1,7 @@
 # US-021: Review the payload before sending
 
+**Status:** in-review
+
 **Labels:** `user-story`, `epic: sender`, `priority: must`, `area: ui`
 **Epic:** EPIC-05
 **Depends on:** US-019, US-020, US-041, US-011
@@ -43,3 +45,55 @@ Feature: Payload review
 
 - PRD: _Sender Payload Review_.
 - Use Cases: UC-01, UC-02.
+
+## Analysis (2026-07-08 07:20)
+
+**Approach:** Introduce a small `sender/review.ts` controller (same
+factory/`getState`/`subscribe` shape as `core/state`'s `createAppState()` and
+`sender/settings.ts`'s `createSenderSettings()`) that assembles the preflight
+snapshot: the payload itself, a fresh transfer ID (`generateTransferId`,
+US-044), the compiled `PROTOCOL_VERSION` (US-015), and a `hashStatus` union
+(`{state:"computing"}` → `{state:"ready", hash}`) that resolves once
+`hashPayload` (US-041) finishes. A pure presentation module
+`sender/ui/review-panel.ts` renders that controller's state into a `<dl>`
+inside a `role="region" aria-label="Payload review"` container and subscribes
+to re-render when the hash resolves. `sender/ui/screen.ts` now shows the
+review after a successful `readPayload()` instead of the old one-line
+"Payload ready (N bytes)" status, replacing/clearing it back out on
+`ERR_EMPTY_PAYLOAD`.
+
+**Affected files:** new `src/app/sender/review.ts` +
+`review.test.ts`; new `src/app/sender/ui/review-panel.ts`; edited
+`src/app/sender/ui/screen.ts` (wires the review in on successful payload
+read) and `src/app/sender/index.ts` (barrel export); edited
+`e2e/sender-text-payload.spec.ts` and `e2e/sender-file-payload.spec.ts` (their
+"payload accepted" assertion now reads the review region instead of the
+removed inline status text); new `e2e/sender-payload-review.spec.ts` covering
+this ticket's three Gherkin scenarios directly.
+
+**TDD school:** Chicago (state-based). `review.ts`'s controller is exercised
+via real collaborators — real `hashPayload` (already unit-tested against known
+digests in US-041) and real `generateTransferId` (already unit-tested for
+range/uniqueness in US-044) — asserting the resulting snapshot's shape and
+that the hash eventually resolves, rather than mocking those collaborators.
+This matches the established pattern for every other factory-style
+controller in this codebase (`core/state`, `core/pwa`, `sender/settings`).
+
+**Edge cases from the Gherkin:** file payloads with no MIME type/name (already
+modeled as `null` by US-020) render as literal "unknown" rather than a blank
+field, so the review never silently omits a row. The SHA-256 field shows an
+interim "Computing…" state before the digest resolves, since hashing a large
+file is not instantaneous and the review must render immediately per PRD's
+sequencing (preflight shown *before* transmission starts, not blocked on the
+hash).
+
+**Explicitly out of scope for this ticket:** the image thumbnail preview
+(US-028, a separate story that also depends on US-021) and any elaboration of
+the flashing note's wording for bystanders (US-029, also depends on US-021) —
+this ticket's flashing note is the minimal text the Gherkin requires ("a note
+warns that rapid flashing may occur during transmission").
+
+**Open questions:** none — the ticket's AC and the PRD's "Sender Payload
+Review" section agree on the field set, and the existing `Payload`/`review`
+types already carry every value needed.
+
