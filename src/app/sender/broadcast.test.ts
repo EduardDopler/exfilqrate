@@ -151,3 +151,55 @@ describe("serialized data frames against real preset QR capacity", () => {
     },
   );
 });
+
+describe("mismatched manual density/chunk size settings", () => {
+  // Reproduces a reported bug: choosing Manual settings, lowering the
+  // density level (QR version) in Advanced without also lowering the chunk
+  // size left over from the previous preset (Balanced's 699 bytes) made
+  // every data frame too big for the new, lower-capacity QR version. Every
+  // data frame silently failed to encode and was skipped, leaving only the
+  // (byte-for-byte identical) header frame to redraw on every repeat — which
+  // looks like a single static QR code, not a changing stream.
+  const mismatched: SenderSettingsParameters = {
+    ...PRESET_PARAMETERS.Balanced,
+    densityLevel: 18, // lowered manually; chunkSize (699) is unchanged
+  };
+
+  it("clamps the header's declared symbol size to what the chosen density/ECC can hold", () => {
+    const stream = createFrameStream({
+      payload: createTextPayload("ABC"),
+      settings: mismatched,
+      transferId: 1,
+      hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    });
+
+    const header = stream.next().value;
+    expect(header?.t).toBe("H");
+    if (header?.t !== "H") return;
+
+    expect(header.symSz).toBeLessThan(mismatched.chunkSize);
+    expect(header.symSz).toBeGreaterThan(0);
+  });
+
+  it("yields data frames that actually fit the chosen density/ECC level, so the stream is not silently all-header", () => {
+    const stream = createFrameStream({
+      payload: createTextPayload("ABC"),
+      settings: mismatched,
+      transferId: 1,
+      hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    });
+    stream.next(); // header
+
+    const dataFrame = stream.next().value;
+    expect(dataFrame?.t).toBe("D");
+    if (dataFrame?.t !== "D") return;
+
+    const bytes = serializeDataFrame(dataFrame);
+    expect(() =>
+      createQrCode([{ mode: "byte", data: bytes }], {
+        version: mismatched.densityLevel,
+        errorCorrectionLevel: mismatched.eccLevel,
+      }),
+    ).not.toThrow();
+  });
+});
