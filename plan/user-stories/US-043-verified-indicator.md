@@ -1,6 +1,6 @@
 # US-043: Show a Verified indicator with hash details
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: integrity`, `priority: should`, `area: ui`
 **Epic:** EPIC-07

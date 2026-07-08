@@ -1,6 +1,6 @@
 # US-042: Verify the reconstructed payload hash
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: integrity`, `priority: must`, `area: core`
 **Epic:** EPIC-07

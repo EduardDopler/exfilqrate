@@ -1,6 +1,6 @@
 # EPIC-07: Integrity & Verification
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `epic`, `epic: integrity`, `priority: must`
 
@@ -57,6 +57,6 @@ bytes and compares it to the header hash, reporting `VERIFIED` or
 `ERR_HASH_MISMATCH`. `verification-panel.ts` shows "Verified" (not the hash)
 with a `<details>` disclosure revealing the full hash and a copy button.
 
-Every ticket is `in-review`, pending explicit review approval before being
-marked `done` and the epic itself closed out.
+Every ticket is `done` — the user reviewed and approved this epic branch on
+2026-07-08.
 
