@@ -144,6 +144,36 @@ describe("createTransferCollection", () => {
     }
   });
 
+  it("reports progress via getProgress, reaching fraction 1 once complete", () => {
+    const payload = new TextEncoder().encode("hello receiver progress test");
+    const symbolSize = 16;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+
+    const collection = createTransferCollection();
+    expect(collection.getProgress()).toEqual({ fraction: 0, origins: [] });
+
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 5,
+        sz: payload.length,
+        sym: k,
+        symSz: symbolSize,
+      }),
+    );
+    expect(collection.getProgress().fraction).toBe(0);
+
+    let seq = 0;
+    for (let i = 0; i < k; i++) {
+      const symbol = symbols.next().value!;
+      collection.feedFrame(
+        sealedDataFrameBytes(5, seq++, symbol.indices, symbol.data),
+      );
+    }
+
+    expect(collection.getProgress().fraction).toBe(1);
+  });
+
   it("notifies subscribers on both the collecting and complete transitions", () => {
     const payload = new TextEncoder().encode("hi");
     const symbolSize = 16;

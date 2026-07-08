@@ -15,7 +15,9 @@ import {
 } from "../../core/media";
 import type { AppState } from "../../core/state";
 import { createTransferCollection } from "../collection";
+import { createProgressEstimator } from "../progress";
 import { renderTransferDetection } from "./detection-panel";
+import { renderProgress } from "./progress-panel";
 
 /** How often the video feed is scanned for a barcode, in milliseconds. */
 const SCAN_INTERVAL_MS = 200;
@@ -52,7 +54,14 @@ export function renderReceiverScreen(
   const collection = createTransferCollection();
   renderTransferDetection(detectionContainer, collection);
 
-  container.append(status, video, detectionContainer);
+  const progressContainer = document.createElement("div");
+  progressContainer.hidden = true;
+  renderProgress(progressContainer, collection, createProgressEstimator());
+  collection.subscribe((state) => {
+    progressContainer.hidden = state.status === "waiting";
+  });
+
+  container.append(status, video, detectionContainer, progressContainer);
 
   let cameraRequested = false;
 

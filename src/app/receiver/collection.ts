@@ -14,6 +14,7 @@ import {
   buildSymbolFromFrame,
   createFountainDecoder,
   type FountainDecoder,
+  type ProgressSnapshot,
 } from "../core/codec/erasure";
 import {
   decodeFrame,
@@ -39,11 +40,16 @@ export type TransferCollectionListener = (
 export interface TransferCollection {
   getState(): TransferCollectionState;
   subscribe(listener: TransferCollectionListener): () => void;
+  /** Reports current decoding progress (US-018, US-033); `{fraction: 0,
+   * origins: []}` before collection has started. */
+  getProgress(): ProgressSnapshot;
   /**
    * Feeds one decoded barcode's raw bytes (already reversed from the QR
    * optical transport encoding). Header frames are handled via the internal
    * `TransferDetection`; data frames are only ever collected once a header
    * has been detected, and only when they belong to the detected transfer.
+   * Notifies subscribers on every accepted data frame, not just on a state
+   * transition, so a progress bar can track incremental gains (US-033).
    * @see US-032
    */
   feedFrame(bytes: Uint8Array): void;
@@ -83,6 +89,9 @@ export function createTransferCollection(): TransferCollection {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    getProgress() {
+      return decoder?.progress() ?? { fraction: 0, origins: [] };
+    },
     feedFrame(bytes) {
       detection.feedFrame(bytes);
       if (state.status !== "collecting" || !decoder) {
@@ -117,8 +126,10 @@ export function createTransferCollection(): TransferCollection {
           header: state.header,
           payload: result.payload,
         };
-        notify();
       }
+      // Notify on every accepted symbol, not just on the completion
+      // transition, so a progress bar can track incremental gains (US-033).
+      notify();
     },
   };
 }
