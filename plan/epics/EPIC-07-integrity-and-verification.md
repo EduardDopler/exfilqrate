@@ -1,6 +1,6 @@
 # EPIC-07: Integrity & Verification
 
-**Status:** in-progress (blocked)
+**Status:** in-review
 
 **Labels:** `epic`, `epic: integrity`, `priority: must`
 
@@ -45,20 +45,18 @@ payload hash matches the header hash exactly.
 - arc42: `04_solution_strategy.adoc` (Integrity Criterion),
   `05_building_block_view.adoc` (Ingestion & Security).
 
-## Progress (2026-07-07)
+## Progress (2026-07-08)
 
-US-041 (Sender SHA-256) and US-044 (Transfer ID entropy) are `done` (review
-approved), committed on `epic/07-integrity-and-verification`. The remaining
-children are blocked outside this epic:
+All four child stories are complete: US-041 (Sender SHA-256) and US-044
+(Transfer ID entropy) landed 2026-07-07; US-042 (Receiver verification) and
+US-043 (Verified indicator) landed this run, once EPIC-06's US-031 (Transfer
+detection) unblocked them. `createTransferVerification()`
+(`src/app/receiver/verification.ts`) watches transfer collection and, once
+reconstruction completes, recomputes the SHA-256 over the reconstructed
+bytes and compares it to the header hash, reporting `VERIFIED` or
+`ERR_HASH_MISMATCH`. `verification-panel.ts` shows "Verified" (not the hash)
+with a `<details>` disclosure revealing the full hash and a copy button.
 
-- US-042 (Receiver verification) depends on `US-031` (Transfer detection,
-  EPIC-06), which is still `todo` and itself blocked on EPIC-05's broadcast
-  work — a genuine cross-epic block, not the same-branch `in-review`
-  eligibility nuance (US-031 lives on a different epic's branch, not this
-  one).
-- US-043 (Verified indicator) depends on US-042, so it is blocked
-  transitively.
-
-No further EPIC-07 ticket is eligible this run. Once EPIC-06's `US-031`
-lands, resume this branch and do US-042 next, then US-043.
+Every ticket is `in-review`, pending explicit review approval before being
+marked `done` and the epic itself closed out.
 
