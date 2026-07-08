@@ -5,6 +5,7 @@ import {
   createTextPayload,
   ERR_EMPTY_PAYLOAD,
   EmptyPayloadError,
+  isImageMimeType,
 } from "./payload";
 
 // US-019: Enter a text payload.
@@ -84,5 +85,26 @@ describe("createFilePayload", () => {
     } catch (error) {
       expect((error as EmptyPayloadError).code).toBe(ERR_EMPTY_PAYLOAD);
     }
+  });
+});
+
+// US-028: Preview an image thumbnail on preflight.
+describe("isImageMimeType", () => {
+  it.each(["image/png", "image/jpeg", "image/svg+xml", "image/webp"])(
+    "treats %s as an image",
+    (mimeType) => {
+      expect(isImageMimeType(mimeType)).toBe(true);
+    },
+  );
+
+  it.each(["text/plain", "application/pdf", "application/octet-stream"])(
+    "treats %s as not an image",
+    (mimeType) => {
+      expect(isImageMimeType(mimeType)).toBe(false);
+    },
+  );
+
+  it("treats a missing MIME type as not an image", () => {
+    expect(isImageMimeType(null)).toBe(false);
   });
 });

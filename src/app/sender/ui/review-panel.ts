@@ -1,9 +1,11 @@
 // Sender payload review presentation (see arc42 05_building_block_view.adoc —
 // Sender Experience). Renders the preflight review built by `../review.ts`:
-// payload-type-specific details, SHA-256 status, transfer ID, protocol
-// version, and the flashing safety note. Logic lives in `../review.ts`; this
-// module is presentation only. @see US-021
+// payload-type-specific details, an image thumbnail when applicable
+// (US-028), SHA-256 status, transfer ID, protocol version, and the flashing
+// safety note. Logic lives in `../review.ts`; this module is presentation
+// only. @see US-021
 
+import { isImageMimeType } from "../payload";
 import type { PayloadReviewController } from "../review";
 
 /**
@@ -18,6 +20,11 @@ export function renderPayloadReview(
   container.replaceChildren();
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Payload review");
+
+  const { payload } = review.getState();
+  if (payload.type === "file" && isImageMimeType(payload.mimeType)) {
+    container.append(renderThumbnail(payload.bytes, payload.mimeType));
+  }
 
   const fields = document.createElement("dl");
   fields.className = "payload-review__fields";
@@ -54,6 +61,31 @@ export function renderPayloadReview(
   flashingNote.textContent =
     "Warning: rapid flashing may occur during transmission.";
   container.append(flashingNote);
+}
+
+/**
+ * Builds an `<img>` thumbnail from the selected image file's exact bytes, via
+ * a short-lived object URL that is revoked as soon as the image has loaded
+ * (the bytes are already decoded into the image by then, so the URL is no
+ * longer needed). @see US-028
+ */
+function renderThumbnail(
+  bytes: Uint8Array,
+  mimeType: string | null,
+): HTMLImageElement {
+  const thumbnail = document.createElement("img");
+  thumbnail.className = "payload-review__thumbnail";
+  thumbnail.alt = "Preview of the selected image";
+
+  const url = URL.createObjectURL(
+    new Blob([bytes.slice()], { type: mimeType ?? undefined }),
+  );
+  thumbnail.addEventListener("load", () => URL.revokeObjectURL(url), {
+    once: true,
+  });
+  thumbnail.src = url;
+
+  return thumbnail;
 }
 
 function addField(list: HTMLDListElement, term: string, value: string): void {
