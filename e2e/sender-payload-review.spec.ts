@@ -50,6 +50,8 @@ test.describe("Payload review", () => {
     await expect(review).toContainText(/Protocol version\d+/);
   });
 
+  // Also satisfies US-029 (Warn about rapid flashing), which asks for the
+  // identical note; no separate implementation was needed.
   test("shows a flashing warning note before transmission", async ({
     page,
   }) => {
