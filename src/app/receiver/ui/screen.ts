@@ -17,12 +17,14 @@ import type { AppState } from "../../core/state";
 import { createTransferCollection } from "../collection";
 import { createAimingGuidance } from "../aiming";
 import { createProgressEstimator } from "../progress";
+import { createTransferVerification } from "../verification";
 import { renderAimingGuidance } from "./aiming-panel";
 import { renderConflictPrompt } from "./conflict-panel";
 import { renderTransferDetection } from "./detection-panel";
 import { renderPartialTextPreview } from "./partial-text-panel";
 import { renderProgress } from "./progress-panel";
 import { renderProgressGrid } from "./progress-grid";
+import { renderVerification } from "./verification-panel";
 
 /** How often the video feed is scanned for a barcode, in milliseconds. */
 const SCAN_INTERVAL_MS = 200;
@@ -75,6 +77,10 @@ export function renderReceiverScreen(
   const conflictContainer = document.createElement("div");
   renderConflictPrompt(conflictContainer, collection);
 
+  const verification = createTransferVerification(collection);
+  const verificationContainer = document.createElement("div");
+  renderVerification(verificationContainer, verification);
+
   const aimingGuidance = createAimingGuidance();
   const aimingContainer = document.createElement("div");
   renderAimingGuidance(aimingContainer, aimingGuidance, collection);
@@ -87,6 +93,7 @@ export function renderReceiverScreen(
     progressGridContainer,
     partialTextContainer,
     conflictContainer,
+    verificationContainer,
     aimingContainer,
   );
 
