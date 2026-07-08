@@ -2,6 +2,23 @@ import { expect, test } from "@playwright/test";
 
 // US-024: Broadcast the barcode stream.
 test.describe("Barcode broadcast", () => {
+  test("hides the barcode frame element until a transfer actually starts", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sender" }).click();
+
+    const frame = page.getByAltText("Barcode transmission in progress");
+    await expect(frame).toBeHidden();
+
+    await page.getByLabel("Text to send").fill("hello broadcast");
+    await page.getByRole("button", { name: "Start transfer" }).click();
+    await expect(frame).toBeVisible();
+
+    await page.getByRole("button", { name: "Stop transfer" }).click();
+    await expect(frame).toBeHidden();
+  });
+
   test("begins rendering QR frames as soon as the transfer starts", async ({
     page,
   }) => {

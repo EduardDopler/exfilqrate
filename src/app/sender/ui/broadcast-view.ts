@@ -34,6 +34,10 @@ export function createBroadcastView(): BroadcastView {
   const image = document.createElement("img");
   image.className = "broadcast-view__frame";
   image.alt = "Barcode transmission in progress";
+  // No frame exists yet before the first `start()`, so hide the element
+  // rather than show a broken-image icon (empty `src`) with its alt text
+  // visible while no transfer is running.
+  image.hidden = true;
   element.append(image);
 
   let streaming = false;
@@ -42,6 +46,7 @@ export function createBroadcastView(): BroadcastView {
 
   function stop(): void {
     streaming = false;
+    image.hidden = true;
     if (timerId !== undefined) {
       clearInterval(timerId);
       timerId = undefined;
@@ -53,6 +58,7 @@ export function createBroadcastView(): BroadcastView {
     generation += 1;
     const currentGeneration = generation;
     streaming = true;
+    image.hidden = false;
 
     const frames = createFrameStream(fields);
     const intervalMs = 1000 / fields.settings.frameRate;
