@@ -15,7 +15,9 @@ import {
 } from "../../core/media";
 import type { AppState } from "../../core/state";
 import { createTransferCollection } from "../collection";
+import { createAimingGuidance } from "../aiming";
 import { createProgressEstimator } from "../progress";
+import { renderAimingGuidance } from "./aiming-panel";
 import { renderConflictPrompt } from "./conflict-panel";
 import { renderTransferDetection } from "./detection-panel";
 import { renderProgress } from "./progress-panel";
@@ -69,6 +71,10 @@ export function renderReceiverScreen(
   const conflictContainer = document.createElement("div");
   renderConflictPrompt(conflictContainer, collection);
 
+  const aimingGuidance = createAimingGuidance();
+  const aimingContainer = document.createElement("div");
+  renderAimingGuidance(aimingContainer, aimingGuidance, collection);
+
   container.append(
     status,
     video,
@@ -76,6 +82,7 @@ export function renderReceiverScreen(
     progressContainer,
     progressGridContainer,
     conflictContainer,
+    aimingContainer,
   );
 
   let cameraRequested = false;
@@ -144,13 +151,14 @@ export function renderReceiverScreen(
           canvas: scanCanvas,
           returnDetailedScanResult: true,
         });
+        aimingGuidance.recordScanAttempt(true);
         const bytes = decodeQrFrame(result.data);
         if (bytes) {
           collection.feedFrame(bytes);
         }
       } catch {
-        // No barcode found in this frame — the common case while aiming;
-        // nothing to report, just try again on the next tick.
+        // No barcode found in this frame — the common case while aiming.
+        aimingGuidance.recordScanAttempt(false);
       } finally {
         scanning = false;
       }
