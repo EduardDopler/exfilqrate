@@ -71,7 +71,6 @@ class Frame <<Abstract>> {
 }
 
 class DataFrame {
-  + sourceIndices : integer[]
   + encodedSymbol : binary
 }
 

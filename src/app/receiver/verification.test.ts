@@ -42,11 +42,10 @@ function sealedHeaderBytes(fields: {
 function sealedDataFrameBytes(
   id: number,
   seq: number,
-  ix: readonly number[],
   d: Uint8Array,
 ): Uint8Array {
   return serializeDataFrame(
-    sealFrame(buildDataFrame({ v: PROTOCOL_VERSION, id, seq, ix: [...ix], d })),
+    sealFrame(buildDataFrame({ v: PROTOCOL_VERSION, id, seq, d })),
   );
 }
 
@@ -76,9 +75,7 @@ async function collectFullTransfer(
   let guard = 0;
   while (collection.getState().status !== "complete" && guard < 10_000) {
     const symbol = symbols.next().value!;
-    collection.feedFrame(
-      sealedDataFrameBytes(11, seq++, symbol.indices, symbol.data),
-    );
+    collection.feedFrame(sealedDataFrameBytes(11, seq++, symbol.data));
     guard++;
   }
 

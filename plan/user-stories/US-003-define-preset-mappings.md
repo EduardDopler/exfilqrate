@@ -102,16 +102,21 @@ NOTE: The chunk sizes below were revised for `US-031` against *optical*
 capacity — the raw QR byte-mode capacity reduced by the ~33% Base64 transport
 encoding the receiver's camera-scanning library requires (see
 `system-use-cases.adoc`, the note after the Data Frame Schema), then minus the
-16-byte degree-1 frame envelope. The earlier draft sized them against raw
+13-byte frame envelope. The earlier draft sized them against raw
 capacity, which overstated real per-frame throughput by ~25%. Optical capacity
 is `floor(rawCapacity / 4) * 3`.
 
-| Preset | QR version | ECC level | Raw byte capacity | Optical capacity (after Base64) | Chunk size (optical − 16 B envelope) | Frame rate | Header interval | Redundancy target |
+> **Updated by US-058.** The per-frame envelope was originally 16 bytes and
+> included a 3-byte source-symbol index (`ix`). US-058 removed `ix` from the
+> wire (indices are derived from `seq`), shrinking the envelope to 13 bytes and
+> raising every chunk size by 3 bytes.
+
+| Preset | QR version | ECC level | Raw byte capacity | Optical capacity (after Base64) | Chunk size (optical − 13 B envelope) | Frame rate | Header interval | Redundancy target |
 |---|---|---|---|---|---|---|---|---|
-| Reliable | 15 | H (~30%) | 220 B | 165 B | 149 B | 2 fps | every 5 data frames | ~50% repair symbols |
-| Balanced | 25 | Q (~25%) | 715 B | 534 B | 518 B | 5 fps | every 10 data frames | ~25% repair symbols |
-| Fast | 30 | L (~7%) | 1,732 B | 1,299 B | 1,283 B | 10 fps | every 20 data frames | ~15% repair symbols |
-| Maximum | 40 | L (~7%) | 2,953 B | 2,214 B | 2,198 B | 15 fps | every 30 data frames | ~10% repair symbols |
+| Reliable | 15 | H (~30%) | 220 B | 165 B | 152 B | 2 fps | every 5 data frames | ~50% repair symbols |
+| Balanced | 25 | Q (~25%) | 715 B | 534 B | 521 B | 5 fps | every 10 data frames | ~25% repair symbols |
+| Fast | 30 | L (~7%) | 1,732 B | 1,299 B | 1,286 B | 10 fps | every 20 data frames | ~15% repair symbols |
+| Maximum | 40 | L (~7%) | 2,953 B | 2,214 B | 2,201 B | 15 fps | every 30 data frames | ~10% repair symbols |
 
 Whether the ~33% Base64 cost is worth keeping (it buys the native
 `BarcodeDetector` fast decode path; the alternative is raw-byte decoding that

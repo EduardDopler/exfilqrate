@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { create as createQrCode } from "qrcode";
 import { bytesToBase64 } from "../core/codec/qr";
+import { symbolIndicesForSequence } from "../core/codec/erasure";
 import { serializeDataFrame, verifyFrameChecksum } from "../core/protocol";
 import { createTextPayload } from "./payload";
 import {
@@ -73,7 +74,7 @@ describe("createFrameStream", () => {
     if (frame?.t === "D") {
       expect(frame.id).toBe(fields.transferId);
       expect(verifyFrameChecksum(frame)).toBe(true);
-      expect(frame.ix.length).toBeGreaterThan(0);
+      expect(frame.seq).toBe(0);
       expect(frame.d.length).toBeGreaterThan(0);
     }
   });
@@ -90,7 +91,7 @@ describe("createFrameStream", () => {
         frame = stream.next().value; // skip an interleaved header repeat
       }
       if (frame?.t === "D") {
-        sourceIndices.push(...frame.ix);
+        sourceIndices.push(...symbolIndicesForSequence(frame.seq, k));
       }
     }
 
@@ -126,9 +127,11 @@ describe("createFrameStream", () => {
 describe("serialized data frames against real preset QR capacity", () => {
   // Regression guard for the capacity bug found while implementing US-024
   // (and re-derived against optical capacity for US-031): every preset's
-  // derived chunk size (US-057) is sized so a degree-1 data frame, *after
-  // Base64 transport encoding* (US-031), still fits its QR code. This
-  // renders the frame the exact way `renderQrFrame` does — Base64 the
+  // derived chunk size (US-057) is sized so a data frame, *after Base64
+  // transport encoding* (US-031), still fits its QR code. Since US-058 the
+  // source-symbol index set is no longer carried per frame, so every data
+  // frame — systematic or repair — is the same size and fits identically.
+  // This renders the frame the exact way `renderQrFrame` does — Base64 the
   // serialized bytes, then a byte-mode segment — so if either the wire
   // layout or the transport encoding grows, the first data frame of every
   // transfer would silently fail to fit and be skipped forever.
@@ -160,6 +163,49 @@ describe("serialized data frames against real preset QR capacity", () => {
           errorCorrectionLevel: preset.eccLevel,
         }),
       ).not.toThrow();
+    },
+  );
+
+  // The exact regression US-058 fixes: before it, a high-degree repair symbol
+  // grew the frame past QR capacity and was silently skipped, stalling the
+  // stream a few seconds in. A payload spanning many source symbols forces
+  // the repair phase to draw genuinely high-degree symbols; every such frame
+  // must still fit its preset's QR code.
+  it.each(Object.entries(PRESET_PARAMETERS))(
+    "fits Base64-encoded repair-phase data frames at %s's declared density and ECC level",
+    (_name, preset) => {
+      const presetChunkSize = deriveChunkSize(
+        preset.densityLevel,
+        preset.eccLevel,
+      );
+      // Enough source symbols that repair symbols combine many indices.
+      const stream = createFrameStream({
+        payload: createTextPayload("y".repeat(presetChunkSize * 50)),
+        settings: preset,
+        transferId: 1,
+        hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      });
+      stream.next(); // header
+
+      let repairFramesChecked = 0;
+      let pulls = 0;
+      while (repairFramesChecked < 20 && pulls < 5000) {
+        pulls++;
+        const frame = stream.next().value;
+        if (frame?.t !== "D") continue;
+        const transportBytes = new TextEncoder().encode(
+          bytesToBase64(serializeDataFrame(frame)),
+        );
+        expect(() =>
+          createQrCode([{ mode: "byte", data: transportBytes }], {
+            version: preset.densityLevel,
+            errorCorrectionLevel: preset.eccLevel,
+          }),
+        ).not.toThrow();
+        repairFramesChecked++;
+      }
+
+      expect(repairFramesChecked).toBe(20);
     },
   );
 });

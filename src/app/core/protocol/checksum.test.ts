@@ -23,7 +23,6 @@ function validData() {
     v: 1,
     id: 42,
     seq: 1,
-    ix: [2],
     d: new Uint8Array([1, 2, 3, 4]),
   });
 }
@@ -90,7 +89,7 @@ describe("processFrame", () => {
 
   it("silently discards a corrupted frame without throwing", () => {
     const sealed = sealFrame(validData());
-    const corrupted = { ...sealed, ix: [...sealed.ix, 99] };
+    const corrupted = { ...sealed, d: new Uint8Array([9, 9, 9, 9]) };
 
     const result = processFrame(corrupted);
 

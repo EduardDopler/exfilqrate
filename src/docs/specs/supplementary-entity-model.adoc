@@ -31,8 +31,9 @@ persisted, and only within the limits stated below.
 * *Frame* — one on-screen barcode, either a header frame or a data frame.
 * *Symbol* — a unit produced by the erasure-coding layer: a source symbol carries
   original payload data; a repair symbol carries a linear combination of several
-  source symbols. Each symbol names the set of source-symbol indices it combines
-  (degree 1 for a direct source symbol, higher for a repair symbol).
+  source symbols. Each symbol combines a set of source-symbol indices (degree 1
+  for a direct source symbol, higher for a repair symbol); that set is derived
+  from the data frame's sequence number rather than transmitted (US-058).
 * *Sender settings* — the barcode configuration chosen from a preset or set
   manually.
 * *Receive session* — the receiver-side state of collecting, reconstructing, and
@@ -176,7 +177,7 @@ Carries one or more encoded symbols.
 |===
 | Attribute | Type | Notes
 
-| sourceIndices | integer[] | The set of one or more source-symbol indices this symbol combines (degree 1 for a direct source symbol, higher for a repair symbol).
+| sourceIndices | integer[] | The set of one or more source-symbol indices this symbol combines (degree 1 for a direct source symbol, higher for a repair symbol). Derived from the frame's `seq` and the header's `sym` (US-058), not carried in the frame.
 | encodedSymbol | binary | The encoded symbol payload.
 |===
 

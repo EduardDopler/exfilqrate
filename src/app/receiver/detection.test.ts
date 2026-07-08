@@ -108,7 +108,6 @@ describe("createTransferDetection", () => {
         v: PROTOCOL_VERSION,
         id: 42,
         seq: 0,
-        ix: [0],
         d: new Uint8Array([1, 2, 3]),
       }),
     );

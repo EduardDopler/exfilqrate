@@ -164,12 +164,14 @@ applies, and the failure behavior when the invariant is violated.
   not an independent setting (US-057): it is derived directly from
   density/ECC as the largest size a data frame can hold, so a data-frame
   mismatch cannot occur by construction — only the header-size check below
-  is still an active rejection.
+  is still an active rejection. Since US-058 a data frame is a constant size
+  regardless of the symbol's degree (the source-index set is derived from
+  `seq`, not transmitted), so every symbol the encoder produces fits.
 * *Applies at*: Sender settings (manual/advanced); broadcast frame sizing.
 * *On violation*: A density/ECC combination too small for a header is rejected
   with `ERR_DENSITY_TOO_LOW`, leaving the prior setting in place.
 * *Sources*: UC-01, UC-02; ADR 9 (preset capacities); US-023, US-024, US-031,
-  US-057.
+  US-057, US-058.
 
 === Progress and Estimates
 

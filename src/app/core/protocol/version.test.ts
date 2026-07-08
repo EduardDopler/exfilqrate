@@ -49,7 +49,6 @@ describe("isProtocolVersionCompatible", () => {
       v: PROTOCOL_VERSION,
       id: 1,
       seq: 0,
-      ix: [0],
       d: new Uint8Array([1]),
     });
 
@@ -72,7 +71,6 @@ describe("isProtocolVersionCompatible", () => {
       v: 2,
       id: 1,
       seq: 0,
-      ix: [0],
       d: new Uint8Array([1]),
     });
 

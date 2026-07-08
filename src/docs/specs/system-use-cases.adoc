@@ -273,7 +273,6 @@ Data frames contain the actual erasure-coded payload blocks.
   "v": 1,
   "id": 4294967295,
   "seq": 152,
-  "ix": [3, 17, 42],
   "d": "SGVsbG8gV29ybGQ=",
   "c": 12345678
 }
@@ -301,12 +300,7 @@ Data frames contain the actual erasure-coded payload blocks.
 | `seq`
 | Frame Sequence Number
 | Integer
-| Output counter, range `[0, 2147483647]`
-
-| `ix`
-| Encoded Symbol Source Indices
-| Integer array
-| The set of one or more source-symbol indices this encoded symbol combines (degree ≥ 1). A degree-1 symbol is a direct source symbol; a higher degree is a repair symbol combining several source symbols. Each index in `[0, sym - 1]` (`sym` is the header's total source-symbol count). _(Serialization provisional; see note below.)_
+| Output counter, range `[0, 2147483647]`. Also the seed from which both sender and receiver derive this encoded symbol's source-symbol index set (see note below), so the index set need not be transmitted.
 
 | `d`
 | Encoded Symbol Data
@@ -321,27 +315,36 @@ Data frames contain the actual erasure-coded payload blocks.
 
 [NOTE]
 ====
-Earlier drafts modeled the symbol identifier as a single "seed/index" scalar,
-assuming a seed-derived index set. The adopted fountain codec (ADR 5,
-`luby-transform`) instead transmits the *explicit* set of source-symbol indices
-per symbol, because its repair phase uses non-seeded randomness that a receiver
-cannot reproduce from a seed alone. The field set above is therefore normative
-as an index *set* (`ix`).
+**Source-symbol indices are derived from `seq`, not transmitted (`US-058`).**
+The encoded symbol's source-symbol index set (its degree-1 source index, or
+the several indices a repair symbol combines) is reconstructed on both sides
+from `seq` together with the header's `sym` (total source-symbol count): for
+`seq < sym` the frame carries source slice `seq` directly (systematic); for
+`seq >= sym` a small deterministic PRNG seeded solely from `seq` draws a degree
+from the Ideal Soliton Distribution and that many distinct indices. Because the
+sender and receiver run the identical seeded generator, no index set need be on
+the wire.
 
-The concrete wire layout remains _(provisional)_ but was fixed by the sender
-streaming work (`US-024`) against measured QR byte-mode capacity. The measured
-layout drops the codec's native per-block `k` and block checksum (redundant
-with the header's `sym` and the per-frame `c`), packs the frame type and
-protocol version into a single byte, encodes each `ix` entry as a 16-bit
-integer (bounded by `sym`'s `[1, 65535]` range), and omits any length prefix
-on the trailing symbol bytes `d` (always exactly `symSz` bytes). This lands a
-degree-1 (systematic) data frame within each provisional preset's raw QR
-capacity with an exact per-frame margin of 16 bytes; higher-degree repair
-symbols consume 2 further bytes per combined index and may not fit the
-tightest presets, in which case that individual symbol is skipped (the
-fountain stream is endless, so no single symbol is required). Per-frame
-protocol overhead is therefore *variable and degree-dependent*, not a fixed
-reserve.
+This is the seed-derived model earlier drafts specified. It was briefly
+abandoned when an explicit index set (`ix`) was transmitted instead, on the
+assumption that the adopted fountain codec (ADR 5, `luby-transform`) could not
+be reproduced from a seed because its repair phase uses non-seeded randomness.
+That assumption was too strong: the library's `createBlock(indices)` is a pure
+XOR that takes an explicit index set and never draws randomness itself, so the
+sender supplies indices from its own seeded generator and the receiver
+reproduces them from the same seed. The explicit `ix` field made each frame's
+size grow with the symbol's degree; since the Ideal Soliton Distribution makes
+degree-2 the most common repair degree (and higher degrees common), nearly
+every repair frame overflowed the tightest presets' capacity and was skipped,
+stalling the stream. Deriving indices from `seq` makes every data frame a
+constant, minimal size regardless of degree.
+
+The concrete wire layout remains _(provisional)_. The measured layout drops the
+codec's native per-block `k` and block checksum (redundant with the header's
+`sym` and the per-frame `c`), packs the frame type and protocol version into a
+single byte, and omits any length prefix on the trailing symbol bytes `d`
+(always exactly `symSz` bytes). Per-frame protocol overhead is therefore fixed
+and independent of the symbol's degree.
 ====
 
 [NOTE]

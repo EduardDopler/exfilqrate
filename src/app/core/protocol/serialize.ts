@@ -5,19 +5,22 @@
 // change once QR byte-mode capacity is exercised for real (EPIC-05/06).
 //
 // US-024 tightened this layout after measuring it against the presets'
-// actual QR byte-mode capacity (US-003): every preset's `chunkSize` leaves
-// only a 16-byte margin over its data-frame payload for the rest of the
-// frame, once a single source-symbol index is included. To fit that margin:
+// actual QR byte-mode capacity (US-003). US-058 then removed the per-frame
+// source-symbol index set entirely: the encoded symbol's indices are derived
+// deterministically from `seq` (and the active header's `sym`) by
+// `symbolIndicesForSequence`, so nothing about them is transmitted. This makes
+// every data frame a constant, minimal size regardless of the symbol's degree
+// (an earlier explicit `ix` array grew the frame by 2 bytes per combined index
+// and overflowed tight presets during the repair phase — see US-058). To keep
+// frames compact:
 // - The frame type and protocol version share one byte (`t` in the top bit,
 //   `v` in the low 7 bits) rather than a byte each. This provisionally caps
 //   the wire `v` at 0-127; the schema itself is unbounded, but a version
 //   this small is expected for the foreseeable future.
-// - A source-symbol index (`ix` entries) is a uint16, not a uint32: the
-//   header's own `sym` (total source symbols) field is documented as
-//   `[1, 65535]`, so no index can exceed that range either.
 // - The encoded symbol bytes (`d`) carry no length prefix: `d` is always the
-//   frame's last field and is always exactly the active header's `symSz`
-//   bytes long (the erasure codec never compresses), so a receiver already
+//   frame's last field before the trailing checksum and is always exactly the
+//   active header's `symSz` bytes long (the erasure codec never compresses),
+//   so a receiver already knows how many bytes to read.
 //
 // US-031 fixed a bug found while building the receiver's decode path: the
 // checksum field (`c`) must carry its real value on the wire so a receiver
@@ -28,7 +31,6 @@
 // functions always hard-coding zero regardless of the real value. Bytes are
 // parsed back with `deserializeHeaderFrame`/`deserializeDataFrame`/
 // `decodeFrame`, the inverse of the two serialize functions below.
-//   knows how many trailing bytes to read without an extra field.
 import type { EccLevel, HeaderFrame, PayloadType } from "./header-frame";
 import type { DataFrame } from "./data-frame";
 
@@ -136,21 +138,16 @@ export function minimumHeaderFrameSize(): number {
   return cachedMinimumHeaderFrameSize;
 }
 
-/** Encodes a data frame to bytes, with the checksum field always encoded as
- * zero (the checksum is computed over the frame with `c` zeroed). The index
- * set (`ix`) is written as a uint8 count followed by that many uint16
- * indices — variable-length, since a repair symbol's degree (and so its
- * index count) varies (SI-1's note on degree-dependent overhead). @see
- * US-013, US-024 */
+/** Encodes a data frame to bytes. The encoded symbol's source-symbol index
+ * set is not written — it is derived from `seq` and the header's `sym` on
+ * both sides (US-058) — so a data frame is a constant size for a fixed
+ * `symSz`. The checksum is encoded as-is (US-031); `computeChecksum` zeroes
+ * its own copy of `c` before hashing. @see US-013, US-058 */
 export function serializeDataFrame(frame: DataFrame): Uint8Array {
   const writer = new ByteWriter();
   writeTypeAndVersion(writer, "D", frame.v);
   writer.writeUint32(frame.id);
   writer.writeUint32(frame.seq);
-  writer.writeUint8(frame.ix.length);
-  for (const index of frame.ix) {
-    writer.writeUint16(index);
-  }
   writer.writeBytes(frame.d);
   writer.writeUint32(frame.c);
   return writer.toUint8Array();
@@ -264,9 +261,11 @@ export function deserializeHeaderFrame(
  * Parses a data frame from its wire bytes (the inverse of
  * `serializeDataFrame`). The encoded symbol `d` carries no length prefix
  * (it is always the frame's last field before the trailing checksum), so
- * this reads the index set from the front and takes everything remaining,
- * minus the final 4 checksum bytes, as `d`. Returns `undefined` for
- * anything that cannot be a well-formed data frame. @see US-031
+ * after the fixed `id`/`seq` header this takes everything remaining, minus
+ * the final 4 checksum bytes, as `d`. The source-symbol index set is not on
+ * the wire — it is derived from `seq`/`sym` later (US-058). Returns
+ * `undefined` for anything that cannot be a well-formed data frame.
+ * @see US-031, US-058
  */
 export function deserializeDataFrame(bytes: Uint8Array): DataFrame | undefined {
   if (peekFrameType(bytes) !== "D") {
@@ -278,14 +277,9 @@ export function deserializeDataFrame(bytes: Uint8Array): DataFrame | undefined {
     const v = typeAndVersion & 0x7f;
     const id = reader.readUint32();
     const seq = reader.readUint32();
-    const ixCount = reader.readUint8();
-    const ix: number[] = [];
-    for (let i = 0; i < ixCount; i++) {
-      ix.push(reader.readUint16());
-    }
 
     const remaining = reader.readRemaining();
-    if (remaining.length < 4 || ix.length === 0) {
+    if (remaining.length < 4) {
       return undefined;
     }
     const d = remaining.slice(0, remaining.length - 4);
@@ -300,7 +294,7 @@ export function deserializeDataFrame(bytes: Uint8Array): DataFrame | undefined {
         (checksumBytes[3] as number)) >>>
       0;
 
-    return { t: "D", v, id, seq, ix, d, c };
+    return { t: "D", v, id, seq, d, c };
   } catch {
     return undefined;
   }

@@ -79,6 +79,7 @@ absent). Within a priority, order follows dependencies — build top-down.
 | US-054 | [Recorded video fixtures](user-stories/US-054-recorded-video-fixtures.md) | 10 | US-031, US-036, US-042 |
 | US-055 | [Manual smoke checklist](user-stories/US-055-manual-smoke-checklist.md) | 10 | US-024, US-038, US-040 |
 | US-029 | [Flashing warning](user-stories/US-029-flashing-warning.md) | 05 | US-021 |
+| US-058 | [Seed-derived symbol indices](user-stories/US-058-seed-derived-symbol-indices.md) | 03 | US-012, US-016, US-017, US-024, US-032 |
 
 ### Should (valuable, deferrable within v1)
 

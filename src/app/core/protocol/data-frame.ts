@@ -5,12 +5,12 @@
 // readability and asks the real wire format to favor compact binary framing,
 // so the in-memory representation already carries bytes directly.
 //
-// `ix` is the *explicit set* of source-symbol indices this block combines,
-// not a single "seed/index" scalar: the adopted fountain codec
-// (`luby-transform`, ADR 5) uses non-seeded randomness for its repair phase,
-// which a receiver cannot reproduce from a seed alone, so the sender must
-// transmit the actual index set (SI-1's note). Wired from the fountain
-// codec's `EncodedSymbol.indices` by US-024.
+// The encoded symbol's source-symbol index set is NOT carried in the frame:
+// it is derived deterministically from `seq` and the active header's `sym`
+// (total source symbols) by `symbolIndicesForSequence` (US-058), so every
+// data frame is a constant, minimal size regardless of the symbol's degree.
+// (Earlier revisions transmitted an explicit `ix` array, which made frame
+// size grow with degree and overflowed tight presets — see US-058.)
 
 /** A data (symbol) frame: carries one erasure-coded payload block plus the
  * identifiers the fountain decoder needs to place or combine it. */
@@ -21,12 +21,9 @@ export interface DataFrame {
   readonly v: number;
   /** Transfer identifier; must match the active header frame's `id`. */
   readonly id: number;
-  /** Output frame sequence number. */
+  /** Output frame sequence number. Also the seed the sender and receiver both
+   * use to derive this symbol's source-symbol index set (US-058). */
   readonly seq: number;
-  /** Set of source-symbol indices this encoded symbol combines (degree ≥ 1).
-   * A single-element array is a direct source symbol; more elements mark a
-   * repair symbol. */
-  readonly ix: readonly number[];
   /** Encoded symbol payload bytes. */
   readonly d: Uint8Array;
   /** Unsigned 32-bit CRC-32 checksum, computed with this field zeroed. */
@@ -54,14 +51,6 @@ function isInteger(value: unknown): value is number {
 
 function isIntegerInRange(value: unknown, min: number, max: number): boolean {
   return isInteger(value) && value >= min && value <= max;
-}
-
-function isValidIndexSet(value: unknown): value is readonly number[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((entry) => isIntegerInRange(entry, 0, 4294967295))
-  );
 }
 
 /** Validates a decoded, untrusted candidate against the data frame schema.
@@ -98,11 +87,6 @@ export function validateDataFrame(
   }
   if (!isIntegerInRange(frame.seq, 0, 2147483647)) {
     errors.push('sequence number "seq" must be an integer in [0, 2147483647]');
-  }
-  if (!isValidIndexSet(frame.ix)) {
-    errors.push(
-      'source-symbol indices "ix" must be a non-empty array of unsigned 32-bit integers',
-    );
   }
   if (!(frame.d instanceof Uint8Array) || frame.d.length === 0) {
     errors.push('symbol data "d" must be a non-empty byte array');

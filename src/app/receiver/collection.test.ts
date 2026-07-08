@@ -39,11 +39,10 @@ function sealedHeaderBytes(fields: {
 function sealedDataFrameBytes(
   id: number,
   seq: number,
-  ix: readonly number[],
   d: Uint8Array,
 ): Uint8Array {
   return serializeDataFrame(
-    sealFrame(buildDataFrame({ v: PROTOCOL_VERSION, id, seq, ix: [...ix], d })),
+    sealFrame(buildDataFrame({ v: PROTOCOL_VERSION, id, seq, d })),
   );
 }
 
@@ -89,9 +88,7 @@ describe("createTransferCollection", () => {
     let seq = 0;
     for (let i = 0; i < k; i++) {
       const symbol = symbols.next().value!;
-      collection.feedFrame(
-        sealedDataFrameBytes(7, seq++, symbol.indices, symbol.data),
-      );
+      collection.feedFrame(sealedDataFrameBytes(7, seq++, symbol.data));
     }
 
     const state = collection.getState();
@@ -127,13 +124,15 @@ describe("createTransferCollection", () => {
       }),
     );
 
-    let seq = 0;
+    // Continue the sequence numbering from where the skipped systematic
+    // phase left off: the receiver derives each symbol's index set from its
+    // sequence number (US-058), so the fed `seq` must match the encoder's
+    // real stream position, not restart at zero.
+    let seq = k;
     let guard = 0;
     while (collection.getState().status !== "complete" && guard < 10_000) {
       const symbol = symbols.next().value!;
-      collection.feedFrame(
-        sealedDataFrameBytes(3, seq++, symbol.indices, symbol.data),
-      );
+      collection.feedFrame(sealedDataFrameBytes(3, seq++, symbol.data));
       guard++;
     }
 
@@ -166,9 +165,7 @@ describe("createTransferCollection", () => {
     let seq = 0;
     for (let i = 0; i < k; i++) {
       const symbol = symbols.next().value!;
-      collection.feedFrame(
-        sealedDataFrameBytes(5, seq++, symbol.indices, symbol.data),
-      );
+      collection.feedFrame(sealedDataFrameBytes(5, seq++, symbol.data));
     }
 
     expect(collection.getProgress().fraction).toBe(1);
@@ -202,7 +199,7 @@ describe("createTransferCollection", () => {
     expect(collection.getPartialText()).toBe("");
 
     const first = symbols.next().value!; // index 0: the "A" run
-    collection.feedFrame(sealedDataFrameBytes(4, 0, first.indices, first.data));
+    collection.feedFrame(sealedDataFrameBytes(4, 0, first.data));
 
     const preview = collection.getPartialText();
     expect(preview?.startsWith("A".repeat(16))).toBe(true);
@@ -227,9 +224,7 @@ describe("createTransferCollection", () => {
     let seq = 0;
     for (let i = 0; i < k; i++) {
       const symbol = symbols.next().value!;
-      collection.feedFrame(
-        sealedDataFrameBytes(6, seq++, symbol.indices, symbol.data),
-      );
+      collection.feedFrame(sealedDataFrameBytes(6, seq++, symbol.data));
     }
 
     expect(collection.getPartialText()).toBe("hello receiver progress test");
@@ -253,9 +248,7 @@ describe("createTransferCollection", () => {
       }),
     );
     const source = symbols.next().value!;
-    collection.feedFrame(
-      sealedDataFrameBytes(9, 0, source.indices, source.data),
-    );
+    collection.feedFrame(sealedDataFrameBytes(9, 0, source.data));
 
     expect(seen).toEqual(["collecting", "complete"]);
   });
@@ -275,9 +268,7 @@ describe("createTransferCollection", () => {
       }),
     );
     const source = symbols.next().value!;
-    collection.feedFrame(
-      sealedDataFrameBytes(999, 0, source.indices, source.data),
-    );
+    collection.feedFrame(sealedDataFrameBytes(999, 0, source.data));
 
     expect(collection.getState().status).toBe("collecting");
   });
@@ -290,9 +281,7 @@ describe("createTransferCollection", () => {
     const collection = createTransferCollection();
 
     expect(() =>
-      collection.feedFrame(
-        sealedDataFrameBytes(1, 0, source.indices, source.data),
-      ),
+      collection.feedFrame(sealedDataFrameBytes(1, 0, source.data)),
     ).not.toThrow();
     expect(collection.getState()).toEqual({ status: "waiting" });
   });
@@ -395,7 +384,7 @@ describe("createTransferCollection competing-transfer conflict", () => {
     );
     // Collect one symbol before the conflict appears.
     const first = symbols.next().value!;
-    collection.feedFrame(sealedDataFrameBytes(1, 0, first.indices, first.data));
+    collection.feedFrame(sealedDataFrameBytes(1, 0, first.data));
     const progressBeforeConflict = collection.getProgress().fraction;
     expect(progressBeforeConflict).toBeGreaterThan(0);
 
@@ -420,9 +409,7 @@ describe("createTransferCollection competing-transfer conflict", () => {
     let seq = 1;
     for (let i = 1; i < k; i++) {
       const symbol = symbols.next().value!;
-      collection.feedFrame(
-        sealedDataFrameBytes(1, seq++, symbol.indices, symbol.data),
-      );
+      collection.feedFrame(sealedDataFrameBytes(1, seq++, symbol.data));
     }
     const finalState = collection.getState();
     expect(finalState.status).toBe("complete");

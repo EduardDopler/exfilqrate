@@ -43,6 +43,8 @@ joiner can read and that rejects corrupted frames early.
 - US-013 Compute and verify per-frame CRC-32 checksums
 - US-014 Interleave repeated header frames
 - US-015 Carry and validate the integer protocol version
+- US-058 Seed-derived symbol indices (constant-size data frames) — post-completion
+  follow-up; supersedes US-012's `ix` field
 
 ## References
 

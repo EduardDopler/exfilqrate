@@ -6,12 +6,74 @@ import {
   buildSymbolFromFrame,
   createFountainDecoder,
   encode,
+  symbolIndicesForSequence,
   type EncodedSymbol,
 } from "./index";
 
 function bytesOf(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
+
+// US-058: the source-symbol index set is derived from the sequence number
+// rather than transmitted per frame, so sender and receiver must agree on it
+// from `seq` and `k` alone.
+describe("symbolIndicesForSequence", () => {
+  it("maps the systematic phase to the single source index seq", () => {
+    const k = 6;
+    for (let seq = 0; seq < k; seq++) {
+      expect(symbolIndicesForSequence(seq, k)).toEqual([seq]);
+    }
+  });
+
+  it("is deterministic for a given seq and k", () => {
+    const k = 20;
+    for (const seq of [0, 5, 19, 20, 100, 9999]) {
+      expect(symbolIndicesForSequence(seq, k)).toEqual(
+        symbolIndicesForSequence(seq, k),
+      );
+    }
+  });
+
+  it("draws repair symbols with distinct indices in range and degree >= 1", () => {
+    const k = 25;
+    for (let seq = k; seq < k + 500; seq++) {
+      const indices = symbolIndicesForSequence(seq, k);
+      expect(indices.length).toBeGreaterThanOrEqual(1);
+      expect(indices.length).toBeLessThanOrEqual(k);
+      expect(new Set(indices).size).toBe(indices.length);
+      for (const index of indices) {
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(index).toBeLessThan(k);
+      }
+    }
+  });
+
+  it("actually produces higher-degree repair symbols (the Soliton tail)", () => {
+    const k = 40;
+    let sawDegreeAtLeastTwo = false;
+    for (let seq = k; seq < k + 200; seq++) {
+      if (symbolIndicesForSequence(seq, k).length >= 2) {
+        sawDegreeAtLeastTwo = true;
+        break;
+      }
+    }
+    expect(sawDegreeAtLeastTwo).toBe(true);
+  });
+
+  it("matches the index set the encoder used for each yielded symbol", () => {
+    const payload = bytesOf(
+      "a payload long enough to span many source symbols and repair draws",
+    );
+    const symbolSize = 4;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+
+    for (let seq = 0; seq < k + 100; seq++) {
+      const symbol = symbols.next().value!;
+      expect(symbol.indices).toEqual(symbolIndicesForSequence(seq, k));
+    }
+  });
+});
 
 describe("encode", () => {
   it("produces K systematic source symbols first, in order, one per slice", () => {

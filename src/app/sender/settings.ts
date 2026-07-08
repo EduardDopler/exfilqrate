@@ -52,8 +52,8 @@ export interface SenderSettings extends SenderSettingsParameters {
  *
  * No `chunkSize` field here (US-057) — it is derived from `densityLevel`/
  * `eccLevel` by `deriveChunkSize`, so a preset's declared density/ECC always
- * yields exactly the numbers this table used to hard-code (Reliable 149,
- * Balanced 518, Fast 1283, Maximum 2198): the largest source-symbol size a
+ * yields exactly the numbers this table used to hard-code (Reliable 152,
+ * Balanced 521, Fast 1286, Maximum 2201): the largest source-symbol size a
  * degree-1 (systematic) data frame can carry at that density/ECC, measured
  * against the QR code's *optical* capacity — the raw byte-mode capacity
  * reduced by the ~33% Base64 transport encoding the receiver's
@@ -149,10 +149,11 @@ function canCarryHeader(densityLevel: number, eccLevel: EccLevel): boolean {
 
 let dataFrameOverheadCache: number | undefined;
 
-/** Byte length of a minimal (degree-1, empty-payload) serialized data frame
- * — every real data frame's fixed envelope (type/version byte, transfer ID,
- * sequence, one source index, per-frame checksum). Memoized since it never
- * changes at runtime. @see US-057 */
+/** Byte length of a serialized data frame's fixed envelope (type/version
+ * byte, transfer ID, sequence, per-frame checksum) with an empty payload.
+ * Constant for every frame since US-058 removed the per-frame source-symbol
+ * index set (the envelope no longer varies with the symbol's degree).
+ * Memoized since it never changes at runtime. @see US-057, US-058 */
 function dataFrameOverhead(): number {
   if (dataFrameOverheadCache === undefined) {
     dataFrameOverheadCache = serializeDataFrame(
@@ -160,7 +161,6 @@ function dataFrameOverhead(): number {
         v: PROTOCOL_VERSION,
         id: 1,
         seq: 0,
-        ix: [0],
         d: new Uint8Array(0),
       }),
     ).length;
@@ -170,10 +170,12 @@ function dataFrameOverhead(): number {
 
 /**
  * Derives the fountain source-symbol (chunk) size from `densityLevel`/
- * `eccLevel`: the largest size a degree-1 data frame can carry at that
- * density/ECC, measured against the real *optical* QR capacity (not the raw
- * byte-mode capacity — frame bytes must survive a Base64 transport round
- * trip through the receiver's camera-scanning library, US-031).
+ * `eccLevel`: the largest payload a data frame can carry at that density/ECC,
+ * measured against the real *optical* QR capacity (not the raw byte-mode
+ * capacity — frame bytes must survive a Base64 transport round trip through
+ * the receiver's camera-scanning library, US-031). Since US-058 the data
+ * frame is a constant size regardless of the symbol's degree, so this single
+ * "fill the code" value fits every symbol the encoder produces.
  *
  * Chunk size is deliberately NOT an independent setting (US-057): for a
  * fixed density/ECC, under-filling a QR code buys no extra reliability

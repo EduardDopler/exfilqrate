@@ -138,8 +138,10 @@ interface EncodedSymbol {
    * The set of one or more source-symbol indices this symbol combines
    * (degree >= 1). A degree-1 symbol is a direct source symbol; a higher
    * degree is a repair symbol. Each index in [0, totalSourceSymbols - 1].
-   * A seed-based codec would carry a seed that expands to this same set;
-   * the adopted luby-transform codec transmits the indices explicitly.
+   * These are NOT transmitted per frame: both sender and receiver derive
+   * them deterministically from the data frame's `seq` and the header's
+   * `sym` (US-058), so a data frame stays a constant size regardless of the
+   * symbol's degree.
    */
   sourceIndices: number[];
   /** The encoded symbol payload bytes. */

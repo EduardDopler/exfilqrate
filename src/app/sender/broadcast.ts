@@ -80,7 +80,6 @@ export function* createFrameStream(
         v: PROTOCOL_VERSION,
         id: transferId,
         seq: sequence++,
-        ix: symbol.indices,
         d: symbol.data,
       }),
     );

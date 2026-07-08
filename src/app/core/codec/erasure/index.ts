@@ -45,26 +45,133 @@ import {
 export type EncodedSymbol = EncodedBlock;
 
 /**
+ * A small deterministic PRNG (mulberry32): single uint32 state, no
+ * dependencies, and bit-identical across JavaScript engines. It replaces
+ * `luby-transform`'s own `Math.random()`-based degree/index selection so the
+ * sender and receiver can reproduce the exact same encoding from a shared
+ * seed rather than transmitting the index set per frame (US-058). @see US-058
+ */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The cumulative Ideal Soliton Distribution for a given `k`, memoized. The
+ * distribution is `ρ(1) = 1/k` and `ρ(d) = 1/(d(d-1))` for `d ≥ 2` — the same
+ * distribution `luby-transform`'s `getRandomDegree` uses, but precomputed once
+ * per `k` and reused. The library rebuilds this O(k) array on *every* draw;
+ * since the sender draws forever and the receiver draws per received frame,
+ * memoizing it matters for large `k` (a multi-MB payload at a tight preset has
+ * `k` in the thousands). @see US-058
+ */
+const cumulativeSolitonByK = new Map<number, readonly number[]>();
+
+function cumulativeSoliton(k: number): readonly number[] {
+  const cached = cumulativeSolitonByK.get(k);
+  if (cached) {
+    return cached;
+  }
+  const cumulative: number[] = new Array<number>(k);
+  let running = 0;
+  for (let d = 1; d <= k; d++) {
+    running += d === 1 ? 1 / k : 1 / (d * (d - 1));
+    cumulative[d - 1] = running;
+  }
+  cumulativeSolitonByK.set(k, cumulative);
+  return cumulative;
+}
+
+/** Draws a degree in `[1, k]` from the Ideal Soliton Distribution using `rng`
+ * (a value in `[0, 1)`), via binary search over the cumulative distribution.
+ * Mirrors `luby-transform`'s `getRandomDegree` shape. @see US-058 */
+function solitonDegree(k: number, rng: () => number): number {
+  const cumulative = cumulativeSoliton(k);
+  const target = rng();
+  let low = 0;
+  let high = k - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (target < (cumulative[mid] as number)) {
+      high = mid;
+    } else {
+      low = mid + 1;
+    }
+  }
+  return low + 1;
+}
+
+/** Draws `degree` distinct indices in `[0, k)` using `rng`, via rejection
+ * sampling — the same approach as `luby-transform`'s `getRandomIndices`, but
+ * seeded. Degrees average ~ln(k), so collisions are rare and this stays cheap.
+ * @see US-058 */
+function distinctIndices(
+  k: number,
+  degree: number,
+  rng: () => number,
+): number[] {
+  const indices = new Set<number>();
+  while (indices.size < degree) {
+    indices.add(Math.floor(rng() * k));
+  }
+  return [...indices];
+}
+
+/**
+ * Derives the source-symbol index set for the data frame at sequence number
+ * `seq`, given `k` total source symbols. This is the single source of truth
+ * both the sender's `encode` and the receiver's reconstruction use, so they
+ * can never disagree without transmitting the index set per frame (US-058):
+ *
+ * - `seq < k` is the **systematic** phase: the frame carries source slice
+ *   `seq` directly (degree 1). This preserves the "source symbols first, in
+ *   order" behavior a late joiner and the partial-text preview (US-035) rely
+ *   on.
+ * - `seq >= k` is the **repair** phase: a PRNG seeded solely from `seq` (all
+ *   the receiver has, besides `k`) draws a degree from the Ideal Soliton
+ *   Distribution and that many distinct indices.
+ *
+ * @see US-058
+ */
+export function symbolIndicesForSequence(seq: number, k: number): number[] {
+  if (seq < k) {
+    return [seq];
+  }
+  const rng = mulberry32(seq);
+  const degree = solitonDegree(k, rng);
+  return distinctIndices(k, degree, rng);
+}
+
+/**
  * Encodes `payload` into an endless stream of fountain symbols.
  *
- * Yields the `k = ceil(payload.length / symbolSize)` systematic source
- * symbols first, one per slice in order, then yields randomized repair
- * symbols forever. Compression is intentionally disabled: this module's
- * scope is the codec only, so each source symbol's byte length stays exactly
- * `symbolSize` (a preset's fountain chunk size, ADR 5), which downstream
- * sender-side chunk planning depends on.
+ * The `N`-th yielded symbol (0-based) carries the index set
+ * `symbolIndicesForSequence(N, k)`: the first `k = ceil(payload.length /
+ * symbolSize)` symbols are the systematic source slices in order, then repair
+ * symbols forever. The index set is derived deterministically from the
+ * sequence number rather than the library's non-seeded `fountain()`, so a
+ * receiver reproduces the same sets from `seq` alone and no index set need be
+ * transmitted (US-058). `createBlock(indices)` is a pure XOR of the selected
+ * slices, so the produced symbols decode identically. Compression is disabled
+ * so each source symbol's byte length stays exactly `symbolSize` (a preset's
+ * fountain chunk size, ADR 5), which downstream sender-side chunk planning
+ * depends on.
  *
- * @see US-016
+ * @see US-016, US-058
  */
 export function* encode(
   payload: Uint8Array,
   symbolSize: number,
 ): Generator<EncodedSymbol> {
   const encoder = createEncoder(payload, symbolSize, false);
-  for (let index = 0; index < encoder.k; index++) {
-    yield encoder.createBlock([index]);
+  for (let seq = 0; ; seq++) {
+    yield encoder.createBlock(symbolIndicesForSequence(seq, encoder.k));
   }
-  yield* encoder.fountain();
 }
 
 /** Outcome of feeding one symbol to a fountain decoder. `complete` is `true`

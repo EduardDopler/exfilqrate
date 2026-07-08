@@ -84,7 +84,6 @@ describe("serializeDataFrame", () => {
         v: 1,
         id: 42,
         seq: 1,
-        ix: [2],
         d: new Uint8Array([1, 2, 3]),
       }),
       c: 999,
@@ -100,7 +99,6 @@ describe("serializeDataFrame", () => {
       v: 1,
       id: 42,
       seq: 1,
-      ix: [2],
       d: new Uint8Array([1, 2, 3]),
     });
     const changed = { ...base, d: new Uint8Array([1, 2, 4]) };
@@ -109,18 +107,18 @@ describe("serializeDataFrame", () => {
   });
 });
 
-describe("serializeDataFrame ix (source-index set)", () => {
-  it("produces different bytes when the index set changes", () => {
-    const base = buildDataFrame({
-      v: 1,
-      id: 42,
-      seq: 1,
-      ix: [2],
-      d: new Uint8Array([1, 2, 3]),
-    });
-    const changed = { ...base, ix: [2, 5, 9] };
+// US-058: with the source-symbol index set derived from `seq` rather than
+// transmitted, a data frame is a constant size for a fixed payload length,
+// regardless of the encoded symbol's degree.
+describe("serializeDataFrame constant size (US-058)", () => {
+  it("serializes to equal length for the same payload size at any sequence", () => {
+    const d = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    const lengths = [0, 1, 5, 152, 9999].map(
+      (seq) =>
+        serializeDataFrame(buildDataFrame({ v: 1, id: 42, seq, d })).length,
+    );
 
-    expect(serializeDataFrame(changed)).not.toEqual(serializeDataFrame(base));
+    expect(new Set(lengths).size).toBe(1);
   });
 });
 
@@ -189,7 +187,6 @@ describe("deserializeHeaderFrame / deserializeDataFrame / decodeFrame", () => {
       v: 1,
       id: 42,
       seq: 3,
-      ix: [2, 5, 9],
       d: new Uint8Array([9, 8, 7, 6, 5]),
     }),
   );

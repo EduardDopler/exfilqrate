@@ -21,6 +21,7 @@
 import {
   buildSymbolFromFrame,
   createFountainDecoder,
+  symbolIndicesForSequence,
   type FountainDecoder,
   type ProgressSnapshot,
 } from "../core/codec/erasure";
@@ -194,8 +195,9 @@ export function createTransferCollection(): TransferCollection {
     }
 
     resetForeignTracking();
+    const indices = symbolIndicesForSequence(frame.seq, state.header.sym);
     const symbol = buildSymbolFromFrame(
-      frame.ix,
+      indices,
       frame.d,
       state.header.sym,
       state.header.sz,
