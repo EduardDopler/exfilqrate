@@ -1,6 +1,6 @@
 # US-058: Seed-derived symbol indices (constant-size data frames)
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: protocol`, `priority: must`, `area: core`
 **Epic:** EPIC-03
