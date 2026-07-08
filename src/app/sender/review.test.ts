@@ -50,6 +50,17 @@ describe("createPayloadReview", () => {
     expect(first).not.toBe(second);
   });
 
+  it("guarantees a different transfer ID from a given previous one on restart", () => {
+    // US-025: aborting and restarting must issue a genuinely distinct ID, not
+    // just a statistically-likely-different one.
+    const payload = createTextPayload("hello");
+    const first = createPayloadReview(payload).getState().transferId;
+
+    const second = createPayloadReview(payload, first).getState().transferId;
+
+    expect(second).not.toBe(first);
+  });
+
   it("carries file payload fields through to the review", async () => {
     const file = new File([new Uint8Array([1, 2, 3])], "notes.bin", {
       type: "application/octet-stream",

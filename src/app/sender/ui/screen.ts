@@ -17,8 +17,9 @@ import { renderSettingsPanel } from "./settings-panel";
  * current payload, surfaces `ERR_EMPTY_PAYLOAD` when nothing has been
  * entered, shows the preflight review (US-021), and once the payload's
  * SHA-256 is ready, begins streaming the interleaved barcode frames
- * (US-024). Pressing the control again while streaming stops the loop.
- * @see US-019
+ * (US-024). Pressing the control again while streaming stops (aborts) the
+ * loop; starting again afterwards always draws a new, distinct transfer ID
+ * (US-025). @see US-019
  */
 export function renderSenderScreen(container: HTMLElement): void {
   container.classList.add("sender-screen");
@@ -56,6 +57,11 @@ export function renderSenderScreen(container: HTMLElement): void {
   container.append(startButton, status, reviewContainer, broadcastView.element);
 
   let unsubscribeReview: (() => void) | undefined;
+  /** The most recently issued transfer ID, so a restart (US-025) is
+   * guaranteed to draw a genuinely distinct one rather than an
+   * overwhelmingly-likely-distinct one. `undefined` until a transfer has
+   * been reviewed at least once. */
+  let previousTransferId: number | undefined;
 
   function stopTransfer(): void {
     broadcastView.stop();
@@ -68,7 +74,8 @@ export function renderSenderScreen(container: HTMLElement): void {
       status.dataset["result"] = "ok";
       status.textContent = "";
 
-      const review = createPayloadReview(payload);
+      const review = createPayloadReview(payload, previousTransferId);
+      previousTransferId = review.getState().transferId;
       renderPayloadReview(reviewContainer, review);
 
       unsubscribeReview?.();

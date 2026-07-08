@@ -36,12 +36,19 @@ export interface PayloadReviewController {
 /**
  * Builds a payload review for `payload`: draws a fresh transfer ID
  * immediately (US-044) and starts hashing the payload in the background
- * (US-041), notifying subscribers once the digest resolves. @see US-021
+ * (US-041), notifying subscribers once the digest resolves. When
+ * `previousTransferId` is given (restarting after an abort, US-025), the new
+ * ID is guaranteed to differ from it — not just overwhelmingly likely to —
+ * so a receiver can reliably tell the restarted transfer apart from the one
+ * before it. @see US-021
  */
-export function createPayloadReview(payload: Payload): PayloadReviewController {
+export function createPayloadReview(
+  payload: Payload,
+  previousTransferId?: number,
+): PayloadReviewController {
   let state: PayloadReview = {
     payload,
-    transferId: generateTransferId(),
+    transferId: generateTransferId(previousTransferId),
     protocolVersion: PROTOCOL_VERSION,
     hashStatus: { state: "computing" },
   };
