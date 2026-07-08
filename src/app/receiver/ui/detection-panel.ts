@@ -2,19 +2,33 @@
 // Receiver Experience). Renders the detected header's metadata into a
 // `<dl>`, mirroring the sender's payload-review pattern. Shows nothing (a
 // waiting status line only) until a transfer is detected — there is no
-// accept step. Logic lives in `../detection.ts`; this module is
-// presentation only. @see US-031
+// accept step. Works against any header-carrying controller (`detection.ts`
+// or `collection.ts`, whose `"collecting"`/`"complete"` states both carry
+// the same header) — this module is presentation only. @see US-031, US-032
 
-import type { TransferDetection } from "../detection";
+import type { HeaderFrame } from "../../core/protocol";
+
+/** The minimal shape this panel needs: any status plus an optional header
+ * once detected. Both `TransferDetectionState` and `TransferCollectionState`
+ * satisfy this. @see US-031, US-032 */
+export interface HeaderCarryingSource {
+  getState(): { readonly status: string; readonly header?: HeaderFrame };
+  subscribe(
+    listener: (state: {
+      readonly status: string;
+      readonly header?: HeaderFrame;
+    }) => void,
+  ): () => void;
+}
 
 /**
  * Renders the transfer detection state into `container`, replacing any
- * prior content, and re-renders whenever the detector's state changes.
+ * prior content, and re-renders whenever the source's state changes.
  * @see US-031
  */
 export function renderTransferDetection(
   container: HTMLElement,
-  detection: TransferDetection,
+  source: HeaderCarryingSource,
 ): void {
   container.replaceChildren();
   container.setAttribute("role", "region");
@@ -32,8 +46,8 @@ export function renderTransferDetection(
   container.append(status, fields);
 
   const render = (): void => {
-    const state = detection.getState();
-    if (state.status === "waiting") {
+    const state = source.getState();
+    if (!state.header) {
       status.textContent =
         "Not detected yet. Aim the camera at the sender's screen.";
       fields.hidden = true;
@@ -57,7 +71,7 @@ export function renderTransferDetection(
   };
 
   render();
-  detection.subscribe(render);
+  source.subscribe(render);
 }
 
 function addField(list: HTMLDListElement, term: string, value: string): void {

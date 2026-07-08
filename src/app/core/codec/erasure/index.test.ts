@@ -2,7 +2,12 @@
 // @see US-017 — decode a payload from a resilient symbol pool.
 // @see US-018 — report codec progress for the progress grid.
 import { describe, expect, it } from "vitest";
-import { createFountainDecoder, encode, type EncodedSymbol } from "./index";
+import {
+  buildSymbolFromFrame,
+  createFountainDecoder,
+  encode,
+  type EncodedSymbol,
+} from "./index";
 
 function bytesOf(text: string): Uint8Array {
   return new TextEncoder().encode(text);
@@ -210,6 +215,71 @@ describe("createFountainDecoder", () => {
 
     const decoder = createFountainDecoder();
     const status = decoder.decodeSymbol(source);
+
+    if (!status.complete) throw new Error("expected decoding to complete");
+    expect(status.payload).toEqual(payload);
+  });
+});
+
+// US-032: a receiver reconstructs symbols from wire `DataFrame` fields
+// (`ix`/`d` plus the active header's `sym`/`sz`), which carry no genuine
+// per-block codec checksum — `buildSymbolFromFrame`'s fixed placeholder
+// must still let a decoder actually complete and reassemble correctly.
+describe("buildSymbolFromFrame", () => {
+  it("reconstructs the original payload from symbols rebuilt without a real per-block checksum", () => {
+    const payload = new TextEncoder().encode(
+      "a receiver only ever sees ix and d over the wire, never k/bytes/checksum",
+    );
+    const symbolSize = 7;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+    const sourceSymbols = Array.from(
+      { length: k },
+      () => symbols.next().value!,
+    );
+
+    const decoder = createFountainDecoder();
+    let status: ReturnType<
+      ReturnType<typeof createFountainDecoder>["decodeSymbol"]
+    > = { complete: false };
+    for (const symbol of sourceSymbols) {
+      const wireSymbol = buildSymbolFromFrame(
+        symbol.indices,
+        symbol.data,
+        k,
+        payload.length,
+      );
+      status = decoder.decodeSymbol(wireSymbol);
+    }
+
+    if (!status.complete) throw new Error("expected decoding to complete");
+    expect(status.payload).toEqual(payload);
+  });
+
+  it("still completes and reassembles correctly with repair (higher-degree) symbols rebuilt the same way", () => {
+    const payload = new TextEncoder().encode(
+      "repair symbols must also decode without a genuine per-block checksum",
+    );
+    const symbolSize = 5;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+
+    const decoder = createFountainDecoder();
+    let status: ReturnType<
+      ReturnType<typeof createFountainDecoder>["decodeSymbol"]
+    > = { complete: false };
+    let guard = 0;
+    while (!status.complete && guard < 10_000) {
+      const symbol = symbols.next().value!;
+      const wireSymbol = buildSymbolFromFrame(
+        symbol.indices,
+        symbol.data,
+        k,
+        payload.length,
+      );
+      status = decoder.decodeSymbol(wireSymbol);
+      guard++;
+    }
 
     if (!status.complete) throw new Error("expected decoding to complete");
     expect(status.payload).toEqual(payload);

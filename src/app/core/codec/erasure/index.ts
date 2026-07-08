@@ -4,10 +4,38 @@
 // Wraps `luby-transform` (US-001/ADR 5) behind Ubiquitous-Language-shaped
 // types so the rest of the codebase talks about "symbols", not the library's
 // own vocabulary.
+//
+// **Receiver-side finding (US-032):** `luby-transform`'s `EncodedBlock` type
+// carries `k`/`bytes`/`checksum` header fields the wire format (US-013,
+// US-024) deliberately omits per data frame — assumed "redundant with the
+// header's `sym`/`sz` and the per-frame `c`". `k`/`bytes` genuinely are
+// (they equal the active header's `sym`/`sz`), but `checksum`
+// (`crc32(originalPayload) ^ k`, computed once by the encoder) is *not*: the
+// library's own `LtDecoder.addBlock` throws if a fed block's `checksum`
+// doesn't match the first block's, and `getDecoded()` throws
+// `"Checksum mismatch"` unless the reassembled bytes' checksum matches it
+// exactly — a value only the sender (who holds the original payload) can
+// compute, and the algorithm to compute it isn't even exported by the
+// library. A receiver reconstructing `EncodedBlock`s from wire `DataFrame`s
+// has no way to supply a genuine one.
+//
+// Fix: `buildSymbolFromFrame` supplies a fixed placeholder `checksum` (only
+// used by the library for its own *inter-block* consistency check, which
+// trivially passes as long as every symbol of one transfer uses the same
+// value); `decodeSymbol` no longer calls the library's `getDecoded()`
+// (which would throw on that placeholder) and instead reassembles the
+// payload itself from the decoder's own public `decodedData`/`meta` state.
+// This applies to *every* caller, not just the receiver — it is safe for
+// the sender-side round-trip case too, since that path's real checksum
+// would have passed the library's gate anyway and reassembles to the exact
+// same bytes. The codec's own internal integrity check becomes fully
+// redundant with the receiver's application-level SHA-256 check (US-041,
+// US-042), which is the real guarantee against corruption.
 import {
   createDecoder,
   createEncoder,
   type EncodedBlock,
+  type LtDecoder,
 } from "luby-transform";
 
 /** A single systematic (source) or repair symbol produced by the fountain
@@ -95,12 +123,66 @@ export function createFountainDecoder(): FountainDecoder {
       if (!complete) {
         return { complete: false };
       }
-      return { complete: true, payload: decoder.getDecoded()! };
+      return { complete: true, payload: assemblePayload(decoder) };
     },
     progress(): ProgressSnapshot {
       const k = decoder.meta?.k ?? 0;
       const fraction = k === 0 ? 0 : decoder.decodedCount / k;
       return { fraction, origins: [...origins] };
     },
+  };
+}
+
+/**
+ * Reassembles the original payload from a decoder's own public state once
+ * every source index is solved, replicating `LtDecoder.getDecoded()`'s
+ * trailing-slice truncation logic without its checksum gate (see the module
+ * doc comment on why that gate cannot be satisfied by a receiver). Safe to
+ * call only once `decodedCount === meta.k`. @see US-032
+ */
+function assemblePayload(decoder: LtDecoder): Uint8Array {
+  const meta = decoder.meta;
+  const sliceSize = meta.data.length;
+  const payload = new Uint8Array(meta.bytes);
+
+  decoder.decodedData.forEach((slice, index) => {
+    if (!slice) {
+      return;
+    }
+    const start = index * sliceSize;
+    if (start + sliceSize > payload.length) {
+      for (let i = 0; i < payload.length - start; i++) {
+        payload[start + i] = slice[i] as number;
+      }
+    } else {
+      payload.set(slice, start);
+    }
+  });
+
+  return payload;
+}
+
+/**
+ * Builds an `EncodedSymbol` from a decoded data frame's fields, for feeding
+ * into `FountainDecoder.decodeSymbol` on the receiver side. The wire format
+ * (US-013/US-024) carries only `indices` (`ix`) and `data` (`d`) per frame;
+ * `totalSourceSymbols`/`totalPayloadBytes` come from the active header
+ * frame's already-validated `sym`/`sz` fields, not a per-block copy. The
+ * `checksum` is a fixed placeholder — see the module doc comment on why a
+ * receiver cannot supply the codec's own genuine one, and why that is safe.
+ * @see US-032
+ */
+export function buildSymbolFromFrame(
+  indices: readonly number[],
+  data: Uint8Array,
+  totalSourceSymbols: number,
+  totalPayloadBytes: number,
+): EncodedSymbol {
+  return {
+    k: totalSourceSymbols,
+    bytes: totalPayloadBytes,
+    checksum: 0,
+    indices: [...indices],
+    data,
   };
 }

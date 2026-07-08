@@ -2,9 +2,9 @@
 // Receiver Experience). Requests camera access as soon as Receiver mode is
 // active and either shows the live feed or the spec's recovery guidance.
 // Once granted, scans the video feed for compatible barcodes and feeds
-// decoded frames to the transfer detector. Logic lives in `../../core/media`
-// and `../detection.ts`; this module wires it to the DOM. @see US-030,
-// US-031
+// decoded frames to the transfer collector. Logic lives in
+// `../../core/media` and `../collection.ts`; this module wires it to the
+// DOM. @see US-030, US-031, US-032
 
 import QrScanner from "qr-scanner";
 import { decodeQrFrame } from "../../core/codec/qr";
@@ -14,7 +14,7 @@ import {
   requestCameraStream,
 } from "../../core/media";
 import type { AppState } from "../../core/state";
-import { createTransferDetection } from "../detection";
+import { createTransferCollection } from "../collection";
 import { renderTransferDetection } from "./detection-panel";
 
 /** How often the video feed is scanned for a barcode, in milliseconds. */
@@ -27,7 +27,7 @@ const SCAN_INTERVAL_MS = 200;
  * success the live feed is shown and scanning begins automatically — there
  * is no accept step (SI-1 SYS-SI1-003, US-031); on failure the result code
  * and recovery hint are shown instead, with no upload/recorded-media
- * fallback offered. @see US-030, US-031
+ * fallback offered. @see US-030, US-031, US-032
  */
 export function renderReceiverScreen(
   container: HTMLElement,
@@ -49,8 +49,8 @@ export function renderReceiverScreen(
 
   const detectionContainer = document.createElement("div");
   detectionContainer.hidden = true;
-  const detection = createTransferDetection();
-  renderTransferDetection(detectionContainer, detection);
+  const collection = createTransferCollection();
+  renderTransferDetection(detectionContainer, collection);
 
   container.append(status, video, detectionContainer);
 
@@ -122,7 +122,7 @@ export function renderReceiverScreen(
         });
         const bytes = decodeQrFrame(result.data);
         if (bytes) {
-          detection.feedFrame(bytes);
+          collection.feedFrame(bytes);
         }
       } catch {
         // No barcode found in this frame — the common case while aiming;
