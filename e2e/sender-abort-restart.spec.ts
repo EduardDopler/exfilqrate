@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+
+// US-025: Abort and restart under a new transfer ID.
+test.describe("Abort and restart", () => {
+  test("issues a new, different transfer ID when restarting after Stop", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sender" }).click();
+    await page.getByLabel("Text to send").fill("hello broadcast");
+
+    const control = page.getByRole("button", { name: "Start transfer" });
+    await control.click();
+
+    const review = page.getByRole("region", { name: "Payload review" });
+    await expect(review).toContainText(/Transfer ID\d+/);
+    const firstIdText = await review.textContent();
+    const firstId = firstIdText?.match(/Transfer ID(\d+)/)?.[1];
+    expect(firstId).toBeTruthy();
+
+    await page.getByRole("button", { name: "Stop transfer" }).click();
+    await expect(
+      page.getByRole("button", { name: "Start transfer" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Start transfer" }).click();
+    await expect(review).toContainText(/Transfer ID\d+/);
+    const secondIdText = await review.textContent();
+    const secondId = secondIdText?.match(/Transfer ID(\d+)/)?.[1];
+
+    expect(secondId).toBeTruthy();
+    expect(secondId).not.toBe(firstId);
+
+    // The restarted transfer actually streams again, not just re-reviews.
+    const frame = page.getByAltText("Barcode transmission in progress");
+    await expect
+      .poll(async () => frame.getAttribute("src"), { timeout: 5000 })
+      .toMatch(/^data:image\/png/);
+  });
+
+  test("restarts with the newly chosen preset after lowering settings", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sender" }).click();
+    await page.getByLabel("Text to send").fill("hello broadcast");
+
+    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Stop transfer" }).click();
+
+    // Lower to the most conservative preset before restarting.
+    await page.getByRole("button", { name: "Reliable" }).click();
+    await expect(
+      page.getByRole("button", { name: "Reliable" }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: "Start transfer" }).click();
+
+    const frame = page.getByAltText("Barcode transmission in progress");
+    await expect
+      .poll(async () => frame.getAttribute("src"), { timeout: 5000 })
+      .toMatch(/^data:image\/png/);
+  });
+});

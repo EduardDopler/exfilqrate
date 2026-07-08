@@ -4,6 +4,13 @@
 // spec's illustrative Base64 string: SI-1 shows Base64-in-JSON only for
 // readability and asks the real wire format to favor compact binary framing,
 // so the in-memory representation already carries bytes directly.
+//
+// `ix` is the *explicit set* of source-symbol indices this block combines,
+// not a single "seed/index" scalar: the adopted fountain codec
+// (`luby-transform`, ADR 5) uses non-seeded randomness for its repair phase,
+// which a receiver cannot reproduce from a seed alone, so the sender must
+// transmit the actual index set (SI-1's note). Wired from the fountain
+// codec's `EncodedSymbol.indices` by US-024.
 
 /** A data (symbol) frame: carries one erasure-coded payload block plus the
  * identifiers the fountain decoder needs to place or combine it. */
@@ -16,8 +23,10 @@ export interface DataFrame {
   readonly id: number;
   /** Output frame sequence number. */
   readonly seq: number;
-  /** Fountain code seed/index identifying the block combination. */
-  readonly s: number;
+  /** Set of source-symbol indices this encoded symbol combines (degree ≥ 1).
+   * A single-element array is a direct source symbol; more elements mark a
+   * repair symbol. */
+  readonly ix: readonly number[];
   /** Encoded symbol payload bytes. */
   readonly d: Uint8Array;
   /** Unsigned 32-bit CRC-32 checksum, computed with this field zeroed. */
@@ -45,6 +54,14 @@ function isInteger(value: unknown): value is number {
 
 function isIntegerInRange(value: unknown, min: number, max: number): boolean {
   return isInteger(value) && value >= min && value <= max;
+}
+
+function isValidIndexSet(value: unknown): value is readonly number[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((entry) => isIntegerInRange(entry, 0, 4294967295))
+  );
 }
 
 /** Validates a decoded, untrusted candidate against the data frame schema.
@@ -82,9 +99,9 @@ export function validateDataFrame(
   if (!isIntegerInRange(frame.seq, 0, 2147483647)) {
     errors.push('sequence number "seq" must be an integer in [0, 2147483647]');
   }
-  if (!isIntegerInRange(frame.s, 0, 4294967295)) {
+  if (!isValidIndexSet(frame.ix)) {
     errors.push(
-      'fountain seed/index "s" must be an integer in [0, 4294967295]',
+      'source-symbol indices "ix" must be a non-empty array of unsigned 32-bit integers',
     );
   }
   if (!(frame.d instanceof Uint8Array) || frame.d.length === 0) {

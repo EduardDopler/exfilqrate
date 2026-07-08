@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   createSenderSettings,
+  DensityTooLowError,
+  ERR_DENSITY_TOO_LOW,
   ERR_UNSUPPORTED_FORMAT,
   PRESET_PARAMETERS,
   UnsupportedFormatError,
@@ -86,5 +88,45 @@ describe("createSenderSettings", () => {
       );
     }
     expect(settings.getState()).toEqual(before);
+  });
+});
+
+// US-023: reject a density/ECC combination that cannot carry a header at all.
+describe("density/ECC validation", () => {
+  it("rejects a density level too low for the current ECC level, leaving state unchanged", () => {
+    const settings = createSenderSettings(); // Balanced: densityLevel 25, ecc "Q"
+    const before = settings.getState();
+
+    expect(() => settings.setField("densityLevel", 1)).toThrow(
+      DensityTooLowError,
+    );
+    try {
+      settings.setField("densityLevel", 1);
+      expect.unreachable("an unusably low density level should throw");
+    } catch (error) {
+      expect((error as DensityTooLowError).code).toBe(ERR_DENSITY_TOO_LOW);
+    }
+    expect(settings.getState()).toEqual(before);
+  });
+
+  it("rejects an ECC level too strong for the current density level, leaving state unchanged", () => {
+    const settings = createSenderSettings();
+    settings.setField("eccLevel", "L"); // still density 25, plenty of room
+    settings.setField("densityLevel", 5); // "L" fits at density 5 (106 >= 90)
+    const before = settings.getState();
+
+    // "H" needs far more room than "L" at the same density; density 5 does
+    // not have enough (44 bytes) to carry even a minimal header.
+    expect(() => settings.setField("eccLevel", "H")).toThrow(
+      DensityTooLowError,
+    );
+    expect(settings.getState()).toEqual(before);
+  });
+
+  it("accepts a density level that leaves just enough room for a header at the current ECC level", () => {
+    const settings = createSenderSettings();
+
+    expect(() => settings.setField("densityLevel", 8)).not.toThrow();
+    expect(settings.getState().densityLevel).toBe(8);
   });
 });

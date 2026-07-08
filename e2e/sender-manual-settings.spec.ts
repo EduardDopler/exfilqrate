@@ -49,4 +49,24 @@ test.describe("Manual and advanced settings", () => {
 
     await expect(balanced).toHaveAttribute("aria-pressed", "false");
   });
+
+  test("rejects a density level too low to carry a header, keeping the previous value", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sender" }).click();
+    await page.getByRole("button", { name: "Manual" }).click();
+    await page.getByRole("button", { name: "Advanced" }).click();
+
+    const densityInput = page.getByLabel("Density level (QR version)");
+    const before = await densityInput.inputValue();
+
+    await densityInput.fill("1");
+    await densityInput.blur();
+
+    await expect(page.locator(".settings-panel__density-status")).toContainText(
+      "ERR_DENSITY_TOO_LOW",
+    );
+    await expect(densityInput).toHaveValue(before);
+  });
 });

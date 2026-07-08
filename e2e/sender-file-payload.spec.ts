@@ -28,7 +28,8 @@ test.describe("File payload input", () => {
     });
 
     await start.click();
-    await expect(status).toContainText(`${bytes.byteLength} bytes`);
+    const review = page.getByRole("region", { name: "Payload review" });
+    await expect(review).toContainText(`${bytes.byteLength} bytes`);
     await expect(status).not.toContainText("ERR_EMPTY_PAYLOAD");
   });
 

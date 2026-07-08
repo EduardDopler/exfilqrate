@@ -4,6 +4,9 @@
 // or manual field changes, per SI-1 "preset first, manual/advanced behind a
 // toggle" and "any deviation from a preset becomes Custom". @see US-022, US-023
 
+import { maxByteCapacity } from "../core/codec/qr";
+import { minimumHeaderFrameSize } from "../core/protocol";
+
 /** QR error-correction levels, from lowest to highest recovery. */
 export type EccLevel = "L" | "M" | "Q" | "H";
 
@@ -96,6 +99,32 @@ export class UnsupportedFormatError extends Error {
   }
 }
 
+/**
+ * Result code raised when a density level/ECC level combination is too small
+ * to carry even a header frame — every frame would silently fail to encode
+ * and nothing would ever stream. @see US-023
+ */
+export const ERR_DENSITY_TOO_LOW = "ERR_DENSITY_TOO_LOW";
+
+/** Error thrown when density/ECC cannot hold even a minimal header frame.
+ * @see US-023 */
+export class DensityTooLowError extends Error {
+  readonly code = ERR_DENSITY_TOO_LOW;
+
+  constructor(
+    message = "This density level is too low for the chosen ECC level to carry a header at all. Raise the density level or lower the ECC level.",
+  ) {
+    super(message);
+    this.name = "DensityTooLowError";
+  }
+}
+
+/** Whether `densityLevel`/`eccLevel` can hold at least the smallest possible
+ * header frame. @see US-023 */
+function canCarryHeader(densityLevel: number, eccLevel: EccLevel): boolean {
+  return maxByteCapacity(densityLevel, eccLevel) >= minimumHeaderFrameSize();
+}
+
 export type SenderSettingsListener = (state: SenderSettings) => void;
 
 export interface SenderSettingsCoordinator {
@@ -107,7 +136,10 @@ export interface SenderSettingsCoordinator {
    * Applies one manual field change. The active preset becomes `Custom`
    * unless the resulting settings still match a preset's tuple exactly.
    * Throws {@link UnsupportedFormatError} for a disabled barcode format
-   * (`JAB`) without changing state. @see US-023, US-027
+   * (`JAB`) without changing state. Throws {@link DensityTooLowError} for a
+   * `densityLevel`/`eccLevel` change that would leave the combination unable
+   * to carry even a header frame, without changing state. @see US-023,
+   * US-027
    */
   setField<K extends keyof SenderSettingsParameters>(
     field: K,
@@ -171,6 +203,15 @@ export function createSenderSettings(): SenderSettingsCoordinator {
     setField(field, value) {
       if (field === "barcodeFormat" && value !== "QR") {
         throw new UnsupportedFormatError();
+      }
+      if (field === "densityLevel" || field === "eccLevel") {
+        const candidateDensity =
+          field === "densityLevel" ? (value as number) : state.densityLevel;
+        const candidateEcc =
+          field === "eccLevel" ? (value as EccLevel) : state.eccLevel;
+        if (!canCarryHeader(candidateDensity, candidateEcc)) {
+          throw new DensityTooLowError();
+        }
       }
       const parameters: SenderSettingsParameters = { ...state, [field]: value };
       state = { ...parameters, preset: derivePresetName(parameters) };

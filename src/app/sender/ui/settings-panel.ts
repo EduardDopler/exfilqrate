@@ -4,10 +4,11 @@
 // "Manual" toggle that reveals manual/advanced settings (US-023). Logic lives
 // in `../settings.ts`; this module is presentation only. @see US-022, US-023
 
-import type {
-  EccLevel,
-  PresetName,
-  SenderSettingsCoordinator,
+import {
+  DensityTooLowError,
+  type EccLevel,
+  type PresetName,
+  type SenderSettingsCoordinator,
 } from "../settings";
 
 const PRESET_NAMES: PresetName[] = ["Reliable", "Balanced", "Fast", "Maximum"];
@@ -211,9 +212,6 @@ function renderAdvancedSettings(
   }
   eccLabel.append(eccSelect);
   fieldset.append(eccLabel);
-  eccSelect.addEventListener("change", () => {
-    settings.setField("eccLevel", eccSelect.value as EccLevel);
-  });
 
   const densityLabel = document.createElement("label");
   densityLabel.textContent = "Density level (QR version)";
@@ -224,10 +222,41 @@ function renderAdvancedSettings(
   densityInput.setAttribute("aria-label", "Density level (QR version)");
   densityLabel.append(densityInput);
   fieldset.append(densityLabel);
+
+  const densityStatus = document.createElement("p");
+  densityStatus.className = "settings-panel__density-status";
+  densityStatus.setAttribute("role", "alert");
+  fieldset.append(densityStatus);
+
+  eccSelect.addEventListener("change", () => {
+    try {
+      settings.setField("eccLevel", eccSelect.value as EccLevel);
+      densityStatus.textContent = "";
+    } catch (error) {
+      if (error instanceof DensityTooLowError) {
+        densityStatus.textContent = `${error.code}: ${error.message}`;
+        eccSelect.value = settings.getState().eccLevel;
+        return;
+      }
+      throw error;
+    }
+  });
+
   densityInput.addEventListener("change", () => {
     const value = Number(densityInput.value);
-    if (Number.isFinite(value)) {
+    if (!Number.isFinite(value)) {
+      return;
+    }
+    try {
       settings.setField("densityLevel", value);
+      densityStatus.textContent = "";
+    } catch (error) {
+      if (error instanceof DensityTooLowError) {
+        densityStatus.textContent = `${error.code}: ${error.message}`;
+        densityInput.value = String(settings.getState().densityLevel);
+        return;
+      }
+      throw error;
     }
   });
 

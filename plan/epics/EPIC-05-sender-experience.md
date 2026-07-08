@@ -69,5 +69,20 @@ US-025, US-028, and US-029 all depend on US-021 in turn, and US-026 depends on
 US-024. None of this is a same-branch `in-review` case — EPIC-07 has not been
 started, so this is a genuine cross-epic block, not an eligibility nuance.
 
+## Progress note (2026-07-08)
+
+EPIC-07's US-041 landed and merged to `main`; resumed this branch (fast-forward
+merge of `main` in) and completed, one commit each: US-021 (Payload review),
+US-024 (Broadcast the barcode stream), US-025 (Abort and restart), US-029
+(Flashing warning — already satisfied by US-021, documentation-only commit),
+US-028 (Image thumbnail on preflight). All now `in-review`.
+
+Only **US-026** (Signal that the receiver may be done) remains, and it is still
+genuinely blocked: it depends on US-033 (Progress and ETA), which belongs to
+EPIC-06 and is still `todo` there (EPIC-06 itself only just became unblockable
+now that this epic's US-024 is done, but no EPIC-06 work has happened in this
+run — never work two epics' branches in one run). This epic stays
+`in-progress (blocked)` until EPIC-06 delivers US-033.
+
 This epic cannot be completed until EPIC-07 (or at least US-041) lands. Do not
 mark this epic `done` yet.

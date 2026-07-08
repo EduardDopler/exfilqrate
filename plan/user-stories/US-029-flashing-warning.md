@@ -1,5 +1,7 @@
 # US-029: Warn about rapid flashing
 
+**Status:** done
+
 **Labels:** `user-story`, `epic: sender`, `priority: should`, `area: ui`, `type: safety`
 **Epic:** EPIC-05
 **Depends on:** US-021
@@ -29,3 +31,29 @@ Feature: Flashing safety note
 ## References
 
 - PRD: _Sender Payload Review_, _Security, Privacy, and Safety Requirements_.
+
+## Analysis (2026-07-08 08:15)
+
+**Approach:** No new implementation needed. US-021's preflight review
+(`sender/ui/review-panel.ts`) already renders the exact note this ticket's
+single Gherkin scenario asks for — "Warning: rapid flashing may occur during
+transmission." — unconditionally, for every payload, alongside the review
+fields. Comparing the two AC scenarios word for word confirms they describe
+the same requirement (US-021's own scenario 3 is effectively identical to
+this ticket's only scenario), and the PRD's _Security, Privacy, and Safety
+Requirements_ section asks for nothing beyond that single note (no stronger
+wording, no bystander-specific phrasing, no dismiss/acknowledge flow).
+
+**Affected files:** `e2e/sender-payload-review.spec.ts` — added a `// US-029`
+cross-reference comment on the existing test that covers this note, so the
+requirement has explicit traceability to this ticket without duplicating a
+test that already exists and already passes.
+
+**TDD school:** N/A — no production code changed. Verified by re-running the
+existing e2e suite (all 32 tests green) rather than writing new tests, since
+the behavior was already fully tested under US-021.
+
+**Edge cases from the Gherkin:** None beyond what US-021 already covers — the
+note appears for both text and file payloads, unconditionally.
+
+**Open questions:** None.
