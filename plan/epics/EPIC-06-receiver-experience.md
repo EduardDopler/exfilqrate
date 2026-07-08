@@ -70,3 +70,38 @@ US-024 (Broadcast barcode stream), which belongs to EPIC-05 and is still
 same-branch `in-review` case — this is a genuine cross-epic block, not an
 eligibility nuance. Next step once US-024 lands: resume this branch and do
 US-031 next.
+
+## Progress note (2026-07-08)
+
+Resumed on `epic/06-receiver-experience` (merged `main` first to pick up
+EPIC-05's completed US-024 and everything else landed since). **Completed,
+reviewed, approved, and set to `done`:** US-031 (Detect a transfer and display
+its header), US-032 (Join a transfer already in progress), US-033 (Show
+progress and estimated remaining time), US-036 (Show the binary progress
+grid), US-037 (Resolve a competing-transfer conflict), US-034 (Show
+contextual aiming guidance), US-035 (Preview partial text before
+verification).
+
+Three genuine architecture gaps were found and fixed along the way (see each
+ticket's own Analysis section and `09_architecture_decisions.adoc` for the
+full detail): the per-frame checksum (US-013) was never actually written to
+the wire; `qr-scanner`'s public decode API cannot deliver raw binary frame
+bytes at all, requiring a Base64 transport-encoding step at the optical
+layer only; and `luby-transform`'s per-block checksum turned out to be
+load-bearing, not redundant as US-024 assumed, requiring the fountain
+decoder to reassemble payloads itself instead of relying on the library's
+own checksum-gated `getDecoded()`.
+
+**Remaining children — US-038 (Deliver text), US-039 (Deliver image), US-040
+(Deliver file) — are all blocked** on EPIC-07's US-042 (Receiver
+verification), which is not part of this epic and has not been implemented
+(EPIC-07 itself is `in-progress (blocked)`, last resumed 2026-07-07). This is
+a genuine cross-epic block, not a same-branch eligibility nuance — US-042
+lives on `epic/07-integrity-and-verification`, a different branch. **Next
+step once EPIC-07's US-042 lands:** resume this branch and do US-038, then
+US-039 and US-040 (which additionally depend on US-040 for US-039).
+
+No further EPIC-06 ticket is eligible this run. Epic itself stays
+`in-progress` (do NOT mark done) — three children remain blocked outside
+this epic.
+

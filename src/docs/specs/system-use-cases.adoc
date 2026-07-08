@@ -29,7 +29,7 @@ This document bridges the persona user goals (UC-01 through UC-11) with concrete
 * *EARS keywords*: requirements use the EARS patterns — ubiquitous (`shall`), event-driven (`When`), state-driven (`While`), and unwanted-behavior (`If ... then`).
 * *No network surface*: exfilqrate exposes no HTTP endpoints, no CLI, and no server. The "status codes" below are internal result states surfaced in the UI, not HTTP statuses.
 * *Provisional numeric values*: every concrete capacity, frame rate, symbol size, header interval, error-correction mapping, and throughput figure in this document is a *placeholder*. Per the PRD section _Required Technical Discovery_, these must be fixed only after the QR-library and fountain-code spike and then documented. They are marked _(provisional)_ where they appear.
-* *Wire encoding*: the JSON payloads below are shown for readability. Because the visual channel is bandwidth-constrained, the final wire format should favor compact binary framing carried in QR byte mode rather than Base64-in-JSON, whose roughly 33% expansion wastes QR capacity. The field set is normative; the serialization is _(provisional)_.
+* *Wire encoding*: the JSON payloads below are shown for readability. Because the visual channel is bandwidth-constrained, the *logical* frame layout favors compact binary framing over Base64-in-JSON, whose roughly 33% expansion would waste QR capacity for no benefit at that layer. The field set is normative; the binary serialization is _(provisional)_. Separately, the *optical transport* itself (how those binary frame bytes are actually carried through a QR code and a camera-based decoder back to bytes) does apply Base64 — see the note after the Data Frame Schema below (`US-031`); that is a different concern from the logical field encoding this bullet addresses.
 
 == Result Model
 
@@ -344,8 +344,67 @@ protocol overhead is therefore *variable and degree-dependent*, not a fixed
 reserve.
 ====
 
+[NOTE]
+====
+**Optical transport encoding (found while implementing `US-031`, the
+receiver's decode path):** neither `qr-scanner` (the adopted decoder,
+`US-002`) nor the browser's native `BarcodeDetector` API exposes the raw
+bytes a QR byte-mode segment carries — both only return a decoded *string*,
+obtained by assuming the bytes are UTF-8. Arbitrary binary protocol frame
+bytes (CRC-32 checksums, fountain-coded payload data) are overwhelmingly
+unlikely to form valid UTF-8, so that decode step corrupts or empties the
+recovered text for nearly every real frame. This is a hard constraint of
+both the library and the platform API, not a tuning problem.
+
+The fix keeps the *logical* frame bytes exactly as specified above (compact
+binary, unaffected) but Base64-encodes them at the *optical transport*
+layer only — immediately before rendering a QR code, and immediately after
+decoding one — so the camera+string-decode round trip is always lossless
+(an ASCII Base64 string is always valid single-byte UTF-8). This costs the
+~33% expansion the “Wire encoding” convention above avoided at the logical
+layer, but for a different reason: it is required for *any* frame to survive
+the optical channel's real-world decode API at all, not a compactness
+trade-off. Sender-side capacity clamps (density/ECC validation, US-023;
+fountain symbol sizing, US-024) use the Base64-adjusted capacity, not the
+raw QR byte-mode figure, so every reachable settings combination still
+yields frames that actually decode.
+====
+
 === Error Handling & Recovery Hints
 * *Checksum Error*: if a decoded frame's CRC-32 does not match its `c` field, the frame shall be discarded immediately. No user-facing dialog is triggered; the camera keeps reading frames (frame-skipping resilience, `UC-04 BR-003`).
+
+[NOTE]
+====
+*Integrity layering (why the per-frame CRC-32 coexists with the header
+SHA-256).* Corruption is guarded at four distinct layers, each covering a
+concern the others do not:
+
+. *QR Reed–Solomon error correction* (the ECC level itself) protects a single
+frame at the physical-channel layer. A QR code either decodes to its exact
+bytes or fails to decode entirely — it essentially never hands the receiver
+*silently wrong* bytes.
+. *Per-frame CRC-32* (`c`) is a cheap early guard: it rejects a decoded-but-wrong
+frame *before* it enters the fountain decoder. This matters because the
+XOR-based fountain decoder cannot tolerate even one corrupt symbol — a single
+bad symbol admitted into the linear system poisons every source block it
+combines, which the final hash would catch only after a full reconstruction
+attempt, forcing an expensive whole-transfer restart. The CRC also insures
+against decoder-library defects (the adopted decoder is a pinned, slow-moving
+dependency, ADR 5). It fires rarely *because* layer 1 already makes
+corrupt-but-decodable frames unlikely — that rarity is the nature of a cheap
+safety check, not evidence it is dead weight.
+. *Header SHA-256* (`h`) is the authoritative end-to-end guarantee, computed
+over the fully reconstructed payload; nothing is ever delivered as *Verified*
+without it (`UC-04 BR-002`).
+. The fountain codec's own per-block checksum is *not* relied upon on the
+receiver: a receiver reconstructing symbols from wire frames cannot compute the
+genuine value the codec expects (it is derived from the original payload), so
+that check is bypassed in favor of the SHA-256 above (see ADR 5, `US-032`
+post-implementation finding). Its removal from the receiver path is the
+meaningful simplification here; the per-frame CRC-32 is retained precisely
+because it is then the only *early* corruption guard in front of the
+fault-intolerant decoder.
+====
 * *Protocol Version Mismatch*: *if* a header frame's protocol version `v` does not match the receiver's, the system shall transition to the `BLOCKED_COMPATIBILITY` state, block reception, and output:
 *** *Code*: `ERR_PROTO_MISMATCH`
 *** *User Message*: "Incompatible transmission protocol. Sender version: {sender_v}, Receiver version: {receiver_v}."

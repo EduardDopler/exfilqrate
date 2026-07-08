@@ -112,11 +112,14 @@ describe("density/ECC validation", () => {
   it("rejects an ECC level too strong for the current density level, leaving state unchanged", () => {
     const settings = createSenderSettings();
     settings.setField("eccLevel", "L"); // still density 25, plenty of room
-    settings.setField("densityLevel", 5); // "L" fits at density 5 (106 >= 90)
+    // "L" fits at density 6 (100 bytes of optical payload capacity >= 90,
+    // after accounting for the Base64 transport encoding — US-031).
+    settings.setField("densityLevel", 6);
     const before = settings.getState();
 
-    // "H" needs far more room than "L" at the same density; density 5 does
-    // not have enough (44 bytes) to carry even a minimal header.
+    // "H" needs far more room than "L" at the same density; density 6 does
+    // not have enough optical payload capacity (43 bytes) to carry even a
+    // minimal header.
     expect(() => settings.setField("eccLevel", "H")).toThrow(
       DensityTooLowError,
     );
@@ -126,7 +129,10 @@ describe("density/ECC validation", () => {
   it("accepts a density level that leaves just enough room for a header at the current ECC level", () => {
     const settings = createSenderSettings();
 
-    expect(() => settings.setField("densityLevel", 8)).not.toThrow();
-    expect(settings.getState().densityLevel).toBe(8);
+    // Default ECC is "Q"; density 9 is the smallest that clears the 90-byte
+    // minimum header size once Base64 transport overhead (US-031) is
+    // accounted for (97 bytes of optical payload capacity).
+    expect(() => settings.setField("densityLevel", 9)).not.toThrow();
+    expect(settings.getState().densityLevel).toBe(9);
   });
 });

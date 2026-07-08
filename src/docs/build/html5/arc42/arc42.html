@@ -1744,13 +1744,14 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <p><strong>Provisional preset parameters:</strong> Reliable, Balanced, Fast, and Maximum each map to a QR version, ECC level, frame rate, header repeat interval, fountain source-symbol (chunk) size, and redundancy target, chosen together as one tuple per targeted operating condition (US-003):</p>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2857%;">
-<col style="width: 14.2858%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
+<col style="width: 12.5%;">
 </colgroup>
 <thead>
 <tr>
@@ -1758,6 +1759,7 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <th class="tableblock halign-left valign-top">QR version</th>
 <th class="tableblock halign-left valign-top">ECC level</th>
 <th class="tableblock halign-left valign-top">Raw byte capacity</th>
+<th class="tableblock halign-left valign-top">Optical capacity (Base64)</th>
 <th class="tableblock halign-left valign-top">Chunk size</th>
 <th class="tableblock halign-left valign-top">Frame rate</th>
 <th class="tableblock halign-left valign-top">Header interval</th>
@@ -1769,7 +1771,8 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">15</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">H (~30%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">220 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">204 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">165 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">149 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">2 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 5 data frames</p></td>
 </tr>
@@ -1778,7 +1781,8 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">25</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Q (~25%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">715 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">699 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">534 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">518 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">5 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 10 data frames</p></td>
 </tr>
@@ -1787,7 +1791,8 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">30</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">L (~7%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">1,732 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">1,716 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1,299 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">1,283 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">10 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 20 data frames</p></td>
 </tr>
@@ -1796,14 +1801,15 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <td class="tableblock halign-left valign-top"><p class="tableblock">40</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">L (~7%)</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">2,953 B</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">2,937 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2,214 B</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">2,198 B</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">15 fps</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">every 30 data frames</p></td>
 </tr>
 </tbody>
 </table>
 <div class="paragraph">
-<p>Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes reserve a provisional 16-byte placeholder per frame for protocol overhead (frame type, transfer ID, block index/indices, per-frame checksum), pending the frame formats fixed by US-011 through US-013.</p>
+<p>Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~25%, Fast ~15%, Maximum ~10%. Chunk sizes were revised for <code>US-031</code> against <strong>optical</strong> capacity — the raw QR byte-mode capacity reduced by the ~33% Base64 transport encoding the receiver&#8217;s camera-scanning library requires (see the post-implementation finding below and <code>system-use-cases.adoc</code>), then minus the 16-byte degree-1 frame envelope (frame type/version byte, transfer ID, sequence, one source index, per-frame checksum). The earlier draft sized them against raw capacity, overstating real per-frame throughput by ~25%.</p>
 </div>
 </li>
 </ul>
@@ -1823,7 +1829,7 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <p><code>qrcode-generator</code> (encoder, MIT): rejected for less active maintenance and no built-in canvas/SVG rendering compared to <code>qrcode</code>.</p>
 </li>
 <li>
-<p><code>zxing-wasm</code> (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image <code>readBarcodes()</code> call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if `qr-scanner&#8217;s real-device detection rate proves insufficient.</p>
+<p><code>zxing-wasm</code> (encoder and decoder, mixed MIT/Apache-2.0/BSD-3-Clause): rejected for v1 due to its WASM binary size and async instantiation cost, and because its reader exposes only a single-image <code>readBarcodes()</code> call, leaving all webcam capture/frame-loop/worker plumbing to be hand-built; kept as the strongest fallback decoder if <code>qr-scanner&#8217;s real-device detection rate proves insufficient — and, per the `US-031</code> finding below, the leading candidate should raw-byte decoding (no Base64 transport cost) prove worth the loss of the native <code>BarcodeDetector</code> fast path (<code>US-056</code>).</p>
 </li>
 <li>
 <p><code>jsqr</code> (decoder, Apache-2.0): rejected as the primary decoder for lacking webcam/worker integration and having had no release in 5 years, though <code>qr-scanner</code> itself is built on an improved, bundled fork of its decoding core.</p>
@@ -1858,6 +1864,12 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 </li>
 <li>
 <p><strong>Post-implementation finding (EPIC-05, US-024):</strong> the wire layout was fixed against the real <code>qrcode</code> byte-mode capacity and the provisional ~16-byte per-frame reserve turned out to be <strong>exactly</strong> right — but only for a degree-1 (systematic) data frame, and only after tightening the layout: the frame type and protocol version share one byte, each <code>ix</code> index is a 16-bit integer, the codec&#8217;s redundant <code>k</code>/<code>bytes</code>/<code>checksum</code> are dropped, and the trailing symbol bytes carry no length prefix. With that layout every preset&#8217;s raw QR capacity minus its chunk size equals exactly 16 bytes, so a systematic frame just fits; higher-degree repair symbols cost 2 more bytes per combined index and may overflow the tightest presets, in which case that single symbol is skipped (the fountain stream is endless). Two guards were added so no manual settings combination can silently stream nothing: the fountain source-symbol size is <strong>clamped</strong> to what a data frame can hold at the chosen density/ECC, and a density/ECC combination too small to carry even a minimal header frame (the fixed 64-hex-character SHA-256 alone dominates it) is <strong>rejected</strong> with <code>ERR_DENSITY_TOO_LOW</code> rather than clamped, since — unlike a data frame — there is no smaller header to fall back to (see VR-25).</p>
+</li>
+<li>
+<p><strong>Post-implementation finding (EPIC-06, US-031):</strong> implementing the receiver&#8217;s decode path revealed that <code>qr-scanner&#8217;s public webcam-scanning API (and the browser&#8217;s native `BarcodeDetector</code>) only ever returns a decoded <strong>string</strong>, assuming UTF-8 — neither exposes the raw bytes a QR byte-mode segment carries, even though the underlying jsQR-derived decoder computes them internally. Arbitrary binary frame bytes are overwhelmingly unlikely to form valid UTF-8, so every real data frame (and most header frames) came back corrupted or empty — a hard platform/library constraint discovered only once a real decode path was built, not a tuning issue. Fixed by Base64-encoding frame bytes at the <strong>optical transport</strong> layer only (inside <code>renderQrFrame</code>/<code>decodeQrFrame</code>, <code>core/codec/qr</code>), leaving the logical frame schema and its compact binary serialization (this ADR, US-024) completely unchanged; sender-side capacity clamps now use a Base64-aware capacity function (<code>maxOpticalPayloadCapacity</code>) instead of the raw QR byte-mode figure. Separately, a real bug was found in the per-frame checksum (US-013): <code>serializeHeaderFrame</code>/<code>serializeDataFrame</code> always wrote a zeroed checksum field onto the wire (correct only for the <strong>hash computation</strong> step, per SI-1&#8217;s "computed with <code>c</code> set to 0"), never the real value — meaning no receiver could ever have verified a checksum, since the transmitted <code>c</code> was always 0. Fixed by writing the real <code>c</code> value on the wire and having <code>checksum.ts&#8217;s `computeChecksum</code> zero its own copy before hashing, instead of the serializers always hard-coding zero.</p>
+</li>
+<li>
+<p><strong>Post-implementation finding (EPIC-06, US-032):</strong> implementing payload reconstruction on the receiver revealed that <code>luby-transform&#8217;s `EncodedBlock.checksum</code> (<code>crc32(originalPayload) ^ k</code>, computed once by the encoder) is <strong>not</strong> redundant, contrary to US-024&#8217;s assumption — the library&#8217;s own <code>LtDecoder.addBlock</code> throws if a fed block&#8217;s <code>checksum</code> doesn&#8217;t match the first block added, and <code>getDecoded()</code> throws unless the reassembled bytes' checksum matches it exactly. A receiver reconstructing blocks from wire <code>DataFrame`s (which never carried this field) has no way to supply a genuine value, and the checksum algorithm isn&#8217;t even exported by the library to recompute independently. Fixed entirely inside `core/codec/erasure</code> (no wire/header change needed): receiver-reconstructed symbols use a fixed placeholder checksum (self-consistent across one transfer, which is all <code>addBlock</code> actually requires), and <code>FountainDecoder.decodeSymbol</code> no longer calls the library&#8217;s own <code>getDecoded()</code> at all — it reassembles the payload itself from the decoder&#8217;s public <code>decodedData</code>/<code>meta</code> state, the same trailing-slice logic <code>getDecoded()</code> uses minus its checksum gate. The codec&#8217;s internal integrity check is now fully superseded by the receiver&#8217;s own SHA-256 check against the header hash (US-041/US-042), which was always the real guarantee against corruption.</p>
 </li>
 <li>
 <p><strong>EPIC-04 decision:</strong> the codec&#8217;s internal compression is fixed OFF (<code>createEncoder(data, sliceSize, false)</code>) so one source symbol&#8217;s byte length equals the preset chunk size that the planning above depends on; the decoder tolerates the resulting non-deflated bytes, so resilience is unaffected.</p>

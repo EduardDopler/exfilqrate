@@ -4,7 +4,7 @@
 // or manual field changes, per SI-1 "preset first, manual/advanced behind a
 // toggle" and "any deviation from a preset becomes Custom". @see US-022, US-023
 
-import { maxByteCapacity } from "../core/codec/qr";
+import { maxOpticalPayloadCapacity } from "../core/codec/qr";
 import { minimumHeaderFrameSize } from "../core/protocol";
 
 /** QR error-correction levels, from lowest to highest recovery. */
@@ -37,6 +37,17 @@ export interface SenderSettings extends SenderSettingsParameters {
  * Provisional preset → parameter mapping from US-003's spike. Values are
  * placeholders pending calibration (EPIC-08); only this table needs updating
  * if they are later corrected.
+ *
+ * Each `chunkSize` is the largest source-symbol size a degree-1 (systematic)
+ * data frame can carry at that density/ECC, measured against the QR code's
+ * *optical* capacity — the raw byte-mode capacity reduced by the ~33% Base64
+ * transport encoding the receiver's camera-scanning library requires
+ * (US-031), then minus the 16-byte degree-1 frame envelope. These are the
+ * numbers that actually ship: `broadcast.ts`'s `effectiveSymbolSize` clamp
+ * is now a safety net for manual combinations, not the primary sizing
+ * mechanism, so a preset's declared `chunkSize` matches its transmitted
+ * `symSz` exactly. (Earlier drafts sized these against *raw* capacity, which
+ * overstated real throughput by ~25%.)
  */
 export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
   Reliable: {
@@ -46,7 +57,7 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 15,
     headerRepeatInterval: 5,
     redundancyTarget: 0.5,
-    chunkSize: 204,
+    chunkSize: 149,
   },
   Balanced: {
     barcodeFormat: "QR",
@@ -55,7 +66,7 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 25,
     headerRepeatInterval: 10,
     redundancyTarget: 0.25,
-    chunkSize: 699,
+    chunkSize: 518,
   },
   Fast: {
     barcodeFormat: "QR",
@@ -64,7 +75,7 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 30,
     headerRepeatInterval: 20,
     redundancyTarget: 0.15,
-    chunkSize: 1716,
+    chunkSize: 1283,
   },
   Maximum: {
     barcodeFormat: "QR",
@@ -73,7 +84,7 @@ export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
     densityLevel: 40,
     headerRepeatInterval: 30,
     redundancyTarget: 0.1,
-    chunkSize: 2937,
+    chunkSize: 2198,
   },
 };
 
@@ -120,9 +131,14 @@ export class DensityTooLowError extends Error {
 }
 
 /** Whether `densityLevel`/`eccLevel` can hold at least the smallest possible
- * header frame. @see US-023 */
+ * header frame. Uses `maxOpticalPayloadCapacity`, not the raw QR byte-mode
+ * capacity, since frame bytes must survive a Base64 transport round trip
+ * through the receiver's camera-scanning library (US-031). @see US-023 */
 function canCarryHeader(densityLevel: number, eccLevel: EccLevel): boolean {
-  return maxByteCapacity(densityLevel, eccLevel) >= minimumHeaderFrameSize();
+  return (
+    maxOpticalPayloadCapacity(densityLevel, eccLevel) >=
+    minimumHeaderFrameSize()
+  );
 }
 
 export type SenderSettingsListener = (state: SenderSettings) => void;

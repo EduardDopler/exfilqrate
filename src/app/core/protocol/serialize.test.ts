@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildHeaderFrame } from "./header-frame";
 import { buildDataFrame } from "./data-frame";
+import { sealFrame, verifyFrameChecksum } from "./checksum";
 import {
+  decodeFrame,
+  deserializeDataFrame,
+  deserializeHeaderFrame,
   minimumHeaderFrameSize,
   serializeDataFrame,
   serializeHeaderFrame,
@@ -9,7 +13,7 @@ import {
 
 // US-013: Compute and verify per-frame CRC-32 checksums (serialization step).
 describe("serializeHeaderFrame", () => {
-  it("encodes the checksum field as zero regardless of the frame's actual value", () => {
+  it("encodes the real checksum value onto the wire, not zero (US-031 fix)", () => {
     const frame = {
       ...buildHeaderFrame({
         v: 1,
@@ -28,7 +32,8 @@ describe("serializeHeaderFrame", () => {
     const withZeroedChecksum = serializeHeaderFrame({ ...frame, c: 0 });
     const withNonZeroChecksum = serializeHeaderFrame(frame);
 
-    expect(withNonZeroChecksum).toEqual(withZeroedChecksum);
+    expect(withNonZeroChecksum).not.toEqual(withZeroedChecksum);
+    expect(withNonZeroChecksum.length).toBe(withZeroedChecksum.length);
   });
 
   it("produces different bytes for different field values", () => {
@@ -73,7 +78,7 @@ describe("serializeHeaderFrame", () => {
 });
 
 describe("serializeDataFrame", () => {
-  it("encodes the checksum field as zero regardless of the frame's actual value", () => {
+  it("encodes the real checksum value onto the wire, not zero (US-031 fix)", () => {
     const frame = {
       ...buildDataFrame({
         v: 1,
@@ -85,7 +90,7 @@ describe("serializeDataFrame", () => {
       c: 999,
     };
 
-    expect(serializeDataFrame({ ...frame, c: 0 })).toEqual(
+    expect(serializeDataFrame({ ...frame, c: 0 })).not.toEqual(
       serializeDataFrame(frame),
     );
   });
@@ -158,5 +163,84 @@ describe("minimumHeaderFrameSize", () => {
     expect(minimumHeaderFrameSize()).toBeLessThan(
       serializeHeaderFrame(withMetadata).length,
     );
+  });
+});
+
+// US-031: a receiver must be able to parse a header/data frame back out of
+// the exact bytes a sender put on the wire, including its real checksum.
+describe("deserializeHeaderFrame / deserializeDataFrame / decodeFrame", () => {
+  const header = sealFrame(
+    buildHeaderFrame({
+      v: 1,
+      id: 42,
+      pt: "file",
+      sz: 1024,
+      n: "notes.txt",
+      m: "text/plain",
+      sym: 7,
+      symSz: 128,
+      h: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      fps: 10,
+      ecc: "Q",
+    }),
+  );
+  const dataFrame = sealFrame(
+    buildDataFrame({
+      v: 1,
+      id: 42,
+      seq: 3,
+      ix: [2, 5, 9],
+      d: new Uint8Array([9, 8, 7, 6, 5]),
+    }),
+  );
+
+  it("round-trips a header frame through serialize -> deserialize with a verifiable checksum", () => {
+    const decoded = deserializeHeaderFrame(serializeHeaderFrame(header));
+
+    expect(decoded).toEqual(header);
+    expect(decoded && verifyFrameChecksum(decoded)).toBe(true);
+  });
+
+  it("round-trips a data frame through serialize -> deserialize with a verifiable checksum", () => {
+    const decoded = deserializeDataFrame(serializeDataFrame(dataFrame));
+
+    expect(decoded).toEqual(dataFrame);
+    expect(decoded && verifyFrameChecksum(decoded)).toBe(true);
+  });
+
+  it("fails the checksum after a bit flips in transit", () => {
+    const bytes = serializeHeaderFrame(header);
+    const corrupted = bytes.slice();
+    // Flip a byte inside the fixed-length SHA-256 hex string field, which
+    // keeps every other field's structure (lengths, type/ECC bytes) intact
+    // so only the checksum comparison is expected to fail.
+    const offset = bytes.length - 20;
+    corrupted[offset] = (corrupted[offset] ?? 0) ^ 0xff;
+
+    const decoded = deserializeHeaderFrame(corrupted);
+
+    expect(decoded).toBeDefined();
+    expect(decoded && verifyFrameChecksum(decoded)).toBe(false);
+  });
+
+  it("returns undefined for a data frame parsed as a header, and vice versa", () => {
+    expect(
+      deserializeHeaderFrame(serializeDataFrame(dataFrame)),
+    ).toBeUndefined();
+    expect(deserializeDataFrame(serializeHeaderFrame(header))).toBeUndefined();
+  });
+
+  it("returns undefined for truncated or empty bytes", () => {
+    const bytes = serializeHeaderFrame(header);
+
+    expect(deserializeHeaderFrame(bytes.slice(0, 5))).toBeUndefined();
+    expect(deserializeHeaderFrame(new Uint8Array(0))).toBeUndefined();
+    expect(deserializeDataFrame(new Uint8Array(0))).toBeUndefined();
+  });
+
+  it("decodeFrame dispatches to the right deserializer based on the type bit", () => {
+    expect(decodeFrame(serializeHeaderFrame(header))).toEqual(header);
+    expect(decodeFrame(serializeDataFrame(dataFrame))).toEqual(dataFrame);
+    expect(decodeFrame(new Uint8Array(0))).toBeUndefined();
   });
 });

@@ -42,6 +42,7 @@ that can be reused across sessions.
 - US-047 Store the last calibration result locally
 - US-048 Reuse the last calibration result with expiry
 - US-049 Handle no reliable configuration found
+- US-056 Measure Base64 transport cost versus raw-byte decoding
 
 ## References
 

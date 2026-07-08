@@ -1,9 +1,7 @@
 // QR Matrix Translator (see arc42 05_building_block_view.adoc; US-002's
-// decision to adopt `qrcode` as the encoder). Renders a protocol frame's
-// exact serialized bytes as a QR code image, using an explicit byte-mode
-// segment (not a plain string) so the library never reinterprets the bytes
-// as UTF-8 text — arbitrary binary frame data must survive untouched.
-// @see US-024
+// decision to adopt `qrcode` as the encoder, `qr-scanner` as the decoder).
+// Renders a protocol frame's serialized bytes as a QR code image, and
+// reverses that transform on the receiving side. @see US-024, US-031
 //
 // `renderQrFrame` touches the DOM (the browser build of `qrcode` renders via
 // an internal `<canvas>`), so per AGENTS.md it is exercised by Playwright,
@@ -11,6 +9,34 @@
 // follow. `maxByteCapacity` only calls the library's `create` (the bit-matrix
 // computation, not rendering), which needs no DOM in either the browser or
 // Node build, so it is unit-tested directly.
+//
+// **Base64 transport encoding (US-031 finding):** `qr-scanner`'s public
+// webcam API (and the browser's native `BarcodeDetector`) only ever returns
+// a decoded *string*, never the QR code's raw underlying bytes — even
+// though its bundled jsQR-derived decoder computes the raw bytes
+// internally, `qr-scanner`'s worker only forwards the string it derived by
+// running `decodeURIComponent` over the byte-mode payload (i.e. it assumes
+// UTF-8). Arbitrary binary protocol frame bytes (CRC-32 checksums,
+// fountain-coded payload data) are overwhelmingly unlikely to form valid
+// UTF-8, so `decodeURIComponent` throws and the whole frame's text comes
+// back empty — every data frame, and most header frames, would be
+// unrecoverable. This is a hard platform/library constraint, not a
+// tuning problem: neither `qr-scanner` nor the native `BarcodeDetector`
+// exposes raw bytes through their public webcam-scanning API. The fix is to
+// treat "logical frame bytes" (SI-1, compact binary, unaffected) and
+// "optical transport encoding" (how those bytes survive the camera+string
+// decode round trip) as separate concerns: `renderQrFrame` Base64-encodes
+// the frame bytes into an ASCII string before handing them to `qrcode` (an
+// ASCII string is always valid single-byte UTF-8, so it always round-trips
+// exactly), and `decodeQrFrame` reverses it. This costs the ~33% Base64
+// expansion SI-1's "Wire encoding" note originally hoped to avoid — but that
+// note was about avoiding Base64-in-*JSON* overhead on top of the frame
+// fields themselves, not about the physical optical channel's transport
+// encoding, which is a different concern this finding revealed.
+// `maxOpticalPayloadCapacity` reports the smaller, real number of logical
+// frame bytes that fit once this expansion is accounted for; sender-side
+// capacity clamps (`sender/broadcast.ts`, `sender/settings.ts`) use it
+// instead of the raw `maxByteCapacity`.
 
 import { create, toDataURL } from "qrcode";
 
@@ -24,18 +50,57 @@ export interface QrRenderOptions {
 }
 
 /**
+ * Encodes arbitrary bytes as a Base64 ASCII string. @see US-031
+ */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
+
+/**
+ * Decodes a Base64 ASCII string back to its original bytes. @see US-031
+ */
+export function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
  * Renders `bytes` as a QR code, returning a PNG data URL suitable for an
- * `<img>` element. Encodes as a single explicit byte-mode segment so the
- * exact bytes are preserved (no text/encoding reinterpretation). @see US-024
+ * `<img>` element. The bytes are Base64-encoded first (see the module doc
+ * comment on why) and the resulting ASCII string is carried as an explicit
+ * byte-mode segment, so the receiver's `decodeQrFrame` can reverse the exact
+ * transform. @see US-024, US-031
  */
 export function renderQrFrame(
   bytes: Uint8Array,
   options: QrRenderOptions,
 ): Promise<string> {
-  return toDataURL([{ mode: "byte", data: bytes }], {
+  const base64 = bytesToBase64(bytes);
+  return toDataURL([{ mode: "byte", data: new TextEncoder().encode(base64) }], {
     version: options.version,
     errorCorrectionLevel: options.errorCorrectionLevel,
   });
+}
+
+/**
+ * Reverses `renderQrFrame`'s Base64 transport encoding on a string decoded
+ * by `qr-scanner`. Returns `undefined` rather than throwing when `text` is
+ * not valid Base64 (e.g. an unrelated barcode was scanned). @see US-031
+ */
+export function decodeQrFrame(text: string): Uint8Array | undefined {
+  try {
+    return base64ToBytes(text);
+  } catch {
+    return undefined;
+  }
 }
 
 const capacityCache = new Map<string, number>();
@@ -82,4 +147,28 @@ export function maxByteCapacity(
 
   capacityCache.set(key, best);
   return best;
+}
+
+/**
+ * Returns the largest number of *logical protocol frame* bytes that fit at
+ * `version`/`errorCorrectionLevel` once Base64 transport encoding (see the
+ * module doc comment) is accounted for — the number sender-side capacity
+ * clamps must use instead of the raw `maxByteCapacity`, since every frame
+ * byte actually costs 4/3 QR byte-mode bytes on the wire.
+ *
+ * Base64 rounds its output up to the next multiple of 4 characters (its
+ * padding/block scheme), so the exact largest `n` with
+ * `4 * ceil(n / 3) <= rawCapacity` is `3 * floor(rawCapacity / 4)` — *not*
+ * `floor(rawCapacity / 4 * 3)`, which rounds the wrong way and can overstate
+ * capacity by up to 2 bytes, silently overflowing the real QR code (found
+ * as a real failure while implementing US-031: it broke every data frame
+ * for the Balanced preset).
+ * @see US-031
+ */
+export function maxOpticalPayloadCapacity(
+  version: number,
+  errorCorrectionLevel: QrErrorCorrectionLevel,
+): number {
+  const rawCapacity = maxByteCapacity(version, errorCorrectionLevel);
+  return Math.floor(rawCapacity / 4) * 3;
 }

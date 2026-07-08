@@ -8,7 +8,7 @@
 // is `ui/broadcast-view.ts`'s job. @see US-024
 
 import { encode as encodeFountainSymbols } from "../core/codec/erasure";
-import { maxByteCapacity } from "../core/codec/qr";
+import { maxOpticalPayloadCapacity } from "../core/codec/qr";
 import {
   buildDataFrame,
   buildHeaderFrame,
@@ -46,6 +46,11 @@ export interface BroadcastFields {
  * here guarantees at least the systematic (degree-1) source symbols always
  * fit, so a transfer always actually streams data regardless of how the
  * settings were chosen. @see US-024
+ *
+ * Uses `maxOpticalPayloadCapacity`, not the raw QR byte-mode capacity: the
+ * receiver's camera-scanning library only returns a decoded *string*, so
+ * frame bytes must survive a Base64 round trip through it, costing ~33%
+ * of the raw capacity (US-031).
  */
 function effectiveSymbolSize(settings: SenderSettingsParameters): number {
   const overhead = serializeDataFrame(
@@ -57,7 +62,10 @@ function effectiveSymbolSize(settings: SenderSettingsParameters): number {
       d: new Uint8Array(0),
     }),
   ).length;
-  const capacity = maxByteCapacity(settings.densityLevel, settings.eccLevel);
+  const capacity = maxOpticalPayloadCapacity(
+    settings.densityLevel,
+    settings.eccLevel,
+  );
   return Math.max(1, Math.min(settings.chunkSize, capacity - overhead));
 }
 

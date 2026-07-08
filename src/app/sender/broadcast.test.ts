@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { create as createQrCode } from "qrcode";
+import { bytesToBase64 } from "../core/codec/qr";
 import { serializeDataFrame, verifyFrameChecksum } from "../core/protocol";
 import { createTextPayload } from "./payload";
 import { PRESET_PARAMETERS, type SenderSettingsParameters } from "./settings";
@@ -121,13 +122,16 @@ describe("createFrameStream", () => {
 });
 
 describe("serialized data frames against real preset QR capacity", () => {
-  // Regression guard for the capacity bug found while implementing US-024:
-  // every preset's `chunkSize` (US-003) leaves only a razor-thin margin over
-  // a degree-1 data frame's non-payload bytes. If the wire layout in
-  // `serialize.ts` grows again, the very first data frame of every transfer
-  // would silently fail to fit any QR code and would be skipped forever.
+  // Regression guard for the capacity bug found while implementing US-024
+  // (and re-derived against optical capacity for US-031): every preset's
+  // `chunkSize` is sized so a degree-1 data frame, *after Base64 transport
+  // encoding* (US-031), still fits its QR code. This renders the frame the
+  // exact way `renderQrFrame` does — Base64 the serialized bytes, then a
+  // byte-mode segment — so if either the wire layout or the transport
+  // encoding grows, the first data frame of every transfer would silently
+  // fail to fit and be skipped forever.
   it.each(Object.entries(PRESET_PARAMETERS))(
-    "fits a degree-1 data frame at %s's declared density and ECC level",
+    "fits a Base64-encoded degree-1 data frame at %s's declared density and ECC level",
     (_name, preset) => {
       const stream = createFrameStream({
         payload: createTextPayload("x".repeat(preset.chunkSize)),
@@ -140,10 +144,12 @@ describe("serialized data frames against real preset QR capacity", () => {
       expect(dataFrame?.t).toBe("D");
       if (dataFrame?.t !== "D") return;
 
-      const bytes = serializeDataFrame(dataFrame);
+      const transportBytes = new TextEncoder().encode(
+        bytesToBase64(serializeDataFrame(dataFrame)),
+      );
 
       expect(() =>
-        createQrCode([{ mode: "byte", data: bytes }], {
+        createQrCode([{ mode: "byte", data: transportBytes }], {
           version: preset.densityLevel,
           errorCorrectionLevel: preset.eccLevel,
         }),
