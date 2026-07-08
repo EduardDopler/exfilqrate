@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashPayload } from "./index.js";
+import { hashPayload, isImageMimeType } from "./index.js";
 
 // @see US-041
 describe("hashPayload", () => {
@@ -44,5 +44,27 @@ describe("hashPayload", () => {
     const b = await hashPayload(new Uint8Array([2]));
 
     expect(a).not.toBe(b);
+  });
+});
+
+// US-028: Preview an image thumbnail on preflight (sender).
+// US-039: Deliver a verified image (receiver).
+describe("isImageMimeType", () => {
+  it.each(["image/png", "image/jpeg", "image/svg+xml", "image/webp"])(
+    "treats %s as an image",
+    (mimeType) => {
+      expect(isImageMimeType(mimeType)).toBe(true);
+    },
+  );
+
+  it.each(["text/plain", "application/pdf", "application/octet-stream"])(
+    "treats %s as not an image",
+    (mimeType) => {
+      expect(isImageMimeType(mimeType)).toBe(false);
+    },
+  );
+
+  it("treats a missing MIME type as not an image", () => {
+    expect(isImageMimeType(null)).toBe(false);
   });
 });

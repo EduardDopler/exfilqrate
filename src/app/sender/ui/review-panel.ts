@@ -5,7 +5,7 @@
 // safety note. Logic lives in `../review.ts`; this module is presentation
 // only. @see US-021
 
-import { isImageMimeType } from "../payload";
+import { isImageMimeType } from "../../core/io";
 import type { PayloadReviewController } from "../review";
 
 /**

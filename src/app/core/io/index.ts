@@ -3,6 +3,16 @@
 // US-020 (File payload input).
 
 /**
+ * Whether `mimeType` identifies an image. Used for the sender's preflight
+ * thumbnail (US-028) and the receiver's verified image preview/copy
+ * (US-039). A missing/unknown MIME type is treated as "not an image"
+ * rather than guessed from the file name or bytes.
+ */
+export function isImageMimeType(mimeType: string | null): boolean {
+  return mimeType !== null && mimeType.startsWith("image/");
+}
+
+/**
  * Computes the SHA-256 of the full payload bytes, using the browser-native
  * `SubtleCrypto` (`crypto.subtle`), per SI-1's processing step 3 ("compute
  * the SHA-256 over the full payload bytes and place it in the header").

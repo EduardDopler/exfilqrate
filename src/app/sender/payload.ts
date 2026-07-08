@@ -44,15 +44,6 @@ export interface FilePayload {
 export type Payload = TextPayload | FilePayload;
 
 /**
- * Whether `mimeType` identifies an image, for the preflight thumbnail
- * (US-028). A missing/unknown MIME type is treated as "not an image" rather
- * than guessed from the file name or bytes. @see US-028
- */
-export function isImageMimeType(mimeType: string | null): boolean {
-  return mimeType !== null && mimeType.startsWith("image/");
-}
-
-/**
  * Builds a {@link TextPayload} from entered text. The text is encoded as UTF-8
  * with no app-level normalization and no line-ending conversion, so CRLF and LF
  * survive exactly. An empty string is rejected with {@link EmptyPayloadError}.
