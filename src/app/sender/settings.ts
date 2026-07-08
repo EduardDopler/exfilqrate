@@ -4,7 +4,7 @@
 // or manual field changes, per SI-1 "preset first, manual/advanced behind a
 // toggle" and "any deviation from a preset becomes Custom". @see US-022, US-023
 
-import { maxByteCapacity } from "../core/codec/qr";
+import { maxOpticalPayloadCapacity } from "../core/codec/qr";
 import { minimumHeaderFrameSize } from "../core/protocol";
 
 /** QR error-correction levels, from lowest to highest recovery. */
@@ -120,9 +120,14 @@ export class DensityTooLowError extends Error {
 }
 
 /** Whether `densityLevel`/`eccLevel` can hold at least the smallest possible
- * header frame. @see US-023 */
+ * header frame. Uses `maxOpticalPayloadCapacity`, not the raw QR byte-mode
+ * capacity, since frame bytes must survive a Base64 transport round trip
+ * through the receiver's camera-scanning library (US-031). @see US-023 */
 function canCarryHeader(densityLevel: number, eccLevel: EccLevel): boolean {
-  return maxByteCapacity(densityLevel, eccLevel) >= minimumHeaderFrameSize();
+  return (
+    maxOpticalPayloadCapacity(densityLevel, eccLevel) >=
+    minimumHeaderFrameSize()
+  );
 }
 
 export type SenderSettingsListener = (state: SenderSettings) => void;

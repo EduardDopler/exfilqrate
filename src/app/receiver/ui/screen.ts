@@ -1,23 +1,33 @@
 // Receiver screen presentation (see arc42 05_building_block_view.adoc —
 // Receiver Experience). Requests camera access as soon as Receiver mode is
 // active and either shows the live feed or the spec's recovery guidance.
-// Logic lives in `../../core/media`; this module wires it to the DOM.
-// @see US-030
+// Once granted, scans the video feed for compatible barcodes and feeds
+// decoded frames to the transfer detector. Logic lives in `../../core/media`
+// and `../detection.ts`; this module wires it to the DOM. @see US-030,
+// US-031
 
+import QrScanner from "qr-scanner";
+import { decodeQrFrame } from "../../core/codec/qr";
 import {
   CameraAccessDeniedError,
   CameraNotFoundError,
   requestCameraStream,
 } from "../../core/media";
 import type { AppState } from "../../core/state";
+import { createTransferDetection } from "../detection";
+import { renderTransferDetection } from "./detection-panel";
+
+/** How often the video feed is scanned for a barcode, in milliseconds. */
+const SCAN_INTERVAL_MS = 200;
 
 /**
  * Renders the receiver screen into `container`. Camera access is requested
  * the first time `appState`'s mode becomes `"receiver"` (SYS-SI4-001: the
  * request fires on mode activation, not behind an extra "start" step). On
- * success the live feed is shown; on failure the result code and recovery
- * hint are shown instead, with no upload/recorded-media fallback offered.
- * @see US-030
+ * success the live feed is shown and scanning begins automatically — there
+ * is no accept step (SI-1 SYS-SI1-003, US-031); on failure the result code
+ * and recovery hint are shown instead, with no upload/recorded-media
+ * fallback offered. @see US-030, US-031
  */
 export function renderReceiverScreen(
   container: HTMLElement,
@@ -37,7 +47,12 @@ export function renderReceiverScreen(
   video.playsInline = true;
   video.hidden = true;
 
-  container.append(status, video);
+  const detectionContainer = document.createElement("div");
+  detectionContainer.hidden = true;
+  const detection = createTransferDetection();
+  renderTransferDetection(detectionContainer, detection);
+
+  container.append(status, video, detectionContainer);
 
   let cameraRequested = false;
 
@@ -63,6 +78,8 @@ export function renderReceiverScreen(
       status.dataset["result"] = "ok";
       status.textContent =
         "Camera access granted. Point the camera at the sender's screen.";
+      detectionContainer.hidden = false;
+      startScanning();
     } catch (error) {
       if (
         error instanceof CameraAccessDeniedError ||
@@ -74,5 +91,47 @@ export function renderReceiverScreen(
       }
       throw error;
     }
+  }
+
+  /**
+   * Repeatedly scans the live video feed for a barcode and feeds any
+   * decoded content to the transfer detector. Uses `QrScanner.scanImage`
+   * (not the `QrScanner` instance's own camera management) since the video
+   * stream is already granted and attached by `startCamera` above — letting
+   * `QrScanner` request its own `getUserMedia` stream too would conflict
+   * with US-030's camera-access flow. A single reused `qrEngine` (worker or
+   * native `BarcodeDetector`) and canvas keep repeated scans cheap. @see
+   * US-031
+   */
+  function startScanning(): void {
+    const qrEnginePromise = QrScanner.createQrEngine();
+    const scanCanvas = document.createElement("canvas");
+    let scanning = false;
+
+    const scanOnce = async (): Promise<void> => {
+      if (scanning) {
+        return;
+      }
+      scanning = true;
+      try {
+        const qrEngine = await qrEnginePromise;
+        const result = await QrScanner.scanImage(video, {
+          qrEngine,
+          canvas: scanCanvas,
+          returnDetailedScanResult: true,
+        });
+        const bytes = decodeQrFrame(result.data);
+        if (bytes) {
+          detection.feedFrame(bytes);
+        }
+      } catch {
+        // No barcode found in this frame — the common case while aiming;
+        // nothing to report, just try again on the next tick.
+      } finally {
+        scanning = false;
+      }
+    };
+
+    setInterval(() => void scanOnce(), SCAN_INTERVAL_MS);
   }
 }

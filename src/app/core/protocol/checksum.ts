@@ -10,8 +10,13 @@ import { crc32 } from "./crc32";
 export type Frame = HeaderFrame | DataFrame;
 
 function computeChecksum(frame: Frame): number {
+  // The checksum is always computed with `c` zeroed (SI-1) — the real value
+  // is only ever written to the wire, never hashed over itself.
+  const zeroed = { ...frame, c: 0 } as Frame;
   const bytes =
-    frame.t === "H" ? serializeHeaderFrame(frame) : serializeDataFrame(frame);
+    zeroed.t === "H"
+      ? serializeHeaderFrame(zeroed)
+      : serializeDataFrame(zeroed);
   return crc32(bytes);
 }
 
