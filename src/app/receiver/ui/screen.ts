@@ -16,6 +16,7 @@ import {
 import type { AppState } from "../../core/state";
 import { createTransferCollection } from "../collection";
 import { createProgressEstimator } from "../progress";
+import { renderConflictPrompt } from "./conflict-panel";
 import { renderTransferDetection } from "./detection-panel";
 import { renderProgress } from "./progress-panel";
 import { renderProgressGrid } from "./progress-grid";
@@ -65,12 +66,16 @@ export function renderReceiverScreen(
   const progressGridContainer = document.createElement("div");
   renderProgressGrid(progressGridContainer, collection);
 
+  const conflictContainer = document.createElement("div");
+  renderConflictPrompt(conflictContainer, collection);
+
   container.append(
     status,
     video,
     detectionContainer,
     progressContainer,
     progressGridContainer,
+    conflictContainer,
   );
 
   let cameraRequested = false;

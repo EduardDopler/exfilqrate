@@ -35,6 +35,39 @@ export interface TransferDetection {
 }
 
 /**
+ * Decodes `bytes` and returns a `HeaderFrame` only if it is structurally
+ * valid, checksum-verified, and protocol-version-compatible — the shared
+ * "is this even a usable header frame" gate reused by both this module's
+ * own `feedFrame` and `collection.ts`'s richer competing-transfer handling
+ * (US-037), which needs to inspect a header's transfer id itself rather
+ * than have this module's own "ignore a different id" policy applied first.
+ * @see US-031, US-037
+ */
+export function decodeValidHeader(bytes: Uint8Array): HeaderFrame | undefined {
+  const candidate = decodeFrame(bytes);
+  if (!candidate || candidate.t !== "H") {
+    return undefined;
+  }
+
+  const processed = processFrame(candidate);
+  if (!processed.accepted) {
+    return undefined;
+  }
+
+  const validated = validateHeaderFrame(processed.frame);
+  if (!validated.valid) {
+    return undefined;
+  }
+
+  const header = validated.frame;
+  if (!isProtocolVersionCompatible(header.v)) {
+    return undefined;
+  }
+
+  return header;
+}
+
+/**
  * Creates a transfer detector: starts `"waiting"`, and moves to
  * `"detected"` the first time a compatible header frame is decoded. Once
  * detected, later header frames for the *same* transfer id are accepted
@@ -63,23 +96,8 @@ export function createTransferDetection(): TransferDetection {
       return () => listeners.delete(listener);
     },
     feedFrame(bytes) {
-      const candidate = decodeFrame(bytes);
-      if (!candidate || candidate.t !== "H") {
-        return;
-      }
-
-      const processed = processFrame(candidate);
-      if (!processed.accepted) {
-        return;
-      }
-
-      const validated = validateHeaderFrame(processed.frame);
-      if (!validated.valid) {
-        return;
-      }
-
-      const header = validated.frame;
-      if (!isProtocolVersionCompatible(header.v)) {
+      const header = decodeValidHeader(bytes);
+      if (!header) {
         return;
       }
 

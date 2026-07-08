@@ -1,14 +1,22 @@
 // Payload collection (see arc42 05_building_block_view.adoc — Receiver
-// Experience; SI-1; system-use-cases.adoc UC-06 main success scenario).
-// Wraps `detection.ts`'s header detection with a fountain decoder (US-017)
-// so a receiver reconstructs the full payload from whatever data frames it
-// happens to collect — including a receiver that starts collecting only
-// after the sender has already been streaming for a while (late join,
-// US-032). Late join needs no special handling: this module only ever
-// starts decoding *after* a header is detected, so by construction it can
-// never depend on frames from before that point, and the fountain codec
-// itself already tolerates missing, duplicate, and out-of-order symbols
-// (US-017). @see US-032
+// Experience; SI-1; system-use-cases.adoc UC-06/UC-07 main success
+// scenarios). Wraps `detection.ts`'s header detection with a fountain
+// decoder (US-017) so a receiver reconstructs the full payload from
+// whatever data frames it happens to collect — including a receiver that
+// starts collecting only after the sender has already been streaming for a
+// while (late join, US-032). Late join needs no special handling: this
+// module only ever starts decoding *after* a header is detected, so by
+// construction it can never depend on frames from before that point, and
+// the fountain codec itself already tolerates missing, duplicate, and
+// out-of-order symbols (US-017). @see US-032
+//
+// Also resolves competing-transfer conflicts (US-037, UC-07): a handful of
+// intermittent frames from a different transfer id are ignored outright,
+// but once more than `FOREIGN_FRAME_THRESHOLD` frames in a row belong to a
+// *different*, fully-identified (header seen) transfer, collection pauses
+// in a `"conflict"` state until the caller resolves it (continue the
+// current transfer, or switch to the foreign one, setting current progress
+// aside rather than corrupting it).
 
 import {
   buildSymbolFromFrame,
@@ -22,11 +30,21 @@ import {
   validateDataFrame,
   type HeaderFrame,
 } from "../core/protocol";
-import { createTransferDetection } from "./detection";
+import { decodeValidHeader } from "./detection";
+
+/** More than this many consecutive frames from a different, fully
+ * identified transfer trigger a competing-transfer conflict (system use
+ * cases' "more than 3 consecutive frames", UC-07). @see US-037 */
+const FOREIGN_FRAME_THRESHOLD = 3;
 
 export type TransferCollectionState =
   | { readonly status: "waiting" }
   | { readonly status: "collecting"; readonly header: HeaderFrame }
+  | {
+      readonly status: "conflict";
+      readonly header: HeaderFrame;
+      readonly foreignHeader: HeaderFrame;
+    }
   | {
       readonly status: "complete";
       readonly header: HeaderFrame;
@@ -37,6 +55,8 @@ export type TransferCollectionListener = (
   state: TransferCollectionState,
 ) => void;
 
+export type CompetingTransferChoice = "continue" | "switch";
+
 export interface TransferCollection {
   getState(): TransferCollectionState;
   subscribe(listener: TransferCollectionListener): () => void;
@@ -45,26 +65,34 @@ export interface TransferCollection {
   getProgress(): ProgressSnapshot;
   /**
    * Feeds one decoded barcode's raw bytes (already reversed from the QR
-   * optical transport encoding). Header frames are handled via the internal
-   * `TransferDetection`; data frames are only ever collected once a header
-   * has been detected, and only when they belong to the detected transfer.
-   * Notifies subscribers on every accepted data frame, not just on a state
-   * transition, so a progress bar can track incremental gains (US-033).
-   * @see US-032
+   * optical transport encoding). Data frames are only ever collected once a
+   * header has been detected. Notifies subscribers on every accepted data
+   * frame, not just on a state transition, so a progress bar can track
+   * incremental gains (US-033). @see US-032
    */
   feedFrame(bytes: Uint8Array): void;
+  /**
+   * Resolves a `"conflict"` state (US-037): `"continue"` keeps the current
+   * transfer's progress intact and resumes collecting it, ignoring the
+   * foreign transfer; `"switch"` sets the current progress aside and starts
+   * collecting the foreign transfer instead, under its own header. A no-op
+   * when not currently in `"conflict"`.
+   */
+  resolveConflict(choice: CompetingTransferChoice): void;
 }
 
 /**
  * Creates a transfer collector: starts `"waiting"`, moves to `"collecting"`
  * the moment a header is detected (US-031), and moves to `"complete"` once
  * enough data frames have been collected to reconstruct the full payload
- * (US-017). @see US-032
+ * (US-017). @see US-032, US-037
  */
 export function createTransferCollection(): TransferCollection {
-  const detection = createTransferDetection();
   let decoder: FountainDecoder | undefined;
   let state: TransferCollectionState = { status: "waiting" };
+  let foreignId: number | undefined;
+  let foreignCount = 0;
+  let foreignHeader: HeaderFrame | undefined;
   const listeners = new Set<TransferCollectionListener>();
 
   const notify = (): void => {
@@ -73,13 +101,105 @@ export function createTransferCollection(): TransferCollection {
     }
   };
 
-  detection.subscribe((detectionState) => {
-    if (detectionState.status === "detected" && state.status === "waiting") {
-      decoder = createFountainDecoder();
-      state = { status: "collecting", header: detectionState.header };
+  const resetForeignTracking = (): void => {
+    foreignId = undefined;
+    foreignCount = 0;
+    foreignHeader = undefined;
+  };
+
+  const beginCollecting = (header: HeaderFrame): void => {
+    decoder = createFountainDecoder();
+    state = { status: "collecting", header };
+    resetForeignTracking();
+  };
+
+  /** Records one frame carrying a different transfer id than the one
+   * currently being collected, and raises a `"conflict"` once sustained.
+   * @see US-037 */
+  const trackForeignFrame = (id: number, header?: HeaderFrame): void => {
+    if (foreignId !== id) {
+      foreignId = id;
+      foreignCount = 0;
+      foreignHeader = undefined;
+    }
+    foreignCount += 1;
+    if (header) {
+      foreignHeader = header;
+    }
+
+    if (
+      state.status === "collecting" &&
+      foreignCount > FOREIGN_FRAME_THRESHOLD &&
+      foreignHeader
+    ) {
+      state = {
+        status: "conflict",
+        header: state.header,
+        foreignHeader,
+      };
       notify();
     }
-  });
+  };
+
+  const handleHeader = (header: HeaderFrame): void => {
+    if (state.status === "waiting") {
+      beginCollecting(header);
+      notify();
+      return;
+    }
+    if (state.status !== "collecting") {
+      return; // "conflict" (awaiting resolution) or "complete": ignore.
+    }
+    if (header.id === state.header.id) {
+      resetForeignTracking();
+      return;
+    }
+    trackForeignFrame(header.id, header);
+  };
+
+  const handleDataFrame = (bytes: Uint8Array): void => {
+    if (state.status !== "collecting" || !decoder) {
+      return;
+    }
+
+    const candidate = decodeFrame(bytes);
+    if (!candidate || candidate.t !== "D") {
+      return;
+    }
+    const processed = processFrame(candidate);
+    if (!processed.accepted) {
+      return;
+    }
+    const validated = validateDataFrame(processed.frame);
+    if (!validated.valid) {
+      return;
+    }
+
+    const frame = validated.frame;
+    if (frame.id !== state.header.id) {
+      trackForeignFrame(frame.id);
+      return;
+    }
+
+    resetForeignTracking();
+    const symbol = buildSymbolFromFrame(
+      frame.ix,
+      frame.d,
+      state.header.sym,
+      state.header.sz,
+    );
+    const result = decoder.decodeSymbol(symbol);
+    if (result.complete) {
+      state = {
+        status: "complete",
+        header: state.header,
+        payload: result.payload,
+      };
+    }
+    // Notify on every accepted symbol, not just on the completion
+    // transition, so a progress bar can track incremental gains (US-033).
+    notify();
+  };
 
   return {
     getState() {
@@ -93,42 +213,23 @@ export function createTransferCollection(): TransferCollection {
       return decoder?.progress() ?? { fraction: 0, origins: [] };
     },
     feedFrame(bytes) {
-      detection.feedFrame(bytes);
-      if (state.status !== "collecting" || !decoder) {
+      const header = decodeValidHeader(bytes);
+      if (header) {
+        handleHeader(header);
         return;
       }
-
-      const candidate = decodeFrame(bytes);
-      if (!candidate || candidate.t !== "D") {
+      handleDataFrame(bytes);
+    },
+    resolveConflict(choice) {
+      if (state.status !== "conflict") {
         return;
       }
-
-      const processed = processFrame(candidate);
-      if (!processed.accepted) {
-        return;
+      if (choice === "switch") {
+        beginCollecting(state.foreignHeader);
+      } else {
+        state = { status: "collecting", header: state.header };
+        resetForeignTracking();
       }
-
-      const validated = validateDataFrame(processed.frame, state.header.id);
-      if (!validated.valid) {
-        return;
-      }
-
-      const symbol = buildSymbolFromFrame(
-        validated.frame.ix,
-        validated.frame.d,
-        state.header.sym,
-        state.header.sz,
-      );
-      const result = decoder.decodeSymbol(symbol);
-      if (result.complete) {
-        state = {
-          status: "complete",
-          header: state.header,
-          payload: result.payload,
-        };
-      }
-      // Notify on every accepted symbol, not just on the completion
-      // transition, so a progress bar can track incremental gains (US-033).
       notify();
     },
   };

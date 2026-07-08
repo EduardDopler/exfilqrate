@@ -247,3 +247,160 @@ describe("createTransferCollection", () => {
     expect(collection.getState().status).toBe("collecting");
   });
 });
+
+// US-037: Resolve a competing-transfer conflict.
+describe("createTransferCollection competing-transfer conflict", () => {
+  function startCollecting(
+    collection: ReturnType<typeof createTransferCollection>,
+  ) {
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+  }
+
+  it("ignores a few brief foreign header frames without raising a conflict", () => {
+    const collection = createTransferCollection();
+    startCollecting(collection);
+
+    for (let i = 0; i < 3; i++) {
+      collection.feedFrame(
+        sealedHeaderBytes({ id: 999, sz: 5, sym: 1, symSz: 16 }),
+      );
+    }
+
+    const state = collection.getState();
+    expect(state.status).toBe("collecting");
+    if (state.status === "collecting") {
+      expect(state.header.id).toBe(1);
+    }
+  });
+
+  it("raises a conflict once more than 3 consecutive foreign header frames appear", () => {
+    const collection = createTransferCollection();
+    startCollecting(collection);
+
+    for (let i = 0; i < 4; i++) {
+      collection.feedFrame(
+        sealedHeaderBytes({ id: 999, sz: 5, sym: 1, symSz: 16 }),
+      );
+    }
+
+    const state = collection.getState();
+    expect(state.status).toBe("conflict");
+    if (state.status === "conflict") {
+      expect(state.header.id).toBe(1);
+      expect(state.foreignHeader.id).toBe(999);
+    }
+  });
+
+  it("resets the foreign streak when a current-transfer frame arrives in between", () => {
+    const collection = createTransferCollection();
+    startCollecting(collection);
+
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 999, sz: 5, sym: 1, symSz: 16 }),
+    );
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 999, sz: 5, sym: 1, symSz: 16 }),
+    );
+    // A current-transfer header arrives, resetting the foreign streak.
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 999, sz: 5, sym: 1, symSz: 16 }),
+    );
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 999, sz: 5, sym: 1, symSz: 16 }),
+    );
+
+    expect(collection.getState().status).toBe("collecting");
+  });
+
+  it('"continue" keeps the current transfer\'s progress and resumes ignoring the foreign one', () => {
+    const payload = new TextEncoder().encode("hello receiver, keep going");
+    const symbolSize = 16;
+    const k = Math.ceil(payload.length / symbolSize);
+    const symbols = encode(payload, symbolSize);
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 1,
+        sz: payload.length,
+        sym: k,
+        symSz: symbolSize,
+      }),
+    );
+    // Collect one symbol before the conflict appears.
+    const first = symbols.next().value!;
+    collection.feedFrame(sealedDataFrameBytes(1, 0, first.indices, first.data));
+    const progressBeforeConflict = collection.getProgress().fraction;
+    expect(progressBeforeConflict).toBeGreaterThan(0);
+
+    for (let i = 0; i < 4; i++) {
+      collection.feedFrame(
+        sealedHeaderBytes({ id: 999, sz: 5, sym: 1, symSz: symbolSize }),
+      );
+    }
+    expect(collection.getState().status).toBe("conflict");
+
+    collection.resolveConflict("continue");
+
+    const state = collection.getState();
+    expect(state.status).toBe("collecting");
+    if (state.status === "collecting") {
+      expect(state.header.id).toBe(1);
+    }
+    // Progress made before the conflict is preserved, not reset.
+    expect(collection.getProgress().fraction).toBe(progressBeforeConflict);
+
+    // Collecting the current transfer can still proceed to completion.
+    let seq = 1;
+    for (let i = 1; i < k; i++) {
+      const symbol = symbols.next().value!;
+      collection.feedFrame(
+        sealedDataFrameBytes(1, seq++, symbol.indices, symbol.data),
+      );
+    }
+    const finalState = collection.getState();
+    expect(finalState.status).toBe("complete");
+    if (finalState.status === "complete") {
+      expect(finalState.payload).toEqual(payload);
+    }
+  });
+
+  it('"switch" sets the current transfer aside and starts collecting the foreign one', () => {
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+
+    for (let i = 0; i < 4; i++) {
+      collection.feedFrame(
+        sealedHeaderBytes({ id: 999, sz: 8, sym: 1, symSz: 16 }),
+      );
+    }
+    expect(collection.getState().status).toBe("conflict");
+
+    collection.resolveConflict("switch");
+
+    const state = collection.getState();
+    expect(state.status).toBe("collecting");
+    if (state.status === "collecting") {
+      expect(state.header.id).toBe(999);
+      expect(state.header.sz).toBe(8);
+    }
+    // Progress resets for the newly adopted transfer.
+    expect(collection.getProgress()).toEqual({ fraction: 0, origins: [] });
+  });
+
+  it("resolveConflict is a no-op when not currently in conflict", () => {
+    const collection = createTransferCollection();
+    startCollecting(collection);
+
+    expect(() => collection.resolveConflict("continue")).not.toThrow();
+    expect(() => collection.resolveConflict("switch")).not.toThrow();
+    expect(collection.getState().status).toBe("collecting");
+  });
+});
