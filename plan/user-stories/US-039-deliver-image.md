@@ -1,6 +1,6 @@
 # US-039: Deliver a verified image
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: receiver`, `priority: should`, `area: ui`
 **Epic:** EPIC-06

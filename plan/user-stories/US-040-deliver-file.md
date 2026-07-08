@@ -1,6 +1,6 @@
 # US-040: Deliver a verified file
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: receiver`, `priority: must`, `area: ui`
 **Epic:** EPIC-06

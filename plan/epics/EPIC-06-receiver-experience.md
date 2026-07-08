@@ -1,6 +1,6 @@
 # EPIC-06: Receiver Experience
 
-**Status:** in-progress (blocked — see note below)
+**Status:** done
 
 **Labels:** `epic`, `epic: receiver`, `priority: must`
 
@@ -129,4 +129,10 @@ is functionally complete; leaving `Status: in-progress` rather than `done`
 per this project's convention (only mark an epic `done` once told all
 reviews passed). 282 unit tests + `tsc --noEmit` + prettier + 45 e2e tests
 all green on `epic/06-receiver-experience` as of this note.
+
+## Progress note (2026-07-08, approved)
+
+User reviewed and responded "Approved". US-038, US-039, and US-040 all set
+`Status: done`. Every child story (US-030 through US-040) is now `done`.
+Epic itself set `Status: done` and merged (`--no-ff`) into `main`.
 
