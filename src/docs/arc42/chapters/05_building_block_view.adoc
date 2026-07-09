@@ -56,7 +56,7 @@ Rel(ui_node, store_node, "Saves and retrieves performance logs")
 
 [options="header",cols="1,2,3"]
 |===
-|Component Name|Directory Path (provisional)|Major Responsibility
+|Component Name|Directory Path|Major Responsibility
 |*UI Rendering Core*|`src/app/ui/`|Interacts with standard browser DOM APIs. Controls screen layout, reactive progress bars, and image payload previews. Holds the shared app shell and the Sender/Receiver mode selection; mode-specific screens live under `src/app/sender/` and `src/app/receiver/`.
 |*State Coordinator*|`src/app/core/state/`|Drives the central finite state machines. Emits safety-critical lifecycle events like reset bounds and competing transfer traps.
 |*Optical Protocol*|`src/app/core/protocol/`|Defines the header and data frame schemas, per-frame checksums, header interleaving, and the single integer protocol version. Mode-agnostic; shared by sender and receiver.

@@ -1091,7 +1091,7 @@ exfilqrate solves this by implementing a Fountain erasure coding design:</p>
 <thead>
 <tr>
 <th class="tableblock halign-left valign-top">Component Name</th>
-<th class="tableblock halign-left valign-top">Directory Path (provisional)</th>
+<th class="tableblock halign-left valign-top">Directory Path</th>
 <th class="tableblock halign-left valign-top">Major Responsibility</th>
 </tr>
 </thead>
@@ -1857,7 +1857,7 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <p>Live QR decode performance on real mobile hardware is currently an estimate based on the documented design and published benchmarks of <code>qr-scanner</code>, not a measurement; US-030 and US-034 should capture a real measurement once a camera feed exists, falling back to <code>zxing-wasm</code> if the Safari (no native <code>BarcodeDetector</code>) path proves too slow.</p>
 </li>
 <li>
-<p>The provisional 16-byte per-frame protocol-overhead reserve used to size chunk sizes above must be corrected once US-011 through US-013 fix the actual header/data frame binary layout.</p>
+<p><strong>Resolved:</strong> the provisional 16-byte per-frame protocol-overhead reserve used to size chunk sizes above has since been fixed against the real frame layout (US-011 through US-013 landed the binary framing). US-024 confirmed a systematic frame fits in exactly a 16-byte envelope, and US-058 removed the on-wire source-index set to make the envelope a constant 13 bytes for every frame regardless of degree — see the post-implementation findings below.</p>
 </li>
 <li>
 <p><strong>Post-implementation finding (EPIC-03/04):</strong> <code>luby-transform</code> identifies each data symbol by an <strong>explicit set</strong> of source-block indices (degree 1..K, 4 bytes per index in its native <code>blockToBinary</code> layout), not by a single seed/index integer as the provisional data-frame schema first assumed — its non-seeded repair randomness cannot be reproduced from a seed, so the indices must travel on the wire. Per-frame protocol overhead is therefore <strong>variable and degree-dependent</strong>, not the fixed ~16-byte reserve above; high-degree repair symbols consume extra capacity against the tightest presets (Reliable, 220 B). The SI-1 data-frame field set has been corrected to an index-set model; the concrete wire layout — including whether to drop the codec&#8217;s per-block <code>k</code>/<code>bytes</code>/<code>checksum</code>, which are redundant with the header&#8217;s <code>sym</code>/<code>sz</code> and the per-frame <code>c</code> — stays provisional until US-024 sizes it against measured QR byte-mode capacity.</p>
