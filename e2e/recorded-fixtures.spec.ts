@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import {
   FIXTURES_DIR,
@@ -19,6 +19,21 @@ import {
 // substitution EPIC-06's `receiver-camera-access-granted.spec.ts` already
 // makes with Chromium's synthetic fake-camera device, just fed by a real
 // file instead.
+//
+// Two gotchas found while building this, both worth remembering:
+//   1. `page.route()` does NOT intercept an `<video src>` element's network
+//      request in this Chromium/Playwright combination — the request goes
+//      straight past any registered route. The fixture bytes are instead
+//      inlined as a `blob:` URL (read the file in Node, base64-encode, decode
+//      back to bytes in-page), which needs no interception at all.
+//   2. Installing the `getUserMedia` override via `page.addInitScript()`
+//      appears to throw before it reaches `Object.defineProperty` (likely
+//      from appending the fixture `<video>` to `document.documentElement`
+//      too early in the document lifecycle) — Playwright does not surface
+//      that failure to the test, so the override silently never takes
+//      effect and the REAL camera API prompts instead. Installing it via
+//      `page.evaluate()` right after `page.goto()` (where `document.body`
+//      reliably exists) avoids this.
 //
 // No fixture video files are committed yet — see this ticket's Analysis
 // section for why the PRD's actual minimum set (clips "captured from the
@@ -47,44 +62,69 @@ test.describe("Recorded video fixtures", () => {
       }
       const { metadata, videoPath } = fixture;
 
-      await page.route(`**/__fixtures__/${metadata.videoFile}`, (route) =>
-        route.fulfill({ path: videoPath }),
-      );
+      await page.goto("/");
 
-      await page.addInitScript((videoUrl: string) => {
-        const fixtureVideo = document.createElement("video");
-        fixtureVideo.src = videoUrl;
-        fixtureVideo.loop = true;
-        fixtureVideo.muted = true;
-        fixtureVideo.playsInline = true;
-        fixtureVideo.style.display = "none";
-        document.documentElement.appendChild(fixtureVideo);
+      const videoMimeType = metadata.videoFile.endsWith(".mp4")
+        ? "video/mp4"
+        : "video/webm";
+      const videoBase64 = readFileSync(videoPath).toString("base64");
+      await page.evaluate(
+        ({ base64, mimeType }: { base64: string; mimeType: string }) => {
+          return new Promise<void>((resolve, reject) => {
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+              bytes[i] = binary.charCodeAt(i);
+            }
+            const blobUrl = URL.createObjectURL(
+              new Blob([bytes], { type: mimeType }),
+            );
+            const fixtureVideo = document.createElement("video");
+            fixtureVideo.src = blobUrl;
+            fixtureVideo.loop = true;
+            fixtureVideo.muted = true;
+            fixtureVideo.playsInline = true;
+            fixtureVideo.style.display = "none";
+            document.body.appendChild(fixtureVideo);
 
-        const streamReady = new Promise<MediaStream>((resolve) => {
-          fixtureVideo.addEventListener(
-            "loadeddata",
-            () => {
-              void fixtureVideo.play().then(() =>
-                resolve(
-                  (
-                    fixtureVideo as HTMLVideoElement & {
-                      captureStream(): MediaStream;
-                    }
-                  ).captureStream(),
+            fixtureVideo.addEventListener("error", () => {
+              const err = fixtureVideo.error;
+              reject(
+                new Error(
+                  `fixture video failed to load: code=${err?.code} message=${err?.message}`,
                 ),
               );
-            },
-            { once: true },
-          );
-        });
+            });
+            fixtureVideo.addEventListener(
+              "loadeddata",
+              () => {
+                void fixtureVideo
+                  .play()
+                  .then(() => {
+                    const stream = (
+                      fixtureVideo as HTMLVideoElement & {
+                        captureStream(): MediaStream;
+                      }
+                    ).captureStream();
+                    Object.defineProperty(
+                      navigator.mediaDevices,
+                      "getUserMedia",
+                      {
+                        value: () => Promise.resolve(stream),
+                        configurable: true,
+                      },
+                    );
+                    resolve();
+                  })
+                  .catch((e: unknown) => reject(e as Error));
+              },
+              { once: true },
+            );
+          });
+        },
+        { base64: videoBase64, mimeType: videoMimeType },
+      );
 
-        Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-          value: () => streamReady,
-          configurable: true,
-        });
-      }, `/__fixtures__/${metadata.videoFile}`);
-
-      await page.goto("/");
       await page.getByRole("button", { name: "Receiver" }).click();
 
       const verificationStatus = page.locator(".verification__status");
