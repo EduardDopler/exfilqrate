@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CALIBRATION_STORAGE_KEY,
   ERR_STORAGE_UNAVAILABLE,
+  readCalibrationResult,
   writeCalibrationResult,
   type CalibrationStorageRecord,
 } from "./index";
@@ -87,5 +88,57 @@ describe("writeCalibrationResult", () => {
 
     const outcome = writeCalibrationResult(record);
     expect(outcome).toEqual({ ok: false, code: ERR_STORAGE_UNAVAILABLE });
+  });
+});
+
+// US-048
+describe("readCalibrationResult", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns the stored result when its protocol version matches", () => {
+    const storage = createFakeLocalStorage();
+    vi.stubGlobal("localStorage", storage);
+    writeCalibrationResult(record);
+
+    expect(readCalibrationResult(1)).toEqual({ status: "valid", record });
+  });
+
+  it("returns none when nothing is stored", () => {
+    const storage = createFakeLocalStorage();
+    vi.stubGlobal("localStorage", storage);
+
+    expect(readCalibrationResult(1)).toEqual({ status: "none" });
+  });
+
+  it("treats a protocol version mismatch as expired and deletes the key", () => {
+    const storage = createFakeLocalStorage();
+    vi.stubGlobal("localStorage", storage);
+    writeCalibrationResult(record);
+
+    expect(readCalibrationResult(2)).toEqual({ status: "expired" });
+    expect(storage.getItem(CALIBRATION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("treats malformed JSON as no result and deletes the key (silent recovery)", () => {
+    const storage = createFakeLocalStorage();
+    vi.stubGlobal("localStorage", storage);
+    storage.setItem(CALIBRATION_STORAGE_KEY, "{not valid json");
+
+    expect(readCalibrationResult(1)).toEqual({ status: "none" });
+    expect(storage.getItem(CALIBRATION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("treats a value failing schema validation as no result and deletes the key", () => {
+    const storage = createFakeLocalStorage();
+    vi.stubGlobal("localStorage", storage);
+    storage.setItem(
+      CALIBRATION_STORAGE_KEY,
+      JSON.stringify({ v: 1, format: "JAB" }),
+    );
+
+    expect(readCalibrationResult(1)).toEqual({ status: "none" });
+    expect(storage.getItem(CALIBRATION_STORAGE_KEY)).toBeNull();
   });
 });

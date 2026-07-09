@@ -69,3 +69,101 @@ export function writeCalibrationResult(
     return { ok: false, code: ERR_STORAGE_UNAVAILABLE };
   }
 }
+
+const ECC_LEVELS: readonly CalibrationEccLevel[] = ["L", "M", "Q", "H"];
+const PRESET_LABELS: readonly CalibrationRecommendedPresetLabel[] = [
+  "Reliable",
+  "Balanced",
+  "Fast",
+  "Maximum",
+  "Custom",
+];
+
+/** Validates untrusted parsed JSON against SI-2's schema before it is
+ * trusted as a `CalibrationStorageRecord` — the read-side counterpart to
+ * `writeCalibrationResult`'s type-enforced write, mirroring
+ * `core/protocol`'s "build vs. validate untrusted input" split. */
+function isCalibrationStorageRecord(
+  value: unknown,
+): value is CalibrationStorageRecord {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate["v"] === "number" &&
+    Number.isInteger(candidate["v"]) &&
+    (candidate["v"] as number) >= 1 &&
+    typeof candidate["timestamp"] === "number" &&
+    Number.isInteger(candidate["timestamp"]) &&
+    (candidate["deviceLabel"] === undefined ||
+      typeof candidate["deviceLabel"] === "string") &&
+    candidate["format"] === "QR" &&
+    typeof candidate["frameRate"] === "number" &&
+    Number.isInteger(candidate["frameRate"]) &&
+    (candidate["frameRate"] as number) >= 1 &&
+    (candidate["frameRate"] as number) <= 30 &&
+    ECC_LEVELS.includes(candidate["eccLevel"] as CalibrationEccLevel) &&
+    typeof candidate["symbolDensity"] === "number" &&
+    Number.isInteger(candidate["symbolDensity"]) &&
+    (candidate["symbolDensity"] as number) >= 1 &&
+    (candidate["symbolDensity"] as number) <= 40 &&
+    typeof candidate["measuredDecodeRate"] === "number" &&
+    (candidate["measuredDecodeRate"] as number) >= 0 &&
+    (candidate["measuredDecodeRate"] as number) <= 1 &&
+    typeof candidate["estimatedThroughputBps"] === "number" &&
+    (candidate["estimatedThroughputBps"] as number) >= 0 &&
+    PRESET_LABELS.includes(
+      candidate["recommendedPreset"] as CalibrationRecommendedPresetLabel,
+    )
+  );
+}
+
+export type ReadCalibrationResultOutcome =
+  | { readonly status: "valid"; readonly record: CalibrationStorageRecord }
+  | { readonly status: "expired" }
+  | { readonly status: "none" };
+
+/**
+ * Reads the stored calibration result and checks it against
+ * `currentProtocolVersion`. A missing key, malformed JSON, or a value
+ * failing schema validation are all treated the same way — `"none"`,
+ * deleting the key if one was present (SI-2's "Parse Exception" rule: the
+ * app behaves as if no result exists, UC-09 BR-001). A value whose stored
+ * `v` no longer matches `currentProtocolVersion` is `"expired"`; the key is
+ * deleted so it is never read as valid again (`C-10`, SI-2 rule 3).
+ * @see US-048
+ */
+export function readCalibrationResult(
+  currentProtocolVersion: number,
+): ReadCalibrationResultOutcome {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(CALIBRATION_STORAGE_KEY);
+  } catch {
+    return { status: "none" };
+  }
+  if (raw === null) {
+    return { status: "none" };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    localStorage.removeItem(CALIBRATION_STORAGE_KEY);
+    return { status: "none" };
+  }
+
+  if (!isCalibrationStorageRecord(parsed)) {
+    localStorage.removeItem(CALIBRATION_STORAGE_KEY);
+    return { status: "none" };
+  }
+
+  if (parsed.v !== currentProtocolVersion) {
+    localStorage.removeItem(CALIBRATION_STORAGE_KEY);
+    return { status: "expired" };
+  }
+
+  return { status: "valid", record: parsed };
+}

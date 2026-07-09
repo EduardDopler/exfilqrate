@@ -17,7 +17,9 @@ import {
 } from "../../core/media";
 import {
   ERR_STORAGE_UNAVAILABLE,
+  readCalibrationResult,
   writeCalibrationResult,
+  type CalibrationStorageRecord,
 } from "../../core/storage";
 import {
   createCalibrationRun,
@@ -43,6 +45,44 @@ function describeConfiguration(
 ): string {
   const label = configuration.presetName ?? "Custom";
   return `${label} (density ${configuration.densityLevel}, ECC ${configuration.eccLevel}, ${configuration.frameRate} fps)`;
+}
+
+/** Formats the stored result (US-047) as UC-09's "reuse" display: shown
+ * with its allowed metadata, or the expired/none guidance — always
+ * display-only; reusing it means manually picking that preset in Settings
+ * (US-022), not an "apply" action here. @see US-048 */
+function formatStoredResult(currentProtocolVersion: number): {
+  readonly text: string;
+  readonly result?: string;
+} {
+  const outcome = readCalibrationResult(currentProtocolVersion);
+  if (outcome.status === "none") {
+    return {
+      text: "ERR_NO_CALIBRATION: No stored calibration result yet. Run a sweep above to get a recommendation.",
+      result: "ERR_NO_CALIBRATION",
+    };
+  }
+  if (outcome.status === "expired") {
+    return {
+      text: "ERR_CALIBRATION_EXPIRED: The stored result no longer matches the current protocol version. Run calibration again.",
+      result: "ERR_CALIBRATION_EXPIRED",
+    };
+  }
+  return { text: describeStoredRecord(outcome.record) };
+}
+
+function describeStoredRecord(record: CalibrationStorageRecord): string {
+  const when = new Date(record.timestamp).toISOString();
+  const device = record.deviceLabel ? `, ${record.deviceLabel}` : "";
+  const settings =
+    record.recommendedPreset === "Custom"
+      ? `density ${record.symbolDensity}, ECC ${record.eccLevel}, ${record.frameRate} fps`
+      : `the ${record.recommendedPreset} preset`;
+  return (
+    `Last calibration (${when}${device}, protocol v${record.v}): ` +
+    `recommends ${settings} ` +
+    `(measured ${formatPercent(record.measuredDecodeRate)} decode rate, ~${record.estimatedThroughputBps} B/s).`
+  );
 }
 
 /**
@@ -87,6 +127,9 @@ export function renderCalibrationPanel(container: HTMLElement): void {
   storageNotice.className = "calibration-panel__storage-notice";
   storageNotice.hidden = true;
 
+  const storedResult = document.createElement("p");
+  storedResult.className = "calibration-panel__stored-result";
+
   const alternativesDetails = document.createElement("details");
   alternativesDetails.className = "calibration-panel__alternatives";
   alternativesDetails.hidden = true;
@@ -96,6 +139,7 @@ export function renderCalibrationPanel(container: HTMLElement): void {
   alternativesDetails.append(alternativesSummary, alternativesList);
 
   container.append(
+    storedResult,
     status,
     video,
     startButton,
@@ -157,6 +201,18 @@ export function renderCalibrationPanel(container: HTMLElement): void {
 
   run.subscribe(render);
   render(run.getState());
+
+  function refreshStoredResult(): void {
+    const stored = formatStoredResult(getProtocolVersion());
+    storedResult.textContent = stored.text;
+    if (stored.result) {
+      storedResult.dataset["result"] = stored.result;
+    } else {
+      storedResult.removeAttribute("data-result");
+    }
+  }
+
+  refreshStoredResult();
 
   function stopCamera(): void {
     if (scanTimer !== undefined) {
@@ -242,6 +298,7 @@ export function renderCalibrationPanel(container: HTMLElement): void {
           storageNotice.dataset["result"] = ERR_STORAGE_UNAVAILABLE;
           storageNotice.textContent = `${ERR_STORAGE_UNAVAILABLE}: Could not save this result locally; default presets remain available.`;
         }
+        refreshStoredResult();
       }
     }
   });
