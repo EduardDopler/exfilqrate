@@ -38,6 +38,14 @@ recovers it.
 - US-051 Block receiving on protocol mismatch with guidance
 - US-052 Explain unavailable features and capabilities
 
+## Progress note (2026-07-09)
+
+All three child stories (US-050, US-051, US-052) are implemented, tested, and
+committed on `epic/09-compatibility-and-diagnostics` — every child is now
+`in-review`. Status stays `in-progress` (not `done`) pending explicit review
+approval. See each ticket's own `## Analysis` section for implementation
+notes.
+
 ## References
 
 - PRD: _Versioning_, _App and Protocol Versioning_, _Compatibility
