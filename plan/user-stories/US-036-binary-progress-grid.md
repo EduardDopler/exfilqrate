@@ -86,3 +86,31 @@ test. The underlying `SymbolOrigin` derivation is already covered by
   here only verifies the grid stays hidden absent a detected file transfer.
 
 **Open questions:** None blocking.
+
+## Reevaluation (2026-07-09)
+
+Color alone did not survive contact with the unstyled app: with no CSS,
+every cell looked identical (an empty `<span>`), so progress was invisible
+regardless of the underlying class mapping. Added a distinct glyph per
+`SymbolOrigin` — missing `○`, direct `◐`, reconstructed `●` — set as each
+cell's `textContent` alongside its existing class, so state is legible
+without relying on color at all.
+
+Extracted the glyph/class mapping into a pure `computeGridCells(origins)`
+function (no DOM), letting it be unit-tested despite this module's
+DOM-heavy rest, per AGENTS.md's Vitest-logic/Playwright-DOM split. New
+`progress-grid.test.ts` covers: the ○/◐/● mapping, the paired CSS classes,
+and that cell count equals `origins.length` — confirming the grid's size
+tracks the transfer's source symbol count `k` rather than a fixed constant
+(so it scales with payload size).
+
+Considered adding e2e coverage for the glyphs actually appearing in the
+DOM, but decided against a new test-only seam (e.g. exposing a stub
+collection on `window`) to drive it: every sibling receiver story
+(US-031/032/033, US-038–043) hits the same wall — Chromium's fake camera
+can't project our own rendered frames as its video source, so none of them
+can reach `"collecting"`/`"complete"` in Playwright today — and all defer
+that coverage to EPIC-10's recorded video fixtures (US-054) rather than
+inventing a one-off mechanism. Kept consistent with that precedent; the
+existing e2e spec's hidden-state assertion is unchanged.
+

@@ -17,6 +17,36 @@ const ORIGIN_CLASS: Record<SymbolOrigin, string> = {
   reconstructed: "progress-grid__cell--reconstructed",
 };
 
+// Distinct glyphs so each symbol's state is visible without relying on
+// color coding (US-036 reevaluation): missing is a hollow circle, direct
+// is a half-filled circle, reconstructed is a filled circle.
+const ORIGIN_CHAR: Record<SymbolOrigin, string> = {
+  missing: "\u25CB", // ○
+  direct: "\u25D0", // ◐
+  reconstructed: "\u25CF", // ●
+};
+
+/** A single grid cell's presentation, derived from one `SymbolOrigin`. */
+export interface GridCell {
+  readonly char: string;
+  readonly className: string;
+}
+
+/**
+ * Maps each origin to its cell glyph and CSS class. Pure and DOM-free so it
+ * can be unit-tested (AGENTS.md's Vitest-logic/Playwright-DOM split); one
+ * cell is produced per `origins` entry, so the grid's size tracks the
+ * transfer's source symbol count `k`, not a fixed constant. @see US-036
+ */
+export function computeGridCells(
+  origins: readonly SymbolOrigin[],
+): GridCell[] {
+  return origins.map((origin) => ({
+    char: ORIGIN_CHAR[origin],
+    className: `progress-grid__cell ${ORIGIN_CLASS[origin]}`,
+  }));
+}
+
 /**
  * Renders the binary progress grid into `container`, replacing any prior
  * content. Only shown for file payloads; hidden entirely for text (US-035
@@ -48,9 +78,10 @@ export function renderProgressGrid(
 
     const { origins } = collection.getProgress();
     container.replaceChildren(
-      ...origins.map((origin) => {
+      ...computeGridCells(origins).map(({ char, className }) => {
         const cell = document.createElement("span");
-        cell.className = `progress-grid__cell ${ORIGIN_CLASS[origin]}`;
+        cell.className = className;
+        cell.textContent = char;
         return cell;
       }),
     );
