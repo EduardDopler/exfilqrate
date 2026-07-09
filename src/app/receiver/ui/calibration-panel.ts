@@ -299,6 +299,12 @@ export function renderCalibrationPanel(
   function startScanning(): void {
     const qrEnginePromise = QrScanner.createQrEngine();
     const scanCanvas = document.createElement("canvas");
+    // Pre-create the 2D context so it's the one qr-scanner's internal
+    // `getContext("2d", { alpha: false })` call reuses (a canvas's context
+    // is fixed on first creation). `willReadFrequently` hints the browser to
+    // keep this canvas on the CPU, since every scan reads it back via
+    // `getImageData` in qr-scanner's non-`BarcodeDetector` fallback path.
+    scanCanvas.getContext("2d", { alpha: false, willReadFrequently: true });
     let scanning = false;
 
     const scanOnce = async (): Promise<void> => {
