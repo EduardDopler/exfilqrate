@@ -91,6 +91,23 @@ export function renderQrFrame(
 }
 
 /**
+ * Renders a plain ASCII `text` string as a QR code, returning a PNG data
+ * URL. Unlike `renderQrFrame`, this does NOT Base64-encode first — it
+ * exists for calibration's self-describing training frames (US-045), which
+ * are already plain ASCII and carry no fountain-coded payload data, so
+ * wrapping them in Base64 would only waste capacity for no reason.
+ */
+export function renderQrText(
+  text: string,
+  options: QrRenderOptions,
+): Promise<string> {
+  return toDataURL([{ mode: "byte", data: new TextEncoder().encode(text) }], {
+    version: options.version,
+    errorCorrectionLevel: options.errorCorrectionLevel,
+  });
+}
+
+/**
  * Reverses `renderQrFrame`'s Base64 transport encoding on a string decoded
  * by `qr-scanner`. Returns `undefined` rather than throwing when `text` is
  * not valid Base64 (e.g. an unrelated barcode was scanned). @see US-031

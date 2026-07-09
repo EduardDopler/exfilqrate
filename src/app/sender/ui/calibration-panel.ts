@@ -1,0 +1,153 @@
+// Sender-side calibration presentation (see arc42 05_building_block_view.adoc
+// — Calibration). Plays the fixed, self-describing training sequence
+// (`calibration/sweep.ts`) as a paced QR stream, re-arming the timer
+// whenever the current configuration's frame rate changes. Logic lives in
+// `../../calibration`; this module is presentation only, mirroring
+// `broadcast-view.ts`'s established pacing pattern. @see US-045
+
+import { encodeTrainingFrame } from "../../core/calibration/training-frame";
+import { renderQrText } from "../../core/codec/qr";
+import { buildTrainingSequence } from "../../calibration/sweep";
+
+export interface CalibrationPanel {
+  readonly element: HTMLElement;
+  start(): void;
+  stop(): void;
+  isRunning(): boolean;
+}
+
+/** JAB is never swept in v1 (US-045's BR-001) — shown as a static,
+ * always-visible note, reusing `UnsupportedFormatError`'s wording (US-027)
+ * for consistency across the two surfaces. */
+const JAB_UNAVAILABLE_NOTE =
+  "Barcode format: QR only for calibration. JAB is not supported yet; it will arrive in a later version.";
+
+/**
+ * Builds the sender's calibration panel: a Start/Stop control that walks
+ * the fixed training sequence once started, continuing until it finishes or
+ * `stop()` is called. @see US-045
+ */
+export function createCalibrationPanel(): CalibrationPanel {
+  const element = document.createElement("section");
+  element.className = "calibration-panel";
+  element.setAttribute("aria-label", "Calibration");
+
+  const jabNote = document.createElement("p");
+  jabNote.className = "calibration-panel__jab-note";
+  jabNote.textContent = JAB_UNAVAILABLE_NOTE;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "calibration-panel__toggle";
+  button.textContent = "Play calibration sequence";
+  button.addEventListener("click", () => {
+    if (running) {
+      stop();
+    } else {
+      start();
+    }
+  });
+
+  // Deliberately no `role="status"` here: the sender screen's own status
+  // paragraph already claims that ARIA role, and a second live region with
+  // the same role makes `getByRole("status")` ambiguous for every existing
+  // sender e2e test (the same class of Playwright strict-mode gotcha noted
+  // for `role="alert"` in `settings-panel.ts`). Plain text is enough; this
+  // ticket's Gherkin does not require an announcement.
+  const status = document.createElement("p");
+  status.className = "calibration-panel__status";
+
+  const image = document.createElement("img");
+  image.className = "calibration-panel__frame";
+  image.alt = "Calibration barcode";
+  image.hidden = true;
+
+  element.append(jabNote, button, status, image);
+
+  let running = false;
+  let timerId: ReturnType<typeof setInterval> | undefined;
+  let generation = 0;
+
+  function stop(): void {
+    running = false;
+    image.hidden = true;
+    status.textContent = "";
+    button.textContent = "Play calibration sequence";
+    if (timerId !== undefined) {
+      clearInterval(timerId);
+      timerId = undefined;
+    }
+  }
+
+  function start(): void {
+    stop();
+    generation += 1;
+    const currentGeneration = generation;
+    running = true;
+    image.hidden = false;
+    button.textContent = "Stop calibration sequence";
+
+    const sequence = buildTrainingSequence();
+    let index = 0;
+    let currentFrameRate: number | undefined;
+    let rendering = false;
+
+    const renderNext = (): void => {
+      if (currentGeneration !== generation) {
+        return;
+      }
+      if (index >= sequence.length) {
+        stop();
+        return;
+      }
+      if (rendering) {
+        return;
+      }
+      const frame = sequence[index] as (typeof sequence)[number];
+      index += 1;
+      rendering = true;
+      status.textContent =
+        `Configuration ${frame.configIndex + 1}, frame ${frame.frameIndex + 1}/${frame.totalFrames}` +
+        ` — density ${frame.densityLevel}, ECC ${frame.eccLevel}, ${frame.frameRate} fps`;
+
+      renderQrText(encodeTrainingFrame(frame), {
+        version: frame.densityLevel,
+        errorCorrectionLevel: frame.eccLevel,
+      })
+        .then((dataUrl) => {
+          if (currentGeneration !== generation) {
+            return;
+          }
+          requestAnimationFrame(() => {
+            image.src = dataUrl;
+          });
+        })
+        .catch(() => {
+          // A configuration whose density/ECC cannot even hold this tiny
+          // frame is vanishingly unlikely (calibration frames are far
+          // smaller than any preset's header), but skip rather than halt if
+          // it ever happens — same convention as `broadcast-view.ts`.
+        })
+        .finally(() => {
+          rendering = false;
+        });
+
+      if (currentFrameRate !== frame.frameRate) {
+        currentFrameRate = frame.frameRate;
+        if (timerId !== undefined) {
+          clearInterval(timerId);
+        }
+        timerId = setInterval(renderNext, 1000 / frame.frameRate);
+      }
+    };
+
+    renderNext();
+  }
+
+  return {
+    element,
+    start,
+    stop,
+    isRunning: () => running,
+  };
+}

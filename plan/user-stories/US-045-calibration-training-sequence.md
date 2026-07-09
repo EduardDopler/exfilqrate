@@ -1,5 +1,7 @@
 # US-045: Play the calibration training sequence
 
+**Status:** in-review
+
 **Labels:** `user-story`, `epic: calibration`, `priority: should`, `area: ui`
 **Epic:** EPIC-08
 **Depends on:** US-002, US-011
@@ -38,3 +40,66 @@ Feature: Calibration training sequence
 
 - PRD: _Calibration Requirements_.
 - Use Case: UC-08.
+
+## Analysis (2026-07-09 14:00)
+
+**Approach.** Calibration is QR-only (v1) and needs no back-channel: every
+training frame must be readable in isolation. Two layers:
+
+- `core/calibration/training-frame.ts` (mode-agnostic, like `core/protocol`):
+  a small self-describing text frame — `EXQR-CAL1:<configIndex>:<frameIndex>:
+  <totalFrames>:<frameRate>:<eccLevel>:<densityLevel>:<crc32-hex>`. The fixed
+  `EXQR-CAL1` marker itself doubles as the "known content the receiver can
+  verify" (Gherkin scenario 1); a CRC-32 over the other fields (reusing
+  `core/protocol/crc32`, DRY) catches a misread digit even when the marker
+  still matches. `decodeTrainingFrame` returns `undefined` (not a throw) for
+  anything that fails to parse or fails its CRC, mirroring `decodeQrFrame`/
+  `deserializeHeaderFrame`'s established defensive-parse convention.
+  Deliberately plain ASCII text, NOT the binary protocol/Base64-transport
+  path (US-031) — calibration frames are diagnostic, not fountain-coded
+  payload data, so there is nothing to compress or reconstruct, and skipping
+  Base64 sidesteps the exact tradeoff US-056 later measures.
+- `calibration/sweep.ts` (new top-level peer of `sender/`/`receiver/`,
+  imports `PRESET_PARAMETERS`/`PresetName` from `sender/settings`):
+  `buildCalibrationSweep()` returns a fixed, deterministic list of
+  `CalibrationConfiguration` covering (a) all four presets as-is, satisfying
+  "sweep coverage" for presets, and (b) independent ECC-level variants and
+  frame-rate variants at Balanced's other dimension held fixed, so the sweep
+  also exercises ECC/frame-rate axes the four presets alone do not fully
+  cover. `buildTrainingSequence()` expands that into a flat, ordered
+  `TrainingFrame[]` (3 frames per configuration — enough to distinguish "read
+  none" from "read some" from "read all" without a long fixed sweep).
+  **Cross-module dependency note**: `calibration/` importing from
+  `sender/settings` (one-directional; `sender/` never imports back) is a
+  deliberate, documented exception to the "sender/receiver never import each
+  other" convention — presets are canonically defined once in
+  `sender/settings.ts`, and both the sender-side player and (later) the
+  receiver-side measurement need the exact same preset tuples to agree on
+  configuration identity without a back-channel.
+- `core/codec/qr` gains `renderQrText(text, options)`, a thin sibling of
+  `renderQrFrame` that skips the Base64 transport step (the calibration
+  string is already plain ASCII, so wrapping it in Base64 would only waste
+  capacity for no reason). DOM-dependent, so Playwright-only, matching
+  `renderQrFrame`'s own convention.
+- `sender/ui/calibration-panel.ts`: a Start/Stop control that walks
+  `buildTrainingSequence()` on a re-armed timer (interval re-armed whenever
+  the current frame's `frameRate` changes between configurations), rendering
+  each frame via `renderQrText`. Always shows a static "JAB: not supported
+  yet" note (same wording as `UnsupportedFormatError`, US-027) — simple
+  static text is enough here since this ticket's Gherkin only requires JAB to
+  be *shown* as unavailable, not to demonstrate the focus/hover explanation
+  interaction US-027 already covers elsewhere.
+
+**TDD school.** Chicago (state-based, real objects): `training-frame.ts` and
+`sweep.ts` are pure functions/data, tested by asserting the returned
+structures and round-tripping encode→decode, using the real `crc32` — no
+mocks needed anywhere in this ticket.
+
+**Edge cases from the Gherkin.** Malformed/corrupted decoded text (wrong
+marker, bad CRC, truncated) must yield `undefined`, not throw. JAB must
+render as unavailable text even though QR is the only format ever swept.
+
+**Open questions.** None blocking; the exact sweep size (3 frames/config) is
+a reasonable, documented choice like US-026's estimate formula — no spec
+mandates a number.
+
