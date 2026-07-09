@@ -27,6 +27,7 @@ import {
   NO_RELIABLE_CONFIG_GUIDANCE,
   type CalibrationRunSnapshot,
 } from "../../calibration/measurement";
+import { estimateSweepDurationSeconds } from "../../calibration/sweep";
 import { toStorageRecord } from "../../calibration/storage";
 
 /** How often the video feed is scanned for a barcode, in milliseconds.
@@ -113,6 +114,16 @@ export function renderCalibrationPanel(container: HTMLElement): void {
   finishButton.textContent = "Finish sweep";
   finishButton.hidden = true;
 
+  // The sender loops its training sequence indefinitely (there is no
+  // back-channel telling it when a receiver started watching), so this
+  // hint tells the operator the minimum time to wait before finishing to
+  // have any chance of seeing every configuration at least once. @see
+  // US-045, US-046
+  const sweepHint = document.createElement("p");
+  sweepHint.className = "calibration-panel__sweep-hint";
+  sweepHint.hidden = true;
+  sweepHint.textContent = `A full sweep takes about ${Math.ceil(estimateSweepDurationSeconds())}s to loop once. Wait at least that long before finishing for the best chance of seeing every configuration.`;
+
   const measurementsList = document.createElement("ul");
   measurementsList.className = "calibration-panel__measurements";
 
@@ -140,6 +151,7 @@ export function renderCalibrationPanel(container: HTMLElement): void {
     status,
     video,
     startButton,
+    sweepHint,
     finishButton,
     measurementsList,
     recommendation,
@@ -194,6 +206,7 @@ export function renderCalibrationPanel(container: HTMLElement): void {
     renderMeasurements(state);
     renderOutcome(state);
     finishButton.hidden = state.status !== "sweeping";
+    sweepHint.hidden = state.status !== "sweeping";
   };
 
   run.subscribe(render);

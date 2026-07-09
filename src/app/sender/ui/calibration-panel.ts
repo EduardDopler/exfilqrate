@@ -4,6 +4,15 @@
 // whenever the current configuration's frame rate changes. Logic lives in
 // `../../calibration`; this module is presentation only, mirroring
 // `broadcast-view.ts`'s established pacing pattern. @see US-045
+//
+// **Loops forever, like `broadcast-view.ts`'s real transfer stream.** There
+// is no back-channel telling the sender when the receiver started watching
+// (US-046 begins its own sweep independently, via its own Start button) —
+// if the sequence played once and stopped, a receiver that started even a
+// moment late (or one that starts, stops, and restarts a sweep) could miss
+// configurations forever. Repeating the whole sequence indefinitely until
+// `stop()` is called guarantees a receiver watching for at least one full
+// lap sees every configuration, no matter when it joined.
 
 import { encodeTrainingFrame } from "../../core/calibration/training-frame";
 import { renderQrText } from "../../core/codec/qr";
@@ -24,8 +33,9 @@ const JAB_UNAVAILABLE_NOTE =
 
 /**
  * Builds the sender's calibration panel: a Start/Stop control that walks
- * the fixed training sequence once started, continuing until it finishes or
- * `stop()` is called. @see US-045
+ * the fixed training sequence once started, looping it indefinitely (so a
+ * receiver joining at any point still sees every configuration within one
+ * lap) until `stop()` is called. @see US-045
  */
 export function createCalibrationPanel(): CalibrationPanel {
   const element = document.createElement("section");
@@ -88,7 +98,10 @@ export function createCalibrationPanel(): CalibrationPanel {
     button.textContent = "Stop calibration sequence";
 
     const sequence = buildTrainingSequence();
+    const configCount = new Set(sequence.map((frame) => frame.configIndex))
+      .size;
     let index = 0;
+    let lap = 1;
     let currentFrameRate: number | undefined;
     let rendering = false;
 
@@ -96,18 +109,20 @@ export function createCalibrationPanel(): CalibrationPanel {
       if (currentGeneration !== generation) {
         return;
       }
-      if (index >= sequence.length) {
-        stop();
-        return;
-      }
       if (rendering) {
         return;
+      }
+      if (index >= sequence.length) {
+        // Loop forever (see the module doc comment): a fresh lap starts so
+        // a receiver watching from any point onward still sees everything.
+        index = 0;
+        lap += 1;
       }
       const frame = sequence[index] as (typeof sequence)[number];
       index += 1;
       rendering = true;
       status.textContent =
-        `Configuration ${frame.configIndex + 1}, frame ${frame.frameIndex + 1}/${frame.totalFrames}` +
+        `Lap ${lap} — configuration ${frame.configIndex + 1}/${configCount}, frame ${frame.frameIndex + 1}/${frame.totalFrames}` +
         ` — density ${frame.densityLevel}, ECC ${frame.eccLevel}, ${frame.frameRate} fps`;
 
       renderQrText(encodeTrainingFrame(frame), {

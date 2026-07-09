@@ -117,3 +117,22 @@ export function buildTrainingSequence(
   });
   return frames;
 }
+
+/**
+ * Estimates how long one full lap of the training sequence takes, in
+ * seconds — the minimum time a receiver must keep scanning to have any
+ * chance of seeing every configuration at least once. The sender loops the
+ * sequence indefinitely (`sender/ui/calibration-panel.ts`) precisely
+ * because there is no back-channel telling it when a receiver started
+ * watching; this estimate lets the receiver UI tell its operator how long
+ * to wait before finishing a sweep. @see US-045, US-046
+ */
+export function estimateSweepDurationSeconds(
+  sweep: readonly CalibrationConfiguration[] = buildCalibrationSweep(),
+  framesPerConfiguration: number = FRAMES_PER_CONFIGURATION,
+): number {
+  return sweep.reduce(
+    (total, config) => total + framesPerConfiguration / config.frameRate,
+    0,
+  );
+}

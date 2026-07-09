@@ -103,3 +103,33 @@ render as unavailable text even though QR is the only format ever swept.
 a reasonable, documented choice like US-026's estimate formula — no spec
 mandates a number.
 
+## Follow-up fix (2026-07-09 17:00): loop the sequence indefinitely
+
+**Gap found (by the user, post-implementation):** the sender and receiver
+start independently — there is no signal telling the sender when a
+receiver's own sweep (US-046) begins scanning. The original implementation
+played `buildTrainingSequence()` exactly once, then stopped. A receiver
+that started even slightly late (or one restarting its own sweep) could
+permanently miss whichever configurations had already played, with no way
+to ever see them.
+
+**Fix.** `sender/ui/calibration-panel.ts` now loops the whole training
+sequence indefinitely — wrapping back to index 0 and incrementing a "lap"
+counter shown in the status text — exactly like `broadcast-view.ts`'s real
+transfer stream, which also never assumes the receiver is done and never
+stops on its own. This guarantees a receiver watching for at least one full
+lap sees every configuration, regardless of when it joined.
+`calibration/measurement.ts`'s existing per-`frameIndex` dedup (a `Set`)
+already handles repeated laps correctly with no changes needed — a
+re-observed frame is simply a no-op.
+
+Added `estimateSweepDurationSeconds()` (`calibration/sweep.ts`) so the
+receiver UI can tell its operator the minimum time to wait before finishing
+a sweep — surfaced as a hint in `receiver/ui/calibration-panel.ts`, shown
+only while a sweep is in progress.
+
+New coverage: a sender e2e test polls for the status text to reach "Lap 2",
+proving the sequence actually loops rather than stopping after one pass; a
+new `estimateSweepDurationSeconds` unit test. Full suite re-verified green
+(349 unit tests, `tsc --noEmit`, prettier, 58 e2e tests).
+

@@ -34,12 +34,34 @@ test.describe("Calibration training sequence", () => {
     await expect(
       calibration.locator(".calibration-panel__status"),
     ).toContainText(
-      /Configuration \d+, frame \d+\/\d+ — density \d+, ECC [LMQH], \d+ fps/,
+      /Lap \d+ — configuration \d+\/\d+, frame \d+\/\d+ — density \d+, ECC [LMQH], \d+ fps/,
     );
 
     await calibration
       .getByRole("button", { name: "Stop calibration sequence" })
       .click();
     await expect(frame).toBeHidden();
+  });
+
+  test("loops the sequence indefinitely instead of stopping, so a late-joining receiver still sees every configuration", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sender" }).click();
+
+    const calibration = page.getByRole("region", { name: "Calibration" });
+    await calibration
+      .getByRole("button", { name: "Play calibration sequence" })
+      .click();
+
+    const status = calibration.locator(".calibration-panel__status");
+    // A full lap of the fixed sweep takes only a few seconds (the fastest
+    // presets run at up to 15 fps); wait for it to wrap around to "Lap 2"
+    // rather than stopping on its own after one pass.
+    await expect(status).toContainText(/^Lap 2 /, { timeout: 15000 });
+
+    await calibration
+      .getByRole("button", { name: "Stop calibration sequence" })
+      .click();
   });
 });
