@@ -563,7 +563,9 @@ progress grid.
 
 === Manual Physical Smoke Test
 
-v1 requires a documented manual physical smoke checklist.
+v1 requires a documented manual physical smoke checklist. See
+xref:manual-smoke-checklist.adoc[Manual Physical Smoke Checklist] for the
+step-by-step checklist (US-055).
 
 Official v1 manual smoke pairing:
 
