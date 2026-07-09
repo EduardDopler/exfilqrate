@@ -1,12 +1,18 @@
 // Receiver-side calibration presentation (see arc42
 // 05_building_block_view.adoc — Calibration). Requests its own camera
-// stream only when the Calibrator explicitly starts a sweep (never tied to
-// Receiver mode's own camera request, US-030, so running calibration never
-// competes with an ordinary receive for the same device). Scans training
+// stream only when the Calibrator explicitly starts a sweep. Scans training
 // frames the same way `receiver/ui/screen.ts` scans protocol frames, but
 // feeds plain decoded text directly to `calibration/measurement.ts` — no
 // Base64 transport step, since training frames are already plain ASCII
 // (US-045). @see US-046, US-049
+//
+// **Only one camera session runs at a time.** A device is either receiving
+// normally or running a calibration sweep, never both — two concurrent
+// `getUserMedia` streams on the same device would be wasteful (two active
+// hardware sessions) and confusing (two competing video feeds). This module
+// therefore never assumes it is the only camera consumer: `onActiveChange`
+// lets the caller (`receiver/ui/screen.ts`) pause its own camera before
+// calibration requests one, and resume it once calibration releases theirs.
 
 import QrScanner from "qr-scanner";
 import { getProtocolVersion } from "../../core/app-info";
@@ -83,6 +89,16 @@ function describeStoredRecord(record: CalibrationStorageRecord): string {
   );
 }
 
+export interface CalibrationPanelOptions {
+  /**
+   * Called with `true` right before this panel requests its own camera
+   * stream, and with `false` once it releases that stream (a sweep
+   * finishes, or its camera request itself fails) — lets the caller stop
+   * its own camera session first so only one is ever active at a time.
+   */
+  onActiveChange?(active: boolean): void;
+}
+
 /**
  * Renders the receiver's calibration panel into `container`: a Start/Finish
  * control that requests the camera, scans for training frames, and once
@@ -90,7 +106,10 @@ function describeStoredRecord(record: CalibrationStorageRecord): string {
  * alternatives — display-only; it never configures the sender. @see US-046,
  * US-049
  */
-export function renderCalibrationPanel(container: HTMLElement): void {
+export function renderCalibrationPanel(
+  container: HTMLElement,
+  options: CalibrationPanelOptions = {},
+): void {
   container.classList.add("calibration-panel");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Calibration");
@@ -238,6 +257,7 @@ export function renderCalibrationPanel(container: HTMLElement): void {
   }
 
   async function startCalibration(): Promise<void> {
+    options.onActiveChange?.(true);
     try {
       stream = await requestCameraStream();
       video.srcObject = stream;
@@ -254,8 +274,10 @@ export function renderCalibrationPanel(container: HTMLElement): void {
       ) {
         status.dataset["result"] = error.code;
         status.textContent = `${error.code}: ${error.message} ${error.recoveryHint}`;
+        options.onActiveChange?.(false);
         return;
       }
+      options.onActiveChange?.(false);
       throw error;
     }
   }
@@ -292,6 +314,7 @@ export function renderCalibrationPanel(container: HTMLElement): void {
   finishButton.addEventListener("click", () => {
     run.finish();
     stopCamera();
+    options.onActiveChange?.(false);
     startButton.hidden = false;
     status.textContent = "Sweep finished.";
 

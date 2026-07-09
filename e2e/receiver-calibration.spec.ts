@@ -50,3 +50,32 @@ test("requests the camera, sweeps, and reports no reliable configuration when no
     "improving lighting, moving closer, or holding the camera steadier",
   );
 });
+
+test("pauses the normal receiving camera while calibration owns the camera, and resumes it once the sweep finishes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Receiver" }).click();
+
+  const receiverStatus = page.locator(".receiver-screen__status");
+  const receiverVideo = page.locator(".receiver-screen__video");
+  await expect(receiverStatus).toHaveAttribute("data-result", "ok");
+  await expect(receiverVideo).toBeVisible();
+
+  const calibration = page.getByRole("region", { name: "Calibration" });
+  await calibration.getByRole("button", { name: "Start calibration" }).click();
+
+  // Only one camera session is ever active: starting calibration must
+  // release the normal receiving camera, not run alongside it.
+  await expect(receiverVideo).toBeHidden();
+  await expect(receiverStatus).toContainText("paused");
+  await expect(calibration.locator(".calibration-panel__video")).toBeVisible();
+
+  await calibration.getByRole("button", { name: "Finish sweep" }).click();
+
+  // Finishing the sweep hands the camera back to normal receiving.
+  await expect(receiverVideo).toBeVisible();
+  await expect(receiverStatus).toHaveAttribute("data-result", "ok");
+  await expect(receiverStatus).toContainText("Camera access granted");
+  await expect(calibration.locator(".calibration-panel__video")).toBeHidden();
+});

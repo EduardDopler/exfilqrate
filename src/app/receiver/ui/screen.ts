@@ -97,7 +97,9 @@ export function renderReceiverScreen(
   renderAimingGuidance(aimingContainer, aimingGuidance, collection);
 
   const calibrationContainer = document.createElement("div");
-  renderCalibrationPanel(calibrationContainer);
+  renderCalibrationPanel(calibrationContainer, {
+    onActiveChange: (active) => (active ? pauseReceiving() : resumeReceiving()),
+  });
 
   container.append(
     status,
@@ -115,6 +117,8 @@ export function renderReceiverScreen(
   );
 
   let cameraRequested = false;
+  let mediaStream: MediaStream | undefined;
+  let scanIntervalId: ReturnType<typeof setInterval> | undefined;
 
   const syncCameraRequest = (
     mode: ReturnType<AppState["getState"]>["mode"],
@@ -133,6 +137,7 @@ export function renderReceiverScreen(
   async function startCamera(): Promise<void> {
     try {
       const stream = await requestCameraStream();
+      mediaStream = stream;
       video.srcObject = stream;
       video.hidden = false;
       status.dataset["result"] = "ok";
@@ -151,6 +156,39 @@ export function renderReceiverScreen(
       }
       throw error;
     }
+  }
+
+  /**
+   * Releases the receiving camera and stops scanning while a calibration
+   * sweep is running (`CalibrationPanelOptions.onActiveChange`) — a device
+   * either receives normally or calibrates, never both, so only one
+   * `getUserMedia` session is ever active. A no-op if receiving was never
+   * actually granted a stream (e.g. still showing a denial message).
+   */
+  function pauseReceiving(): void {
+    if (scanIntervalId !== undefined) {
+      clearInterval(scanIntervalId);
+      scanIntervalId = undefined;
+    }
+    if (mediaStream === undefined) {
+      return;
+    }
+    for (const track of mediaStream.getTracks()) {
+      track.stop();
+    }
+    mediaStream = undefined;
+    video.hidden = true;
+    video.srcObject = null;
+    status.dataset["result"] = "ok";
+    status.textContent = "Camera paused while calibration is running.";
+  }
+
+  /** Re-requests the receiving camera once a calibration sweep ends,
+   * resuming normal scanning. Since permission was already granted, this
+   * resolves immediately with no further prompt. */
+  function resumeReceiving(): void {
+    status.textContent = "Requesting camera access…";
+    void startCamera();
   }
 
   /**
@@ -194,6 +232,6 @@ export function renderReceiverScreen(
       }
     };
 
-    setInterval(() => void scanOnce(), SCAN_INTERVAL_MS);
+    scanIntervalId = setInterval(() => void scanOnce(), SCAN_INTERVAL_MS);
   }
 }

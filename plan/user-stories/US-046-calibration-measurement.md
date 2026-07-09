@@ -98,3 +98,31 @@ every other receiver ticket's established convention.
 
 **Open questions.** None blocking.
 
+## Follow-up fix (2026-07-09 18:00): share the camera with normal receiving
+
+**Gap found (by the user, post-implementation):** `receiver/ui/screen.ts`
+already requests a camera the moment Receiver mode activates (US-030); this
+ticket's calibration panel requested a *second*, independent camera stream
+the moment a sweep started, without stopping the first. Two concurrent
+`getUserMedia` sessions on the same device is wasteful (camera hardware
+stays active in the background for the unused feed) and confusing (two
+video elements visible at once).
+
+**Fix.** `renderCalibrationPanel` gained an `onActiveChange(active: boolean)`
+option, called `true` right before it requests its own camera and `false`
+once it releases that stream (sweep finished, or the calibration camera
+request itself failed). `receiver/ui/screen.ts` wires this to two new
+functions: `pauseReceiving()` (stops the scan interval, stops the media
+stream's tracks — actually releasing the hardware, not just hiding the
+`<video>` — and hides the video element) and `resumeReceiving()`
+(re-requests the camera; since permission is already granted this resolves
+immediately with no further prompt). A device is now either receiving
+normally or calibrating, never both, with only one active camera session at
+any time.
+
+New e2e coverage in `e2e/receiver-calibration.spec.ts` proves the normal
+receiving video hides and its status shows "paused" the moment calibration
+starts, and both reverse once the sweep finishes. Full suite re-verified
+green (349 unit tests, `tsc --noEmit`, prettier, 59 e2e tests).
+
+
