@@ -126,3 +126,35 @@ and recovery behavior."
 **Open questions**: none for the harness. The fixture recordings themselves
 remain the open item, tracked here rather than silently dropped.
 
+## Progress note (2026-07-09, real fixtures supplied)
+
+The user recorded and supplied real clips from an actual desktop Chromium
+sender + Android Chromium receiver pair (per the official smoke setup).
+
+Two bugs surfaced and were fixed against the first real fixture:
+
+1. `page.route()` does not intercept an `<video src>` element's request in
+   this Chromium/Playwright combination, and `page.addInitScript()` appears
+   to throw before installing the `getUserMedia` override (likely from
+   touching the DOM too early in the document lifecycle) — Playwright does
+   not surface that in-page failure to the test, so the override silently
+   never took effect and the *real* camera API ran instead, prompting for a
+   genuine permission grant. This was the fix I had already validated in the
+   (discarded) throwaway script above but had not yet ported into the
+   shipped `recorded-fixtures.spec.ts` — a real process gap: proving a fix
+   works and shipping that exact fix are two different steps. Fixed by
+   serving the video as a `blob:` URL (no interception needed) and installing
+   the override via `page.evaluate()` right after `page.goto()`.
+2. A stray non-hex character in one supplied `expectedSha256` value (caught
+   during review, fixed by the user).
+
+**Result**: `qr-text-transfer` and `qr-file-transfer` now both decode and
+verify for real through the unmodified receiver pipeline, and are committed
+(`e2e/fixtures/videos/qr-text-transfer.{mp4,meta.json}`,
+`qr-file-transfer.{mp4,meta.json}`).
+
+**Still open**: the third required fixture, `degraded-partial-capture`, has
+not been supplied yet. Per the AC's "Minimum required fixture set" (text +
+file + degraded/partial capture, all three), this ticket is **2 of 3
+complete** — left `in-progress`, not `in-review`/`done`, until the third
+fixture lands or the user explicitly accepts partial completion.
