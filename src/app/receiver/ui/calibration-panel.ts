@@ -9,15 +9,21 @@
 // (US-045). @see US-046, US-049
 
 import QrScanner from "qr-scanner";
+import { getProtocolVersion } from "../../core/app-info";
 import {
   CameraAccessDeniedError,
   CameraNotFoundError,
   requestCameraStream,
 } from "../../core/media";
 import {
+  ERR_STORAGE_UNAVAILABLE,
+  writeCalibrationResult,
+} from "../../core/storage";
+import {
   createCalibrationRun,
   type CalibrationRunSnapshot,
 } from "../../calibration/measurement";
+import { toStorageRecord } from "../../calibration/storage";
 
 /** How often the video feed is scanned for a barcode, in milliseconds.
  * Matches `receiver/ui/screen.ts`'s own scan cadence. */
@@ -77,6 +83,10 @@ export function renderCalibrationPanel(container: HTMLElement): void {
   recommendation.className = "calibration-panel__recommendation";
   recommendation.hidden = true;
 
+  const storageNotice = document.createElement("p");
+  storageNotice.className = "calibration-panel__storage-notice";
+  storageNotice.hidden = true;
+
   const alternativesDetails = document.createElement("details");
   alternativesDetails.className = "calibration-panel__alternatives";
   alternativesDetails.hidden = true;
@@ -92,6 +102,7 @@ export function renderCalibrationPanel(container: HTMLElement): void {
     finishButton,
     measurementsList,
     recommendation,
+    storageNotice,
     alternativesDetails,
   );
 
@@ -217,5 +228,21 @@ export function renderCalibrationPanel(container: HTMLElement): void {
     stopCamera();
     startButton.hidden = false;
     status.textContent = "Sweep finished.";
+
+    storageNotice.hidden = true;
+    const outcome = run.getState().outcome;
+    if (outcome && outcome.recommendation.kind !== "none-reliable") {
+      const record = toStorageRecord(outcome.recommendation, {
+        protocolVersion: getProtocolVersion(),
+      });
+      if (record) {
+        const result = writeCalibrationResult(record);
+        if (!result.ok) {
+          storageNotice.hidden = false;
+          storageNotice.dataset["result"] = ERR_STORAGE_UNAVAILABLE;
+          storageNotice.textContent = `${ERR_STORAGE_UNAVAILABLE}: Could not save this result locally; default presets remain available.`;
+        }
+      }
+    }
   });
 }
