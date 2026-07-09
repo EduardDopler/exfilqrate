@@ -107,3 +107,27 @@ new `e2e/receiver-camera-access.spec.ts`.
 timeout and the actual canvas-based scan loop belong to US-031, not
 this ticket.
 
+## Follow-up fix (2026-07-09 18:30): release the camera on leaving Receiver mode
+
+**Gap found (by the user, post-implementation, during EPIC-08 work):**
+`requestCameraStream()` was requested once on entering Receiver mode but
+never released on leaving it — switching to Sender mode left the camera
+hardware capturing behind the hidden Receiver screen, a silent
+resource/privacy issue. `receiver/ui/screen.ts` now stops the stream's
+tracks and the scan loop when `appState`'s mode changes away from
+`"receiver"` (a new `releaseCamera()`/`syncCameraForMode` pairing,
+generalizing the pause/resume logic already added for calibration —
+US-046), and requests a fresh stream on re-entering Receiver mode. An
+in-progress calibration sweep is also cancelled (no recommendation from an
+interrupted sweep, per UC-08's minimal guarantee) and its own camera
+released the same way.
+
+Updated SI-4 (`system-use-cases.adoc`) with `SYS-SI4-005`/`SYS-SI4-006` and
+two new Gherkin scenarios covering both the mode-switch release and the
+"only one camera session during calibration" invariant — this behavior had
+no prior spec coverage at all. New e2e coverage in
+`e2e/receiver-camera-access-granted.spec.ts` (release on mode switch,
+re-request on return) and `e2e/receiver-calibration.spec.ts` (cancel +
+release on mode switch mid-sweep). Full suite re-verified green (349 unit
+tests, `tsc --noEmit`, prettier, 61 e2e tests).
+

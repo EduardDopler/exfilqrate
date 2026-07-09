@@ -40,7 +40,10 @@ const SCAN_INTERVAL_MS = 200;
  * success the live feed is shown and scanning begins automatically — there
  * is no accept step (SI-1 SYS-SI1-003, US-031); on failure the result code
  * and recovery hint are shown instead, with no upload/recorded-media
- * fallback offered. @see US-030, US-031, US-032
+ * fallback offered. Switching away from Receiver mode releases the camera
+ * again (stopping its tracks, not just hiding the video) rather than
+ * leaving it running behind the hidden screen; switching back requests a
+ * fresh stream. @see US-030, US-031, US-032
  */
 export function renderReceiverScreen(
   container: HTMLElement,
@@ -97,7 +100,7 @@ export function renderReceiverScreen(
   renderAimingGuidance(aimingContainer, aimingGuidance, collection);
 
   const calibrationContainer = document.createElement("div");
-  renderCalibrationPanel(calibrationContainer, {
+  const calibrationPanel = renderCalibrationPanel(calibrationContainer, {
     onActiveChange: (active) => (active ? pauseReceiving() : resumeReceiving()),
   });
 
@@ -120,19 +123,36 @@ export function renderReceiverScreen(
   let mediaStream: MediaStream | undefined;
   let scanIntervalId: ReturnType<typeof setInterval> | undefined;
 
-  const syncCameraRequest = (
+  /**
+   * Requests the camera on entering Receiver mode, and releases it again
+   * (and cancels any in-progress calibration sweep, which owns the camera
+   * instead while it runs) on leaving — a camera left running behind the
+   * hidden screen after switching to Sender mode would be a silent,
+   * unnecessary hardware/privacy leak. Re-entering Receiver mode later
+   * requests a fresh stream from scratch. @see US-030
+   */
+  const syncCameraForMode = (
     mode: ReturnType<AppState["getState"]>["mode"],
   ): void => {
-    if (mode !== "receiver" || cameraRequested) {
+    if (mode === "receiver") {
+      if (cameraRequested) {
+        return;
+      }
+      cameraRequested = true;
+      status.textContent = "Requesting camera access…";
+      void startCamera();
       return;
     }
-    cameraRequested = true;
-    status.textContent = "Requesting camera access…";
-    void startCamera();
+
+    calibrationPanel.stopIfRunning();
+    if (cameraRequested) {
+      cameraRequested = false;
+      releaseCamera();
+    }
   };
 
-  syncCameraRequest(appState.getState().mode);
-  appState.subscribe((snapshot) => syncCameraRequest(snapshot.mode));
+  syncCameraForMode(appState.getState().mode);
+  appState.subscribe((snapshot) => syncCameraForMode(snapshot.mode));
 
   async function startCamera(): Promise<void> {
     try {
@@ -159,13 +179,14 @@ export function renderReceiverScreen(
   }
 
   /**
-   * Releases the receiving camera and stops scanning while a calibration
-   * sweep is running (`CalibrationPanelOptions.onActiveChange`) — a device
-   * either receives normally or calibrates, never both, so only one
-   * `getUserMedia` session is ever active. A no-op if receiving was never
-   * actually granted a stream (e.g. still showing a denial message).
+   * Stops scanning and releases the media stream's tracks — actually
+   * turning the camera hardware off, not just hiding the `<video>` — and
+   * hides the video element. A no-op if no stream is currently held (e.g.
+   * access was denied, or it was already released). Shared by both the
+   * "calibration owns the camera now" pause and the "left Receiver mode"
+   * teardown; callers set their own status text afterward.
    */
-  function pauseReceiving(): void {
+  function releaseCamera(): void {
     if (scanIntervalId !== undefined) {
       clearInterval(scanIntervalId);
       scanIntervalId = undefined;
@@ -179,6 +200,16 @@ export function renderReceiverScreen(
     mediaStream = undefined;
     video.hidden = true;
     video.srcObject = null;
+  }
+
+  /**
+   * Releases the receiving camera while a calibration sweep is running
+   * (`CalibrationPanelOptions.onActiveChange`) — a device either receives
+   * normally or calibrates, never both, so only one `getUserMedia` session
+   * is ever active.
+   */
+  function pauseReceiving(): void {
+    releaseCamera();
     status.dataset["result"] = "ok";
     status.textContent = "Camera paused while calibration is running.";
   }

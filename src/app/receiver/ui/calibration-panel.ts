@@ -99,6 +99,20 @@ export interface CalibrationPanelOptions {
   onActiveChange?(active: boolean): void;
 }
 
+export interface CalibrationPanelController {
+  /**
+   * Cancels a sweep in progress — discarding partial results and
+   * releasing the camera, with no recommendation ever produced (UC-08's
+   * minimal guarantee for an interrupted sweep) — and does nothing
+   * otherwise. For use when the screen hosting this panel becomes inactive
+   * (e.g. the user switches away from Receiver mode) rather than a normal
+   * user-initiated "Finish sweep" click. Deliberately does NOT call
+   * `onActiveChange(false)`: the caller invoking this already knows its own
+   * screen is going inactive too, so resuming its camera would be wrong.
+   */
+  stopIfRunning(): void;
+}
+
 /**
  * Renders the receiver's calibration panel into `container`: a Start/Finish
  * control that requests the camera, scans for training frames, and once
@@ -109,7 +123,7 @@ export interface CalibrationPanelOptions {
 export function renderCalibrationPanel(
   container: HTMLElement,
   options: CalibrationPanelOptions = {},
-): void {
+): CalibrationPanelController {
   container.classList.add("calibration-panel");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Calibration");
@@ -335,4 +349,17 @@ export function renderCalibrationPanel(
       }
     }
   });
+
+  return {
+    stopIfRunning(): void {
+      if (run.getState().status !== "sweeping") {
+        return;
+      }
+      run.cancel();
+      stopCamera();
+      startButton.hidden = false;
+      status.textContent = "";
+      status.removeAttribute("data-result");
+    },
+  };
 }

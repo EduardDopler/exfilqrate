@@ -79,3 +79,31 @@ test("pauses the normal receiving camera while calibration owns the camera, and 
   await expect(receiverStatus).toContainText("Camera access granted");
   await expect(calibration.locator(".calibration-panel__video")).toBeHidden();
 });
+
+test("cancels an in-progress sweep and releases its camera when switching away from Receiver mode", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Receiver" }).click();
+
+  const calibration = page.getByRole("region", { name: "Calibration" });
+  await calibration.getByRole("button", { name: "Start calibration" }).click();
+
+  const calibrationVideo = calibration.locator(".calibration-panel__video");
+  await expect(calibrationVideo).toBeVisible();
+
+  await page.getByRole("button", { name: "Sender" }).click();
+
+  // Switching away mid-sweep must not leave calibration's camera running
+  // in the background, and must not present a final recommendation from
+  // an interrupted sweep (UC-08's minimal guarantee).
+  await expect(calibrationVideo).toBeHidden();
+  await expect(
+    calibration.locator(".calibration-panel__recommendation"),
+  ).toBeHidden();
+
+  await page.getByRole("button", { name: "Receiver" }).click();
+  await expect(
+    calibration.getByRole("button", { name: "Start calibration" }),
+  ).toBeVisible();
+});
