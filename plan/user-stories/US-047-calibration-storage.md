@@ -1,6 +1,6 @@
 # US-047: Store the last calibration result locally
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: calibration`, `priority: should`, `area: storage`
 **Epic:** EPIC-08

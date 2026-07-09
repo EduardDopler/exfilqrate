@@ -1,6 +1,6 @@
 # US-048: Reuse the last calibration result with expiry
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: calibration`, `priority: could`, `area: storage`
 **Epic:** EPIC-08

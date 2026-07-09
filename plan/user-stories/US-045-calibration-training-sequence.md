@@ -1,6 +1,6 @@
 # US-045: Play the calibration training sequence
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: calibration`, `priority: should`, `area: ui`
 **Epic:** EPIC-08

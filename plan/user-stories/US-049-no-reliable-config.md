@@ -1,6 +1,6 @@
 # US-049: Handle no reliable configuration found
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: calibration`, `priority: could`, `area: ui`
 **Epic:** EPIC-08

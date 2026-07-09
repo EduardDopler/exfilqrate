@@ -1,6 +1,6 @@
 # US-046: Measure and recommend a calibration result
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: calibration`, `priority: should`, `area: core`
 **Epic:** EPIC-08
