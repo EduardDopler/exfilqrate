@@ -23,6 +23,8 @@ import {
 } from "../../core/storage";
 import {
   createCalibrationRun,
+  ERR_NO_RELIABLE_CONFIG,
+  NO_RELIABLE_CONFIG_GUIDANCE,
   type CalibrationRunSnapshot,
 } from "../../calibration/measurement";
 import { toStorageRecord } from "../../calibration/storage";
@@ -30,11 +32,6 @@ import { toStorageRecord } from "../../calibration/storage";
 /** How often the video feed is scanned for a barcode, in milliseconds.
  * Matches `receiver/ui/screen.ts`'s own scan cadence. */
 const SCAN_INTERVAL_MS = 200;
-
-/** Guidance shown when no configuration meets the reliability threshold
- * (US-049's Gherkin wording). */
-const NO_RELIABLE_CONFIG_GUIDANCE =
-  "ERR_NO_RELIABLE_CONFIG: No configuration was reliable under current conditions. Try improving lighting, moving closer, or holding the camera steadier, then run calibration again.";
 
 function formatPercent(fraction: number): string {
   return `${Math.round(fraction * 100)}%`;
@@ -172,8 +169,8 @@ export function renderCalibrationPanel(container: HTMLElement): void {
 
     if (state.outcome.recommendation.kind === "none-reliable") {
       recommendation.hidden = false;
-      recommendation.dataset["result"] = "ERR_NO_RELIABLE_CONFIG";
-      recommendation.textContent = NO_RELIABLE_CONFIG_GUIDANCE;
+      recommendation.dataset["result"] = ERR_NO_RELIABLE_CONFIG;
+      recommendation.textContent = `${ERR_NO_RELIABLE_CONFIG}: ${NO_RELIABLE_CONFIG_GUIDANCE}`;
     } else {
       const { measurement } = state.outcome.recommendation;
       recommendation.hidden = false;

@@ -26,6 +26,15 @@ import {
  */
 export const RELIABLE_DECODE_RATE_THRESHOLD = 0.9;
 
+/** Result code shown when a completed sweep found no configuration meeting
+ * `RELIABLE_DECODE_RATE_THRESHOLD` under current conditions. @see US-049 */
+export const ERR_NO_RELIABLE_CONFIG = "ERR_NO_RELIABLE_CONFIG";
+
+/** Guidance shown alongside `ERR_NO_RELIABLE_CONFIG` (UC-08 extension 4a's
+ * wording: "suggests improving lighting or distance"). @see US-049 */
+export const NO_RELIABLE_CONFIG_GUIDANCE =
+  "No configuration was reliable under current conditions. Try improving lighting, moving closer, or holding the camera steadier, then run calibration again.";
+
 /** One swept configuration's measured results. */
 export interface ConfigurationMeasurement {
   readonly configuration: CalibrationConfiguration;

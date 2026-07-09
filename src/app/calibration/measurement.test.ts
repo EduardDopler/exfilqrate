@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { encodeTrainingFrame } from "../core/calibration/training-frame";
 import {
   createCalibrationRun,
+  ERR_NO_RELIABLE_CONFIG,
+  NO_RELIABLE_CONFIG_GUIDANCE,
   RELIABLE_DECODE_RATE_THRESHOLD,
 } from "./measurement";
 import { buildCalibrationSweep, FRAMES_PER_CONFIGURATION } from "./sweep";
@@ -151,6 +153,39 @@ describe("createCalibrationRun", () => {
     expect(run.getState().outcome?.recommendation).toEqual({
       kind: "none-reliable",
     });
+  });
+
+  // US-049: even a mix of some (but insufficiently reliable) decodes across
+  // every configuration must still report no reliable configuration, with
+  // guidance to improve lighting, distance, or steadiness — not silently
+  // fall back to whichever configuration decoded best.
+  it("reports ERR_NO_RELIABLE_CONFIG with improvement guidance when every configuration falls short of the threshold", () => {
+    const run = createCalibrationRun();
+    run.start();
+    const sweep = buildCalibrationSweep();
+
+    // Feed just one frame per configuration — 1/3 decode rate, well under
+    // the 90% reliability threshold for every configuration.
+    sweep.forEach((config, configIndex) => {
+      run.feedFrame(
+        encodeTrainingFrame({
+          configIndex,
+          frameIndex: 0,
+          totalFrames: FRAMES_PER_CONFIGURATION,
+          frameRate: config.frameRate,
+          eccLevel: config.eccLevel,
+          densityLevel: config.densityLevel,
+        }),
+      );
+    });
+
+    run.finish();
+    expect(run.getState().status).toBe("no-reliable-setting");
+    expect(run.getState().outcome?.recommendation).toEqual({
+      kind: "none-reliable",
+    });
+    expect(ERR_NO_RELIABLE_CONFIG).toBe("ERR_NO_RELIABLE_CONFIG");
+    expect(NO_RELIABLE_CONFIG_GUIDANCE).toMatch(/lighting|distance|steadier/);
   });
 
   it("never produces a recommendation from a cancelled sweep", () => {
