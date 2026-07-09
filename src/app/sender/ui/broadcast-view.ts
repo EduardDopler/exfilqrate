@@ -10,6 +10,11 @@
 import { renderQrFrame } from "../../core/codec/qr";
 import { serializeDataFrame, serializeHeaderFrame } from "../../core/protocol";
 import { createFrameStream, type BroadcastFields } from "../broadcast";
+import {
+  createReceiverMayBeDoneTracker,
+  estimateTransferSeconds,
+  RECEIVER_MAY_BE_DONE_HINT_TEXT,
+} from "../estimate";
 
 export interface BroadcastView {
   readonly element: HTMLElement;
@@ -38,7 +43,19 @@ export function createBroadcastView(): BroadcastView {
   // rather than show a broken-image icon (empty `src`) with its alt text
   // visible while no transfer is running.
   image.hidden = true;
-  element.append(image);
+
+  // Unobtrusive "receiver may be done" hint (US-026): hidden until the
+  // theoretical preflight estimate, plus its ~20% overrun margin, has
+  // elapsed since streaming began. Never implies the transfer definitely
+  // succeeded — wording makes clear only the receiver can confirm that.
+  const hint = document.createElement("p");
+  hint.className = "broadcast-view__hint";
+  hint.setAttribute("role", "status");
+  hint.setAttribute("aria-live", "polite");
+  hint.textContent = RECEIVER_MAY_BE_DONE_HINT_TEXT;
+  hint.hidden = true;
+
+  element.append(image, hint);
 
   let streaming = false;
   let timerId: ReturnType<typeof setInterval> | undefined;
@@ -47,6 +64,7 @@ export function createBroadcastView(): BroadcastView {
   function stop(): void {
     streaming = false;
     image.hidden = true;
+    hint.hidden = true;
     if (timerId !== undefined) {
       clearInterval(timerId);
       timerId = undefined;
@@ -64,9 +82,16 @@ export function createBroadcastView(): BroadcastView {
     const intervalMs = 1000 / fields.settings.frameRate;
     let rendering = false;
 
+    const hintTracker = createReceiverMayBeDoneTracker(
+      estimateTransferSeconds(fields.payload.byteSize, fields.settings),
+    );
+
     const renderNext = (): void => {
       if (rendering || currentGeneration !== generation) {
         return;
+      }
+      if (hintTracker.update()) {
+        hint.hidden = false;
       }
       rendering = true;
 
