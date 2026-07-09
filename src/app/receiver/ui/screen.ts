@@ -17,6 +17,7 @@ import type { AppState } from "../../core/state";
 import { createTransferCollection } from "../collection";
 import { createAimingGuidance } from "../aiming";
 import { createProgressEstimator } from "../progress";
+import { createProtocolCompatibility } from "../compatibility";
 import { createTransferVerification } from "../verification";
 import { renderAimingGuidance } from "./aiming-panel";
 import { renderConflictPrompt } from "./conflict-panel";
@@ -25,6 +26,7 @@ import { renderTransferDetection } from "./detection-panel";
 import { renderPartialTextPreview } from "./partial-text-panel";
 import { renderProgress } from "./progress-panel";
 import { renderProgressGrid } from "./progress-grid";
+import { renderProtocolCompatibility } from "./compatibility-panel";
 import { renderVerification } from "./verification-panel";
 
 /** How often the video feed is scanned for a barcode, in milliseconds. */
@@ -62,6 +64,10 @@ export function renderReceiverScreen(
   const collection = createTransferCollection();
   renderTransferDetection(detectionContainer, collection);
 
+  const protocolCompatibility = createProtocolCompatibility();
+  const compatibilityContainer = document.createElement("div");
+  renderProtocolCompatibility(compatibilityContainer, protocolCompatibility);
+
   const progressContainer = document.createElement("div");
   progressContainer.hidden = true;
   renderProgress(progressContainer, collection, createProgressEstimator());
@@ -93,6 +99,7 @@ export function renderReceiverScreen(
     status,
     video,
     detectionContainer,
+    compatibilityContainer,
     progressContainer,
     progressGridContainer,
     partialTextContainer,
@@ -171,6 +178,7 @@ export function renderReceiverScreen(
         aimingGuidance.recordScanAttempt(true);
         const bytes = decodeQrFrame(result.data);
         if (bytes) {
+          protocolCompatibility.feedFrame(bytes);
           collection.feedFrame(bytes);
         }
       } catch {
