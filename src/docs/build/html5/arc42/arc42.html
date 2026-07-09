@@ -1147,7 +1147,7 @@ exfilqrate solves this by implementing a Fountain erasure coding design:</p>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Purpose:</strong> Creates standard visual elements and binds inputs without heavy framework overlays. Handles the progressive binary grid (mapping missing, received source, and reconstructed repair blocks to grey, blue, and green color coordinates respectively).</p>
+<p><strong>Purpose:</strong> Creates standard visual elements and binds inputs without heavy framework overlays. Handles the progressive binary grid (mapping missing, received source, and reconstructed repair blocks to distinct glyphs — hollow, half-filled, and filled circles — paired with grey, blue, and green colors respectively, so state stays legible without relying on color alone).</p>
 </li>
 <li>
 <p><strong>Interfaces:</strong> UI views talk to the State Coordinator through clean decoupled event subscription patterns, receiving atomic state descriptors.</p>
@@ -1530,18 +1530,18 @@ Upon scanning a single HeaderFrame, the receiver extracts the full payload dimen
 <div class="sect3">
 <h4 id="_binary_progress_grid"><a class="anchor" href="#_binary_progress_grid"></a>8.4.1. Binary Progress Grid</h4>
 <div class="paragraph">
-<p>For binary and file transfers, the receiver dashboard renders a color-coded array mapping directly to symbol caches:</p>
+<p>For binary and file transfers, the receiver dashboard renders a grid whose cells map directly to symbol caches. Each cell marks its state with both a distinct glyph and a color, so state stays legible without relying on color alone:</p>
 </div>
 <div class="ulist">
 <ul>
 <li>
-<p><strong>Grey (Missing):</strong> The block has not been received yet.</p>
+<p><strong>Missing (hollow circle ○, grey):</strong> The block has not been received yet.</p>
 </li>
 <li>
-<p><strong>Blue (Direct Source):</strong> A systematic source block was scanned and written directly.</p>
+<p><strong>Direct Source (half-filled circle ◐, blue):</strong> A systematic source block was scanned and written directly.</p>
 </li>
 <li>
-<p><strong>Green (Reconstructed):</strong> A missing systematic symbol was mathematically rebuilt using generated fountain repair packets.</p>
+<p><strong>Reconstructed (filled circle ●, green):</strong> A missing systematic symbol was mathematically rebuilt using generated fountain repair packets.</p>
 </li>
 </ul>
 </div>
@@ -1997,7 +1997,7 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><strong>Operator Usability</strong></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Medium</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Responsive progress indicators, approximate ETAs calculated from observed decode speeds, clear remedial camera aligning prompts, and a colorful progressive grid.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Responsive progress indicators, approximate ETAs calculated from observed decode speeds, clear remedial camera aligning prompts, and a progressive grid that pairs a distinct glyph with color per symbol state (legible without relying on color alone).</p></td>
 </tr>
 </tbody>
 </table>

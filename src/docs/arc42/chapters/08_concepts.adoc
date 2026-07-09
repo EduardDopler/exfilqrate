@@ -130,11 +130,11 @@ To achieve robust transfer without back-channel request-retransmissions, exfilqr
 Unidirectional air-gap interfaces require rich, clear visual guidance to keep operators aligned and prevent physical fatigues.
 
 ==== Binary Progress Grid
-For binary and file transfers, the receiver dashboard renders a color-coded array mapping directly to symbol caches:
+For binary and file transfers, the receiver dashboard renders a grid whose cells map directly to symbol caches. Each cell marks its state with both a distinct glyph and a color, so state stays legible without relying on color alone:
 
-* *Grey (Missing):* The block has not been received yet.
-* *Blue (Direct Source):* A systematic source block was scanned and written directly.
-* *Green (Reconstructed):* A missing systematic symbol was mathematically rebuilt using generated fountain repair packets.
+* *Missing (hollow circle ○, grey):* The block has not been received yet.
+* *Direct Source (half-filled circle ◐, blue):* A systematic source block was scanned and written directly.
+* *Reconstructed (filled circle ●, green):* A missing systematic symbol was mathematically rebuilt using generated fountain repair packets.
 
 This provides the operator direct feedback on visual focus hotspots.
 

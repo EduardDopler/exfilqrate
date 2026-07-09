@@ -26,7 +26,7 @@ The relative importance of exfilqrate's quality targets is mapped below:
 |*Offline Autonomy*|Highest (Operational)|Must launch and operate with zero network connection. Local service workers cached 100% of functional libraries.
 |*Data Privacy / Leakage Prevention*|Highest (Security)|No payload content, file metadata, or text characters are ever saved to disk containers. High-entropy TransferIDs limit cross-talk collision.
 |*Link Performance*|Medium-High|Benchmark transmission of 10 KB under 5 seconds and 1 MB under 1 minute under recommended default conditions.
-|*Operator Usability*|Medium|Responsive progress indicators, approximate ETAs calculated from observed decode speeds, clear remedial camera aligning prompts, and a colorful progressive grid.
+|*Operator Usability*|Medium|Responsive progress indicators, approximate ETAs calculated from observed decode speeds, clear remedial camera aligning prompts, and a progressive grid that pairs a distinct glyph with color per symbol state (legible without relying on color alone).
 |===
 
 === Quality Scenarios

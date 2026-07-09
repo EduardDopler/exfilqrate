@@ -71,7 +71,7 @@ Rel(ui_node, store_node, "Saves and retrieves performance logs")
 
 ==== UI Rendering Core
 
-* *Purpose:* Creates standard visual elements and binds inputs without heavy framework overlays. Handles the progressive binary grid (mapping missing, received source, and reconstructed repair blocks to grey, blue, and green color coordinates respectively).
+* *Purpose:* Creates standard visual elements and binds inputs without heavy framework overlays. Handles the progressive binary grid (mapping missing, received source, and reconstructed repair blocks to distinct glyphs — hollow, half-filled, and filled circles — paired with grey, blue, and green colors respectively, so state stays legible without relying on color alone).
 * *Interfaces:* UI views talk to the State Coordinator through clean decoupled event subscription patterns, receiving atomic state descriptors.
 * *Fulfilled Requirements:* Handles text previewing before full verify (provisional mode), automatic image thumbnail previewing on preflight sender screens, and diagnostic features block popup panels.
 

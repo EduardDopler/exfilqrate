@@ -819,7 +819,7 @@ This interface defines the in-memory transfer state machine and the events that 
 === Output: Progress Representations
 
 * *Text transfer*: a provisional partial-text preview with placeholders for missing byte ranges; Copy stays disabled until verification (`UC-04 BR-004`).
-* *File/binary transfer*: a color-coded progress grid — grey (missing), blue (directly received source symbols), green (reconstructed symbols); a non-systematic coding mode may degrade the grid to grey/green only (`UC-05 BR-005`).
+* *File/binary transfer*: a progress grid whose cells encode each symbol's state by both a distinct glyph and color — missing (hollow circle, grey), directly received source symbols (half-filled circle, blue), reconstructed symbols (filled circle, green), so state stays legible without relying on color alone; a non-systematic coding mode may degrade the grid to missing/reconstructed states only (`UC-05 BR-005`).
 * *Competing-transfer choice*: a prompt offering "Continue current transfer" or "Switch" (`ERR_COMPETING_TRANSFER`).
 
 === Error Responses and Edge Cases

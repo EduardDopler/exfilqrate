@@ -193,8 +193,9 @@ the binary grid.
 | symbolId | integer | Position or identifier within the transfer.
 | kind | enum {Source, Repair} | Source symbols may be placed directly; repair
   symbols reconstruct missing data.
-| status | enum {Missing, Received, Reconstructed} | Drives grid colours: grey =
-  Missing, blue = Received source, green = Reconstructed.
+| status | enum {Missing, Received, Reconstructed} | Drives each grid cell's glyph
+  and color, legible without color alone: hollow circle/grey = Missing, half-filled
+  circle/blue = Received source, filled circle/green = Reconstructed.
 |===
 
 === ReceiveSession

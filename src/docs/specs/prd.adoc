@@ -261,10 +261,12 @@ Text transfer:
 
 Binary and file transfer:
 
-* Binary file transfers must show a color-coded progress grid.
-* Grey means missing.
-* Blue means directly received source symbols.
-* Green means reconstructed symbols.
+* Binary file transfers must show a progress grid that distinguishes each symbol's
+  state by both a distinct glyph and color, so the state stays legible without
+  relying on color alone.
+* Missing shows a hollow circle (grey).
+* Directly received source symbols show a half-filled circle (blue).
+* Reconstructed symbols show a filled circle (green).
 * Image files are treated as binary during transfer and use the grid.
 * Image previews are shown only after final hash verification succeeds.
 * If a future non-systematic coding mode is used, the grid may degrade to

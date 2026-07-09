@@ -72,9 +72,10 @@ The Receiver enters Receiver mode and aims the camera at the sender's screen.
   byte size, MIME type when available, transfer ID, protocol version, expected
   hash).
 . The app rejects corrupted frames early using per-frame checksums.
-. The app shows a color-coded progress grid — grey for missing, blue for directly
-  received source symbols, green for reconstructed symbols — plus progress and an
-  estimate from the observed decode rate.
+. The app shows a progress grid that marks each symbol's state with both a distinct
+  glyph and color — a hollow circle (grey) for missing, a half-filled circle (blue)
+  for directly received source symbols, a filled circle (green) for reconstructed
+  symbols — plus progress and an estimate from the observed decode rate.
 . The app reconstructs the full file once enough symbols are collected.
 . The app computes the SHA-256 over the reconstructed bytes and compares it to the
   header hash.
@@ -102,8 +103,8 @@ The Receiver enters Receiver mode and aims the camera at the sender's screen.
   reconstruction (BR-003).
 
 | 7a
-| A non-systematic coding mode is in use: the grid may degrade to grey/green
-  progress only (BR-005).
+| A non-systematic coding mode is in use: the grid may degrade to missing and
+  reconstructed states only (BR-005).
 
 | 7b
 | Frames from another transfer appear: control passes to UC-07 (resolve a
@@ -135,9 +136,12 @@ The Receiver enters Receiver mode and aims the camera at the sender's screen.
 * *BR-004*: Delivery actions appear only after verification; the app never
   auto-saves; active transfer state is in memory only and resets on reload,
   restart, or New Transfer.
-* *BR-005*: Binary and file transfers show a color-coded progress grid (grey
-  missing, blue directly received, green reconstructed); a non-systematic mode may
-  degrade to grey/green only; image previews appear only after verification.
+* *BR-005*: Binary and file transfers show a progress grid whose cells mark each
+  symbol's state with both a distinct glyph and color (hollow circle/grey missing,
+  half-filled circle/blue directly received, filled circle/green reconstructed), so
+  state stays legible without relying on color alone; a non-systematic mode may
+  degrade to missing and reconstructed states only; image previews appear only
+  after verification.
 * *BR-006*: Save or Download suggests the original file name when available,
   subject to browser or OS sanitization.
 * *BR-007*: Receiving requires camera access; there is no v1 upload or recorded
@@ -210,10 +214,10 @@ Feature: Receive and obtain a verified file
   Scenario: Binary progress grid during collection
     Given a file transfer is in progress
     When the app collects symbols
-    Then it shows a color-coded progress grid
-    And grey means missing
-    And blue means directly received source symbols
-    And green means reconstructed symbols
+    Then it shows a progress grid that distinguishes each symbol's state by both a distinct glyph and color
+    And a hollow circle in grey means missing
+    And a half-filled circle in blue means directly received source symbols
+    And a filled circle in green means reconstructed symbols
 
   Scenario: Verified delivery on hash match
     Given the full file has been reconstructed
