@@ -1,0 +1,4 @@
+This directory holds recorded video release-gate fixtures for US-054
+(EPIC-10). It intentionally starts empty (aside from this placeholder) —
+see `e2e/fixtures/README.md` for the required file pair per fixture, and
+`e2e/fixtures/fixture-metadata.ts` for the metadata schema.

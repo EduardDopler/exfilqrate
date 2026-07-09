@@ -1,0 +1,19 @@
+{
+  "videoFile": "qr-text-transfer.mp4",
+  "payloadType": "text",
+  "payloadDescription": "1201-character English text, Reliable preset",
+  "expectedResult": "verified",
+  "expectedSha256": "f3ad3af70f1dc809f586da0e6a5b2ce579a4428d40ea902ee5773e516acf2507",
+  "senderSettings": {
+    "preset": "Reliable",
+    "densityLevel": 15,
+    "eccLevel": "H",
+    "frameRate": 2
+  },
+  "appVersion": "0.1.0",
+  "protocolVersion": 1,
+  "senderDevice": "MacBook Pro 16\" (2021), Chrome 150",
+  "receiverDevice": "Pixel 6 Pro, Chrome for Android 150",
+  "lighting": "Outdoor lighting",
+  "captureConditions": "Handheld, 20cm from screen, little glare"
+}

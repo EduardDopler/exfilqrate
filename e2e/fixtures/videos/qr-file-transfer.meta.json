@@ -1,0 +1,19 @@
+{
+  "videoFile": "qr-file-transfer.mp4",
+  "payloadType": "file",
+  "payloadDescription": "Tiny binary file (PNG image of letter a), Reliable preset",
+  "expectedResult": "verified",
+  "expectedSha256": "b87b6db397f17fde79f553ac2e12a930cf6a383fd71f19f1e4d3278eb060983f",
+  "senderSettings": {
+    "preset": "Reliable",
+    "densityLevel": 15,
+    "eccLevel": "H",
+    "frameRate": 2
+  },
+  "appVersion": "0.1.0",
+  "protocolVersion": 1,
+  "senderDevice": "MacBook Pro 16\" (2021), Chrome 150",
+  "receiverDevice": "Pixel 6 Pro, Chrome for Android 150",
+  "lighting": "Good lighting",
+  "captureConditions": "Handheld, 20cm from screen, somewhat shaky, little safety zone"
+}

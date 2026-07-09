@@ -1,0 +1,92 @@
+= Manual Physical Smoke Checklist
+:toc:
+:toclevels: 2
+:sectnums:
+:revdate: 2026-07-09
+
+== Status
+
+Active. Fulfils US-055 (EPIC-10), per PRD _Testing and Release Gates → Manual
+Physical Smoke Test_.
+
+== Purpose
+
+Automated tests (US-053) and recorded video fixtures (US-054) gate most of
+v1's behavior, but neither replaces a real device pair reading a real screen
+under real light. This checklist is the last manual gate before a v1 release:
+one person, two real devices, walking through every behavior the PRD calls
+out by hand and recording the result.
+
+== Official Pairing
+
+* *Sender*: desktop Chromium browser.
+* *Receiver*: Android Chromium browser.
+* *Environment*: normal office lighting.
+
+Run the full checklist on this pairing before every v1 release. Safari and iOS
+Safari may be exercised too, but only as best-effort observations — see
+<<safari-best-effort>>.
+
+== Before You Start
+
+* Install or load the app fresh on both devices (clear any previous service
+  worker/cache first, so the "one-time install" item below is meaningful).
+* Note the app version and protocol version shown in Diagnostics (US-050) on
+  both devices — record them alongside the results.
+* Have a short text string, a small text file, and a small image file ready to
+  send.
+
+== Checklist
+
+Record a pass/fail (and any notes) for each item.
+
+. *One-time install, then offline operation.* Load the app once while online.
+  Then disconnect the network (airplane mode or dev-tools offline) and reload.
+  The app must still load and be usable — no blank page, no network error.
+. *Text transfer, real screen-to-camera path.* On the sender, enter the
+  prepared text and start the transfer. On the receiver, choose Receiver mode
+  and aim the camera at the sender's screen. The text must arrive and verify.
+. *File transfer, real screen-to-camera path.* Repeat with the prepared small
+  file. The file must arrive and verify.
+. *Progress and ETA display.* While a transfer is running, the receiver must
+  show a progress indicator and an ETA that updates as the transfer proceeds.
+. *Binary progress grid, file transfer.* During the file transfer, the
+  receiver must show the binary progress grid, with distinct glyphs (not
+  color alone) for missing, directly-received, and reconstructed symbols.
+. *Hash verification.* Once each transfer completes, the receiver must show a
+  verified result with the SHA-256 hash available (US-043's disclosure).
+. *Explicit Copy, Save, or Download after verification.* For each verified
+  transfer, use Copy (text) and Save/Download (file) and confirm the content
+  matches exactly. Nothing should be saved automatically before this step.
+. *Sender-side message after the estimated finish time.* Let a transfer run
+  past its theoretical estimate (US-026) and confirm the sender shows the
+  "receiver may be done" hint, naming only the receiver as able to confirm.
+. *Receiver guidance during aiming and stalls.* Before a transfer is detected,
+  confirm the receiver shows aiming guidance. Briefly cover the camera or aim
+  away mid-transfer and confirm the receiver still shows useful guidance
+  rather than going silent.
+
+== Recording Results
+
+For each release, keep a dated copy of the checklist with:
+
+* Pass/fail per item, plus any notes (e.g. lighting quirks, distance used).
+* App version and protocol version (from Diagnostics) on both devices.
+* Device and browser versions for both the sender and the receiver.
+
+[[safari-best-effort]]
+== Safari and iOS Safari (Best Effort)
+
+Safari and iOS Safari are not part of the official v1 pairing and are not
+required to pass. If they are exercised, record the results as best-effort
+observations only — a Safari failure does not block a v1 release, but a
+passing result is useful signal for later compatibility work (see UC-10,
+EPIC-09).
+
+== References
+
+* PRD: _Testing and Release Gates_ (Manual Physical Smoke Test).
+* US-050: Diagnostics versions.
+* US-026: Receiver may be done.
+* US-036: Binary progress grid.
+* US-043: Verified indicator.
