@@ -8,6 +8,7 @@ import { ERR_EMPTY_PAYLOAD, EmptyPayloadError } from "../payload";
 import { createPayloadReview, type PayloadReviewController } from "../review";
 import { createSenderSettings } from "../settings";
 import { createBroadcastView } from "./broadcast-view";
+import { createCalibrationPanel } from "./calibration-panel";
 import { createPayloadInput } from "./payload-input";
 import { renderPayloadReview } from "./review-panel";
 import { renderSettingsPanel } from "./settings-panel";
@@ -54,7 +55,15 @@ export function renderSenderScreen(container: HTMLElement): void {
     void startTransfer();
   });
 
-  container.append(startButton, status, reviewContainer, broadcastView.element);
+  const calibrationPanel = createCalibrationPanel();
+
+  container.append(
+    startButton,
+    status,
+    reviewContainer,
+    broadcastView.element,
+    calibrationPanel.element,
+  );
 
   let unsubscribeReview: (() => void) | undefined;
   /** The most recently issued transfer ID, so a restart (US-025) is

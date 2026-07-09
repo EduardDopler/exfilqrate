@@ -700,6 +700,8 @@ const cameraConstraints = {
 . The system shall run an asynchronous capture loop (using `requestAnimationFrame` or a canvas poll interval).
 . On each loop iteration, the system shall draw the current `<video>` frame into an offscreen 2D canvas context.
 . The system shall pass the pixel matrix to the barcode reader for localization and decoding, and begin collecting automatically with no accept step (`UC-04 BR-001`, `UC-05 BR-001`).
+. The system shall stop every `MediaStreamTrack` of a camera stream it no longer needs — leaving Receiver mode, or a calibration sweep finishing or being interrupted — rather than leave the underlying hardware capturing behind a hidden view. Re-entering Receiver mode, or starting a new sweep, requests a fresh stream.
+. Exactly one camera session is active at a time: while a calibration sweep runs, the system shall release the normal receiving stream first, and restore it once the sweep ends or is interrupted.
 
 === Output: Frame Samples Struct
 For each scheduled sampling event, the barcode reader outputs:
@@ -735,6 +737,8 @@ interface BarcodeScanSample {
 * `SYS-SI4-002`: *If* the user denies camera authorization or the request fails, the system *shall* halt receiver initialization and show recovery instructions under `ERR_CAMERA_ACCESS_DENIED` (`UC-04 BR-006`).
 * `SYS-SI4-003`: *While* the scan loop is active, the system *shall* render input frames to an offscreen canvas context for decoding.
 * `SYS-SI4-004`: *If* the scan loop runs longer than 5 minutes _(provisional)_ without a compatible header, the system *shall* show a warning and pause polling.
+* `SYS-SI4-005`: *When* the user switches away from Receiver mode, the system *shall* stop the camera stream's tracks and stop the scan loop, rather than leave the camera capturing behind the hidden screen.
+* `SYS-SI4-006`: *When* a calibration sweep starts *while* the normal receiving camera is active, the system *shall* release that stream first, so exactly one camera session is ever active; *when* the sweep ends or is interrupted, the system *shall* restore normal receiving.
 
 === Acceptance Criteria (Gherkin)
 
@@ -753,6 +757,18 @@ Feature: Camera capture and access
     Given camera access is granted
     When the loop decodes compatible transfer frames
     Then collection starts automatically with no accept step
+
+  Scenario: Camera released on leaving Receiver mode
+    Given camera access is granted in Receiver mode
+    When the user switches to Sender mode
+    Then the camera stream's tracks are stopped
+    And re-entering Receiver mode requests a fresh stream
+
+  Scenario: Only one camera session during calibration
+    Given camera access is granted in Receiver mode
+    When a calibration sweep starts
+    Then the normal receiving camera stream is released first
+    And it is restored once the sweep ends or is interrupted
 ----
 
 [#si-5]
