@@ -4,6 +4,7 @@ import { createAppState } from "./core/state";
 import { renderReceiverScreen } from "./receiver";
 import { renderSenderScreen } from "./sender";
 import {
+  renderDiagnostics,
   renderModeSelector,
   renderNewTransferAction,
   renderUpdateAction,
@@ -34,6 +35,10 @@ if (root) {
   const updateAction = document.createElement("div");
   root.append(updateAction);
   renderUpdateAction(updateAction, appState, updateCoordinator);
+
+  const diagnostics = document.createElement("div");
+  root.append(diagnostics);
+  renderDiagnostics(diagnostics);
 
   const senderScreen = document.createElement("section");
   senderScreen.setAttribute("aria-label", "Sender");

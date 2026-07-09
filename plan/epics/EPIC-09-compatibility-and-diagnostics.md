@@ -1,6 +1,6 @@
 # EPIC-09: Compatibility & Diagnostics
 
-**Status:** todo
+**Status:** in-progress
 
 **Labels:** `epic`, `epic: compatibility`, `priority: must`
 
