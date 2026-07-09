@@ -2,7 +2,7 @@
   "videoFile": "degraded-partial-capture.mp4",
   "payloadType": "file",
   "payloadDescription": "Binary file (PNG image), Reliable preset",
-  "expectedResult": "verified",
+  "expectedResult": "partial-progress-then-recovers",
   "expectedSha256": "5dcdfcc4e38189adbd51f9345684cff8aee532e6e057aeefc13c55483fc21c3c",
   "senderSettings": {
     "preset": "Reliable",
