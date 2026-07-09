@@ -1,6 +1,6 @@
 # EPIC-05: Sender Experience
 
-**Status:** in-progress (blocked — see note below)
+**Status:** done
 
 **Labels:** `epic`, `epic: sender`, `priority: must`
 
@@ -87,3 +87,27 @@ run — never work two epics' branches in one run). This epic stays
 
 This epic cannot be completed until EPIC-07 (or at least US-041) lands. Do not
 mark this epic `done` yet.
+
+## Progress note (2026-07-09)
+
+EPIC-06's US-033 (Progress and ETA) landed and is `done`, unblocking the last
+remaining child. Completed on this branch (merged `main` in first,
+fast-forward): **US-026** (Signal that the receiver may be done) — a new
+`sender/estimate.ts` computes a theoretical preflight estimate from the
+sender's own settings (no observed feedback), and `ui/broadcast-view.ts`
+shows an unobtrusive hint once streaming has run about 20% past that
+estimate, wording it so only the receiver can confirm success. Set
+`in-review`.
+
+Every child story of EPIC-05 (US-019, US-020, US-021, US-022, US-023, US-024,
+US-025, US-026, US-027, US-028, US-029, US-057) is now `done` or `in-review` —
+none remain `todo` or blocked. This epic is feature-complete and ready for
+review; leaving `Status` as `in-progress` rather than `done` since that
+requires explicit review approval, per project convention.
+
+## Review approval (2026-07-09)
+
+Approved by the user ("Approved"). US-026 and US-057 (the two remaining
+`in-review` children) are now `done`, and this epic itself is `done` — every
+one of its 12 children (US-019 through US-029, US-057) is `done`, no
+partial/blocked children remain.
