@@ -1,6 +1,6 @@
 # US-057: Derive chunk size from density and ECC
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: should`, `area: ui`
 **Epic:** EPIC-05

@@ -1,6 +1,6 @@
 # EPIC-05: Sender Experience
 
-**Status:** in-progress (all children in-review — ready for review, see note below)
+**Status:** done
 
 **Labels:** `epic`, `epic: sender`, `priority: must`
 
@@ -104,3 +104,10 @@ US-025, US-026, US-027, US-028, US-029, US-057) is now `done` or `in-review` —
 none remain `todo` or blocked. This epic is feature-complete and ready for
 review; leaving `Status` as `in-progress` rather than `done` since that
 requires explicit review approval, per project convention.
+
+## Review approval (2026-07-09)
+
+Approved by the user ("Approved"). US-026 and US-057 (the two remaining
+`in-review` children) are now `done`, and this epic itself is `done` — every
+one of its 12 children (US-019 through US-029, US-057) is `done`, no
+partial/blocked children remain.

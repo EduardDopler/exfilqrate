@@ -1,6 +1,6 @@
 # US-026: Signal that the receiver may be done
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: sender`, `priority: should`, `area: ui`
 **Epic:** EPIC-05
