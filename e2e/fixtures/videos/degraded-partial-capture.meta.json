@@ -1,0 +1,19 @@
+{
+  "videoFile": "degraded-partial-capture.mp4",
+  "payloadType": "file",
+  "payloadDescription": "Binary file (PNG image), Reliable preset",
+  "expectedResult": "verified",
+  "expectedSha256": "5dcdfcc4e38189adbd51f9345684cff8aee532e6e057aeefc13c55483fc21c3c",
+  "senderSettings": {
+    "preset": "Reliable",
+    "densityLevel": 15,
+    "eccLevel": "H",
+    "frameRate": 3
+  },
+  "appVersion": "0.1.0",
+  "protocolVersion": 1,
+  "senderDevice": "MacBook Pro 16\" (2021), Chrome 150",
+  "receiverDevice": "Pixel 6 Pro, Chrome for Android 150",
+  "lighting": "Good lighting",
+  "captureConditions": "Handheld, 20cm from screen, very shaky, temporarily hidden"
+}
