@@ -1,6 +1,6 @@
 # US-053: Build the automated transfer-pipeline test suite
 
-**Status:** in-progress
+**Status:** in-review
 
 **Labels:** `user-story`, `epic: testing`, `priority: must`, `type: test`
 **Epic:** EPIC-10
