@@ -1,6 +1,6 @@
 # US-050: Show app and protocol versions in Diagnostics
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: compatibility`, `priority: must`, `area: ui`
 **Epic:** EPIC-09

@@ -1,6 +1,6 @@
 # EPIC-09: Compatibility & Diagnostics
 
-**Status:** in-progress
+**Status:** done
 
 **Labels:** `epic`, `epic: compatibility`, `priority: must`
 
@@ -41,10 +41,9 @@ recovers it.
 ## Progress note (2026-07-09)
 
 All three child stories (US-050, US-051, US-052) are implemented, tested, and
-committed on `epic/09-compatibility-and-diagnostics` — every child is now
-`in-review`. Status stays `in-progress` (not `done`) pending explicit review
-approval. See each ticket's own `## Analysis` section for implementation
-notes.
+committed on `epic/09-compatibility-and-diagnostics`. Approved by the user on
+2026-07-09; all children and the epic itself are marked `done`. See each
+ticket's own `## Analysis` section for implementation notes.
 
 ## References
 

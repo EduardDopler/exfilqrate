@@ -1,6 +1,6 @@
 # US-052: Explain unavailable features and capabilities
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: compatibility`, `priority: should`, `area: ui`
 **Epic:** EPIC-09

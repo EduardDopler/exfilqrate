@@ -1,6 +1,6 @@
 # US-051: Block receiving on protocol mismatch with guidance
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: compatibility`, `priority: must`, `area: core`
 **Epic:** EPIC-09
