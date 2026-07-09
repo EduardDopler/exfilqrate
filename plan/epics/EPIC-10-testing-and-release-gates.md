@@ -1,6 +1,6 @@
 # EPIC-10: Testing & Release Gates
 
-**Status:** in-progress
+**Status:** done
 
 **Labels:** `epic`, `epic: testing`, `priority: must`
 
@@ -67,6 +67,13 @@ order:
 `in-review` and await review approval, per this project's standing
 convention (implement fully, mark `in-review`, wait for explicit approval
 before `done` + merge).
+
+**Approved 2026-07-09** ("Approved"). US-053, US-054, and US-055 marked
+`done`; EPIC-10 itself marked `done`. All 12 epics reaching completion of
+their currently-in-scope children — EPIC-10 is complete end to end (all
+three children `done`, none blocked), joining EPIC-06, EPIC-07, EPIC-05, and
+EPIC-09 as fully `done` epics in this project. Not yet merged into `main` as
+of this note — see the top-level report for the exact merge commands.
 
 ## References
 

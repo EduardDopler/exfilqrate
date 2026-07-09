@@ -1,6 +1,6 @@
 # US-055: Document the manual physical smoke checklist
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: testing`, `priority: must`, `type: docs`
 **Epic:** EPIC-10

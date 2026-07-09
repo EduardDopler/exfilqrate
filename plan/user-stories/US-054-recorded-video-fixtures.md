@@ -1,6 +1,6 @@
 # US-054: Add recorded video fixture release-gate tests
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: testing`, `priority: must`, `type: test`
 **Epic:** EPIC-10
