@@ -1,6 +1,6 @@
 # US-054: Add recorded video fixture release-gate tests
 
-**Status:** in-progress
+**Status:** in-review
 
 **Labels:** `user-story`, `epic: testing`, `priority: must`, `type: test`
 **Epic:** EPIC-10
@@ -158,3 +158,24 @@ not been supplied yet. Per the AC's "Minimum required fixture set" (text +
 file + degraded/partial capture, all three), this ticket is **2 of 3
 complete** — left `in-progress`, not `in-review`/`done`, until the third
 fixture lands or the user explicitly accepts partial completion.
+
+## Progress note (2026-07-09, all three fixtures supplied)
+
+The user supplied the third and final fixture, `degraded-partial-capture`
+(handheld, real capture degradation: shaky aim, temporarily hidden from
+view), recorded from the same real desktop Chromium + Android Chromium
+pair. All three fixtures now decode and verify through the unmodified
+receiver pipeline: `qr-text-transfer`, `qr-file-transfer`,
+`degraded-partial-capture`. 355 unit tests, `tsc --noEmit`, and 65 e2e tests
+(zero skipped) all green.
+
+**Minor observation, not acted on**: `degraded-partial-capture.meta.json`
+sets `expectedResult: "verified"` rather than
+`"partial-progress-then-recovers"` — the harness still passes either way
+(both branches ultimately require `VERIFIED`), but the more specific value
+would additionally assert progress dipped below 100% at some point before
+recovering, matching the AC's "exercises progress and recovery behavior"
+more precisely. Left as the user's choice to change or not; not a blocker.
+
+The AC's minimum required fixture set is now fully satisfied. Status moved
+to `in-review`.
