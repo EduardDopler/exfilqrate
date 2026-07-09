@@ -1,0 +1,221 @@
+// Receiver-side calibration presentation (see arc42
+// 05_building_block_view.adoc — Calibration). Requests its own camera
+// stream only when the Calibrator explicitly starts a sweep (never tied to
+// Receiver mode's own camera request, US-030, so running calibration never
+// competes with an ordinary receive for the same device). Scans training
+// frames the same way `receiver/ui/screen.ts` scans protocol frames, but
+// feeds plain decoded text directly to `calibration/measurement.ts` — no
+// Base64 transport step, since training frames are already plain ASCII
+// (US-045). @see US-046, US-049
+
+import QrScanner from "qr-scanner";
+import {
+  CameraAccessDeniedError,
+  CameraNotFoundError,
+  requestCameraStream,
+} from "../../core/media";
+import {
+  createCalibrationRun,
+  type CalibrationRunSnapshot,
+} from "../../calibration/measurement";
+
+/** How often the video feed is scanned for a barcode, in milliseconds.
+ * Matches `receiver/ui/screen.ts`'s own scan cadence. */
+const SCAN_INTERVAL_MS = 200;
+
+/** Guidance shown when no configuration meets the reliability threshold
+ * (US-049's Gherkin wording). */
+const NO_RELIABLE_CONFIG_GUIDANCE =
+  "ERR_NO_RELIABLE_CONFIG: No configuration was reliable under current conditions. Try improving lighting, moving closer, or holding the camera steadier, then run calibration again.";
+
+function formatPercent(fraction: number): string {
+  return `${Math.round(fraction * 100)}%`;
+}
+
+function describeConfiguration(
+  configuration: CalibrationRunSnapshot["measurements"][number]["configuration"],
+): string {
+  const label = configuration.presetName ?? "Custom";
+  return `${label} (density ${configuration.densityLevel}, ECC ${configuration.eccLevel}, ${configuration.frameRate} fps)`;
+}
+
+/**
+ * Renders the receiver's calibration panel into `container`: a Start/Finish
+ * control that requests the camera, scans for training frames, and once
+ * finished, shows one prominent recommendation plus an optional table of
+ * alternatives — display-only; it never configures the sender. @see US-046,
+ * US-049
+ */
+export function renderCalibrationPanel(container: HTMLElement): void {
+  container.classList.add("calibration-panel");
+  container.setAttribute("role", "region");
+  container.setAttribute("aria-label", "Calibration");
+
+  const status = document.createElement("p");
+  status.className = "calibration-panel__status";
+
+  const video = document.createElement("video");
+  video.className = "calibration-panel__video";
+  video.autoplay = true;
+  video.muted = true;
+  video.playsInline = true;
+  video.hidden = true;
+
+  const startButton = document.createElement("button");
+  startButton.type = "button";
+  startButton.textContent = "Start calibration";
+
+  const finishButton = document.createElement("button");
+  finishButton.type = "button";
+  finishButton.textContent = "Finish sweep";
+  finishButton.hidden = true;
+
+  const measurementsList = document.createElement("ul");
+  measurementsList.className = "calibration-panel__measurements";
+
+  const recommendation = document.createElement("p");
+  recommendation.className = "calibration-panel__recommendation";
+  recommendation.hidden = true;
+
+  const alternativesDetails = document.createElement("details");
+  alternativesDetails.className = "calibration-panel__alternatives";
+  alternativesDetails.hidden = true;
+  const alternativesSummary = document.createElement("summary");
+  alternativesSummary.textContent = "Alternatives";
+  const alternativesList = document.createElement("ul");
+  alternativesDetails.append(alternativesSummary, alternativesList);
+
+  container.append(
+    status,
+    video,
+    startButton,
+    finishButton,
+    measurementsList,
+    recommendation,
+    alternativesDetails,
+  );
+
+  const run = createCalibrationRun();
+  let scanTimer: ReturnType<typeof setInterval> | undefined;
+  let stream: MediaStream | undefined;
+
+  const renderMeasurements = (state: CalibrationRunSnapshot): void => {
+    measurementsList.replaceChildren();
+    for (const measurement of state.measurements) {
+      const item = document.createElement("li");
+      item.textContent = `${describeConfiguration(measurement.configuration)}: ${measurement.framesDecoded}/${measurement.framesExpected} frames (${formatPercent(measurement.measuredDecodeRate)})`;
+      measurementsList.append(item);
+    }
+  };
+
+  const renderOutcome = (state: CalibrationRunSnapshot): void => {
+    if (!state.outcome) {
+      recommendation.hidden = true;
+      alternativesDetails.hidden = true;
+      return;
+    }
+
+    if (state.outcome.recommendation.kind === "none-reliable") {
+      recommendation.hidden = false;
+      recommendation.dataset["result"] = "ERR_NO_RELIABLE_CONFIG";
+      recommendation.textContent = NO_RELIABLE_CONFIG_GUIDANCE;
+    } else {
+      const { measurement } = state.outcome.recommendation;
+      recommendation.hidden = false;
+      recommendation.removeAttribute("data-result");
+      recommendation.textContent =
+        state.outcome.recommendation.kind === "preset"
+          ? `Recommended: ${state.outcome.recommendation.presetName} preset (measured ${formatPercent(measurement.measuredDecodeRate)} decode rate, ~${measurement.estimatedThroughputBps} B/s).`
+          : `Recommended settings: density ${measurement.configuration.densityLevel}, ECC ${measurement.configuration.eccLevel}, ${measurement.configuration.frameRate} fps (measured ${formatPercent(measurement.measuredDecodeRate)} decode rate, ~${measurement.estimatedThroughputBps} B/s). This does not match a named preset.`;
+    }
+
+    alternativesList.replaceChildren();
+    for (const alternative of state.outcome.alternatives) {
+      const item = document.createElement("li");
+      item.textContent = `${describeConfiguration(alternative.configuration)}: ${formatPercent(alternative.measuredDecodeRate)} decode rate, ~${alternative.estimatedThroughputBps} B/s`;
+      alternativesList.append(item);
+    }
+    alternativesDetails.hidden = false;
+  };
+
+  const render = (state: CalibrationRunSnapshot): void => {
+    renderMeasurements(state);
+    renderOutcome(state);
+    finishButton.hidden = state.status !== "sweeping";
+  };
+
+  run.subscribe(render);
+  render(run.getState());
+
+  function stopCamera(): void {
+    if (scanTimer !== undefined) {
+      clearInterval(scanTimer);
+      scanTimer = undefined;
+    }
+    for (const track of stream?.getTracks() ?? []) {
+      track.stop();
+    }
+    stream = undefined;
+    video.hidden = true;
+    video.srcObject = null;
+  }
+
+  async function startCalibration(): Promise<void> {
+    try {
+      stream = await requestCameraStream();
+      video.srcObject = stream;
+      video.hidden = false;
+      status.dataset["result"] = "ok";
+      status.textContent = "Camera access granted. Starting sweep…";
+      run.start();
+      startScanning();
+      startButton.hidden = true;
+    } catch (error) {
+      if (
+        error instanceof CameraAccessDeniedError ||
+        error instanceof CameraNotFoundError
+      ) {
+        status.dataset["result"] = error.code;
+        status.textContent = `${error.code}: ${error.message} ${error.recoveryHint}`;
+        return;
+      }
+      throw error;
+    }
+  }
+
+  function startScanning(): void {
+    const qrEnginePromise = QrScanner.createQrEngine();
+    const scanCanvas = document.createElement("canvas");
+    let scanning = false;
+
+    const scanOnce = async (): Promise<void> => {
+      if (scanning) {
+        return;
+      }
+      scanning = true;
+      try {
+        const qrEngine = await qrEnginePromise;
+        const result = await QrScanner.scanImage(video, {
+          qrEngine,
+          canvas: scanCanvas,
+          returnDetailedScanResult: true,
+        });
+        run.feedFrame(result.data);
+      } catch {
+        // No barcode found in this frame — the common case while aiming.
+      } finally {
+        scanning = false;
+      }
+    };
+
+    scanTimer = setInterval(() => void scanOnce(), SCAN_INTERVAL_MS);
+  }
+
+  startButton.addEventListener("click", () => void startCalibration());
+  finishButton.addEventListener("click", () => {
+    run.finish();
+    stopCamera();
+    startButton.hidden = false;
+    status.textContent = "Sweep finished.";
+  });
+}

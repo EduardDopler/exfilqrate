@@ -20,6 +20,7 @@ import { createProgressEstimator } from "../progress";
 import { createProtocolCompatibility } from "../compatibility";
 import { createTransferVerification } from "../verification";
 import { renderAimingGuidance } from "./aiming-panel";
+import { renderCalibrationPanel } from "./calibration-panel";
 import { renderConflictPrompt } from "./conflict-panel";
 import { renderDelivery } from "./delivery-panel";
 import { renderTransferDetection } from "./detection-panel";
@@ -95,6 +96,9 @@ export function renderReceiverScreen(
   const aimingContainer = document.createElement("div");
   renderAimingGuidance(aimingContainer, aimingGuidance, collection);
 
+  const calibrationContainer = document.createElement("div");
+  renderCalibrationPanel(calibrationContainer);
+
   container.append(
     status,
     video,
@@ -107,6 +111,7 @@ export function renderReceiverScreen(
     verificationContainer,
     deliveryContainer,
     aimingContainer,
+    calibrationContainer,
   );
 
   let cameraRequested = false;
