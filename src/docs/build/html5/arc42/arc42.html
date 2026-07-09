@@ -1883,6 +1883,9 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 <li>
 <p>None of the preset parameters above have been validated against real decode-rate/goodput measurements; the PRD&#8217;s calibration feature (US-045 through US-048) is the traceable test evidence that will confirm or adjust them.</p>
 </li>
+<li>
+<p><strong>Post-implementation finding (EPIC-08, US-045 through US-049):</strong> the calibration <strong>tooling</strong> itself is now built — a fixed, self-describing training sequence (<code>calibration/sweep.ts</code>, <code>core/calibration/training-frame.ts</code>), receiver-side measurement and recommendation (<code>calibration/measurement.ts</code>), and local storage of the last result (<code>core/storage/index.ts</code>, SI-2) — but this did not, by itself, produce any real-device measurement data: this environment has no physical second device, camera, or varied lighting/distance conditions to run a genuine sweep against. The tooling lets a real user calibrate their own device pair; it does not retroactively validate or correct the preset table above. That remains open, tracked by US-056 (Base64 transport cost, which needs the same kind of real-device evidence and is explicitly out of scope for an automated run for the same reason).</p>
+</li>
 </ul>
 </div>
 </li>

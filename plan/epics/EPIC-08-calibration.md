@@ -1,6 +1,6 @@
 # EPIC-08: Calibration
 
-**Status:** todo
+**Status:** in-progress (all buildable children in-review — one child, US-056, needs real-device measurement this environment cannot perform)
 
 **Labels:** `epic`, `epic: calibration`, `priority: should`
 
@@ -49,3 +49,29 @@ that can be reused across sessions.
 - PRD: _Calibration Requirements_, _Calibration Storage_.
 - System Use Cases: SI-2.
 - Use Cases: UC-08, UC-09.
+
+## Progress note (2026-07-09)
+
+Implemented and set `in-review`: US-045 (training sequence), US-046
+(measurement/recommendation), US-047 (storage write), US-048 (reuse with
+expiry), US-049 (no-reliable-config handling) — one commit each, on
+`epic/08-calibration`.
+
+**US-056 (Base64 transport cost) is genuinely blocked, not by another
+ticket, but by a capability this environment does not have.** Its own
+acceptance criteria require measuring real end-to-end goodput on at least
+one Chromium-with-`BarcodeDetector` device and one without (Safari best
+effort) — an actual sender/receiver device pair, real cameras, real
+lighting/distance conditions. There is no such hardware available to an
+automated coding session, and fabricating measurement numbers would defeat
+the entire point of the ticket (a real, evidence-based decision, not an
+assumption). Left `todo`, untouched, for a human to run once real devices
+are available. This is the epic's only remaining child.
+
+Every other child is implemented, tested (Vitest + Playwright scaffold
+coverage per this project's established camera-hardware convention — a
+genuine camera-captured calibration sweep is deferred to EPIC-10's US-054,
+same as every receiver ticket since EPIC-06), and documented. The epic
+itself stays `in-progress` (not `done`) pending review approval and because
+US-056 cannot be closed out here.
+
