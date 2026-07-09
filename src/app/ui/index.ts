@@ -6,6 +6,8 @@ import type { UpdateCoordinator } from "../core/pwa";
 import { shouldOfferUpdate } from "../core/pwa";
 import type { AppState, OperationMode } from "../core/state";
 
+export { renderDiagnostics } from "./diagnostics-panel";
+
 const MODE_LABELS: Record<OperationMode, string> = {
   sender: "Sender",
   receiver: "Receiver",

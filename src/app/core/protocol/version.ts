@@ -18,3 +18,23 @@ export function isProtocolVersionCompatible(
 ): boolean {
   return frameVersion === localVersion;
 }
+
+// Protocol mismatch result code and messaging (SI-1 `SYS-SI1-004`, SI-6
+// `SYS-SI6-002`, UC-10 BR-002). @see US-051
+
+/** Result code shown when a header's protocol version does not match the
+ * receiver's own. */
+export const ERR_PROTO_MISMATCH = "ERR_PROTO_MISMATCH";
+
+/** The exact SI-6 wording, naming both observed protocol versions. */
+export function formatProtocolMismatchMessage(
+  senderVersion: number,
+  receiverVersion: number,
+): string {
+  return `Both devices need a matching protocol version (sender ${senderVersion}, receiver ${receiverVersion}).`;
+}
+
+/** Recovery guidance from `SYS-SI1-004`'s EARS error text: update both
+ * devices' PWA and refresh to clear a stale offline cache. */
+export const PROTOCOL_MISMATCH_RECOVERY_HINT =
+  "Ensure both devices run the latest exfilqrate PWA. Refresh the page to update offline caches.";
