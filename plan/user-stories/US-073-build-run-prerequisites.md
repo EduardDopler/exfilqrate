@@ -1,6 +1,6 @@
 # US-073: Document build/run prerequisites and optional docs toolchain
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: docs`, `priority: should`, `type: docs`, `area: core`
 **Epic:** EPIC-13

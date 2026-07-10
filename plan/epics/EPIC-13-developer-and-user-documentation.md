@@ -1,6 +1,6 @@
 # EPIC-13: Developer & User Documentation
 
-**Status:** in-progress (all children in-review — ready for review)
+**Status:** done
 
 **Labels:** `epic`, `epic: docs`, `priority: should`
 
