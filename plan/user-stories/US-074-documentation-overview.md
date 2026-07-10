@@ -1,6 +1,6 @@
 # US-074: Add a documentation overview linking arc42 and all specs
 
-**Status:** in-progress
+**Status:** in-review
 
 **Labels:** `user-story`, `epic: docs`, `priority: could`, `type: docs`, `area: core`
 **Epic:** EPIC-13
