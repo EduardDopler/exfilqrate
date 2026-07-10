@@ -6,6 +6,8 @@ reassembles it. No network connection is used or required.
 
 - Product requirements: [`src/docs/specs/prd.adoc`](src/docs/specs/prd.adoc)
 - Architecture: [`src/docs/arc42/`](src/docs/arc42/)
+- Full documentation index (links every spec and the arc42 document):
+  [`src/docs/index.adoc`](src/docs/index.adoc)
 
 ## Prerequisites
 

@@ -1,0 +1,52 @@
+= exfilqrate Documentation Overview
+:toc:
+
+arc42 (`arc42/`) and the specifications (`specs/`) are two separate document
+builds. Asciidoctor's `xref` macro only produces a working hyperlink within a
+single rendered document, so arc42's references to the specs — and the specs'
+references to arc42 — render as plain prose, not links. This page collects
+every document in one place so you can reach any of them without knowing its
+path in advance.
+
+== Architecture (arc42)
+
+* link:build/html5/arc42/arc42.html[arc42 architecture documentation] — the
+  rendered HTML. Regenerating it requires the optional docToolchain/Java setup
+  described in the root `README.md`; the committed HTML is always up to date
+  with the source chapters under `arc42/chapters/`.
+
+== Specifications
+
+=== Product
+
+* link:specs/prd.adoc[Product Requirements Document (PRD)]
+* link:specs/actor-goal-list.adoc[Actor and goal list]
+* link:specs/persona-use-cases.adoc[Persona use cases]
+* link:specs/system-use-cases.adoc[System use cases]
+
+=== Use cases
+
+* link:specs/use-case-uc-01-send-text-payload.adoc[UC-01: Send text payload]
+* link:specs/use-case-uc-02-send-single-file.adoc[UC-02: Send a single file]
+* link:specs/use-case-uc-03-abort-and-restart-transfer.adoc[UC-03: Abort and restart a transfer]
+* link:specs/use-case-uc-04-receive-verified-text.adoc[UC-04: Receive verified text]
+* link:specs/use-case-uc-05-receive-verified-file.adoc[UC-05: Receive a verified file]
+* link:specs/use-case-uc-06-join-transfer-in-progress.adoc[UC-06: Join a transfer in progress]
+* link:specs/use-case-uc-07-resolve-competing-transfer-conflict.adoc[UC-07: Resolve a competing transfer conflict]
+* link:specs/use-case-uc-08-find-reliable-qr-settings.adoc[UC-08: Find reliable QR settings]
+* link:specs/use-case-uc-09-reuse-last-calibration-result.adoc[UC-09: Reuse the last calibration result]
+* link:specs/use-case-uc-10-confirm-compatibility.adoc[UC-10: Confirm compatibility]
+* link:specs/use-case-uc-11-diagnose-versions-and-features.adoc[UC-11: Diagnose versions and features]
+
+=== Supplementary documents
+
+* link:specs/supplementary-entity-model.adoc[Entity model]
+* link:specs/supplementary-state-machines.adoc[State machines]
+* link:specs/supplementary-interface-contracts.adoc[Interface contracts]
+* link:specs/supplementary-validation-rules.adoc[Validation rules]
+* link:specs/manual-smoke-checklist.adoc[Manual smoke checklist]
+
+== Project setup
+
+* link:../../README.md[Root README] — build/run prerequisites and common
+  commands.
