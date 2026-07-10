@@ -29,6 +29,7 @@ import { renderPartialTextPreview } from "./partial-text-panel";
 import { renderProgress } from "./progress-panel";
 import { renderProgressGrid } from "./progress-grid";
 import { renderProtocolCompatibility } from "./compatibility-panel";
+import { renderThroughput } from "./throughput-panel";
 import { renderVerification } from "./verification-panel";
 
 /** How often the video feed is scanned for a barcode, in milliseconds. */
@@ -85,6 +86,9 @@ export function renderReceiverScreen(
   const progressGridContainer = document.createElement("div");
   renderProgressGrid(progressGridContainer, collection);
 
+  const throughputContainer = document.createElement("div");
+  renderThroughput(throughputContainer, collection);
+
   const partialTextContainer = document.createElement("div");
   renderPartialTextPreview(partialTextContainer, collection);
 
@@ -114,6 +118,7 @@ export function renderReceiverScreen(
     compatibilityContainer,
     progressContainer,
     progressGridContainer,
+    throughputContainer,
     partialTextContainer,
     conflictContainer,
     verificationContainer,

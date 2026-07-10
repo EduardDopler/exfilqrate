@@ -18,6 +18,7 @@ import {
   RECEIVER_MAY_BE_DONE_HINT_TEXT,
 } from "../estimate";
 import { sourceSymbolCount } from "../settings";
+import { offeredByteRate } from "../throughput";
 import { createBroadcastProgressView } from "./broadcast-progress-panel";
 
 const logger = createLogger("encode");
@@ -67,7 +68,15 @@ export function createBroadcastView(): BroadcastView {
   // gauge rather than show an empty, meaningless progress bar.
   progressView.element.hidden = true;
 
-  element.append(image, progressView.element, hint);
+  // Offered byte rate (US-064): a nominal figure derived from settings, NOT
+  // measured goodput and NOT necessarily what the receiver can decode —
+  // labelled explicitly as "offered" so it is never mistaken for confirmed
+  // throughput.
+  const throughput = document.createElement("p");
+  throughput.className = "broadcast-view__throughput";
+  throughput.hidden = true;
+
+  element.append(image, progressView.element, throughput, hint);
 
   let streaming = false;
   let timerId: ReturnType<typeof setInterval> | undefined;
@@ -78,6 +87,7 @@ export function createBroadcastView(): BroadcastView {
     image.hidden = true;
     hint.hidden = true;
     progressView.element.hidden = true;
+    throughput.hidden = true;
     progressTracker.reset();
     if (timerId !== undefined) {
       clearInterval(timerId);
@@ -92,6 +102,8 @@ export function createBroadcastView(): BroadcastView {
     streaming = true;
     image.hidden = false;
     progressView.element.hidden = false;
+    throughput.hidden = false;
+    throughput.textContent = `Offered rate: ~${formatByteRate(offeredByteRate(fields.settings))} (not the receiver's confirmed rate)`;
 
     const frames = createFrameStream(fields);
     const intervalMs = 1000 / fields.settings.frameRate;
@@ -162,4 +174,13 @@ export function createBroadcastView(): BroadcastView {
     stop,
     isStreaming: () => streaming,
   };
+}
+
+/** Formats a byte-per-second rate for display, e.g. `"1.2 KB/s"`. @see
+ * US-064 */
+function formatByteRate(bytesPerSecond: number): string {
+  if (bytesPerSecond >= 1024) {
+    return `${(bytesPerSecond / 1024).toFixed(1)} KB/s`;
+  }
+  return `${Math.round(bytesPerSecond)} B/s`;
 }

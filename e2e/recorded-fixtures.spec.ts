@@ -133,8 +133,15 @@ test.describe("Recorded video fixtures", () => {
       // here, not just scaffold-only, since a genuine verified transfer is
       // exactly what this fixture harness can produce.
       const cameraPreview = page.locator(".receiver-screen__video");
+      // US-064: a live decoded-goodput readout appears once real frames
+      // are actually being decoded — also checked here against the real
+      // pipeline rather than as scaffold-only coverage.
+      const throughput = page.locator(".throughput-panel");
 
       if (metadata.expectedResult === "verified") {
+        await expect(throughput).toContainText(/Decoded rate:/, {
+          timeout: 60_000,
+        });
         await expect(verificationStatus).toHaveAttribute(
           "data-result",
           "VERIFIED",

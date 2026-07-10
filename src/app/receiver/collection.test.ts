@@ -352,6 +352,71 @@ describe("createTransferCollection reset", () => {
   });
 });
 
+// US-064: Sender and receiver throughput readouts.
+describe("createTransferCollection getDecodedFrameCount", () => {
+  it("starts at zero before any transfer is collected", () => {
+    const collection = createTransferCollection();
+
+    expect(collection.getDecodedFrameCount()).toBe(0);
+  });
+
+  it("counts every accepted data frame, including duplicates", () => {
+    const payload = new TextEncoder().encode(
+      "hello receiver, this is a longer test payload",
+    );
+    const symbolSize = 16;
+    const symbols = encode(payload, symbolSize);
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 1,
+        sz: payload.length,
+        sym: Math.ceil(payload.length / symbolSize),
+        symSz: symbolSize,
+      }),
+    );
+
+    const first = symbols.next().value!;
+    collection.feedFrame(sealedDataFrameBytes(1, 0, first.data));
+    expect(collection.getDecodedFrameCount()).toBe(1);
+
+    // Feeding the exact same frame again is still an accepted, decoded
+    // frame from the collector's point of view — a duplicate real symbol,
+    // not garbage — so it counts again too.
+    collection.feedFrame(sealedDataFrameBytes(1, 0, first.data));
+    expect(collection.getDecodedFrameCount()).toBe(2);
+  });
+
+  it("resets to zero once a new transfer begins collecting", () => {
+    const symbolSize = 16;
+    const symbols = encode(new TextEncoder().encode("hi"), symbolSize);
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: symbolSize }),
+    );
+    const symbol = symbols.next().value!;
+    collection.feedFrame(sealedDataFrameBytes(1, 0, symbol.data));
+    expect(collection.getDecodedFrameCount()).toBe(1);
+
+    collection.reset();
+
+    expect(collection.getDecodedFrameCount()).toBe(0);
+  });
+
+  it("does not count garbage or checksum-corrupt bytes", () => {
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+
+    collection.feedFrame(new Uint8Array([1, 2, 3]));
+
+    expect(collection.getDecodedFrameCount()).toBe(0);
+  });
+});
+
 // US-037: Resolve a competing-transfer conflict.
 describe("createTransferCollection competing-transfer conflict", () => {
   function startCollecting(
