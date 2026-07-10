@@ -177,9 +177,35 @@ export function renderReceiverScreen(
     }
   });
 
+  /**
+   * Turns the camera off once a transfer reaches `"verified"`: the live
+   * preview is no longer needed once the delivery controls are showing,
+   * and leaving the camera running would be a needless privacy/battery
+   * cost. Guarded so it fires only once per successful transfer —
+   * `startCamera` re-arms the guard whenever a fresh stream starts, which
+   * always happens before this could fire again (re-entering Receiver mode
+   * after New Transfer, US-062). @see US-065
+   */
+  let releasedForSuccess = false;
+  const releaseCameraOnVerified = (
+    state: ReturnType<typeof verification.getState>,
+  ): void => {
+    if (state.status !== "verified" || releasedForSuccess) {
+      return;
+    }
+    releasedForSuccess = true;
+    releaseCamera();
+    status.dataset["result"] = "ok";
+    status.textContent =
+      "Transfer verified. Camera released — see the delivered result below.";
+  };
+  releaseCameraOnVerified(verification.getState());
+  verification.subscribe(releaseCameraOnVerified);
+
   async function startCamera(): Promise<void> {
     try {
       const stream = await requestCameraStream();
+      releasedForSuccess = false;
       mediaStream = stream;
       video.srcObject = stream;
       video.hidden = false;

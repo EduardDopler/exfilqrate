@@ -128,6 +128,11 @@ test.describe("Recorded video fixtures", () => {
       await page.getByRole("button", { name: "Receiver" }).click();
 
       const verificationStatus = page.locator(".verification__status");
+      // US-065: once verified, the receiver releases the camera and hides
+      // its live preview — checked against the real receiver pipeline
+      // here, not just scaffold-only, since a genuine verified transfer is
+      // exactly what this fixture harness can produce.
+      const cameraPreview = page.locator(".receiver-screen__video");
 
       if (metadata.expectedResult === "verified") {
         await expect(verificationStatus).toHaveAttribute(
@@ -140,6 +145,7 @@ test.describe("Recorded video fixtures", () => {
             metadata.expectedSha256,
           );
         }
+        await expect(cameraPreview).toBeHidden();
       } else if (metadata.expectedResult === "hash-mismatch") {
         await expect(verificationStatus).toHaveAttribute(
           "data-result",
@@ -158,6 +164,7 @@ test.describe("Recorded video fixtures", () => {
           "VERIFIED",
           { timeout: 90_000 },
         );
+        await expect(cameraPreview).toBeHidden();
       }
     });
   }
