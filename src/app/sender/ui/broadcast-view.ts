@@ -10,12 +10,15 @@
 import { renderQrFrame } from "../../core/codec/qr";
 import { createLogger } from "../../core/log";
 import { serializeDataFrame, serializeHeaderFrame } from "../../core/protocol";
+import { createBroadcastProgressTracker } from "../broadcast-progress";
 import { createFrameStream, type BroadcastFields } from "../broadcast";
 import {
   createReceiverMayBeDoneTracker,
   estimateTransferSeconds,
   RECEIVER_MAY_BE_DONE_HINT_TEXT,
 } from "../estimate";
+import { sourceSymbolCount } from "../settings";
+import { createBroadcastProgressView } from "./broadcast-progress-panel";
 
 const logger = createLogger("encode");
 
@@ -58,7 +61,13 @@ export function createBroadcastView(): BroadcastView {
   hint.textContent = RECEIVER_MAY_BE_DONE_HINT_TEXT;
   hint.hidden = true;
 
-  element.append(image, hint);
+  const progressTracker = createBroadcastProgressTracker();
+  const progressView = createBroadcastProgressView(progressTracker);
+  // No transfer is running yet before the first `start()`, so hide the
+  // gauge rather than show an empty, meaningless progress bar.
+  progressView.element.hidden = true;
+
+  element.append(image, progressView.element, hint);
 
   let streaming = false;
   let timerId: ReturnType<typeof setInterval> | undefined;
@@ -68,6 +77,8 @@ export function createBroadcastView(): BroadcastView {
     streaming = false;
     image.hidden = true;
     hint.hidden = true;
+    progressView.element.hidden = true;
+    progressTracker.reset();
     if (timerId !== undefined) {
       clearInterval(timerId);
       timerId = undefined;
@@ -80,9 +91,15 @@ export function createBroadcastView(): BroadcastView {
     const currentGeneration = generation;
     streaming = true;
     image.hidden = false;
+    progressView.element.hidden = false;
 
     const frames = createFrameStream(fields);
     const intervalMs = 1000 / fields.settings.frameRate;
+    const totalSourceSymbols = sourceSymbolCount(
+      fields.payload.byteSize,
+      fields.settings.densityLevel,
+      fields.settings.eccLevel,
+    );
     let rendering = false;
 
     const hintTracker = createReceiverMayBeDoneTracker(
@@ -101,6 +118,10 @@ export function createBroadcastView(): BroadcastView {
       const next = frames.next().value;
       const bytes =
         next.t === "H" ? serializeHeaderFrame(next) : serializeDataFrame(next);
+
+      if (next.t === "D") {
+        progressTracker.recordDataFrame(next.seq, totalSourceSymbols);
+      }
 
       renderQrFrame(bytes, {
         version: fields.settings.densityLevel,

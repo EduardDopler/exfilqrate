@@ -195,6 +195,23 @@ export function deriveChunkSize(
   return Math.max(1, capacity - dataFrameOverhead());
 }
 
+/**
+ * Total fountain source symbols (`k`) that a payload of `byteSize` splits
+ * into at `densityLevel`/`eccLevel`'s derived chunk size — at least one,
+ * even for a payload smaller than a single symbol. Shared by the broadcast
+ * loop (US-024's `createFrameStream`), the live payload summary (US-060),
+ * and the visual broadcast progress gauge (US-061), so all three can never
+ * disagree about `k` for the same settings. @see US-061
+ */
+export function sourceSymbolCount(
+  byteSize: number,
+  densityLevel: number,
+  eccLevel: EccLevel,
+): number {
+  const chunkSize = deriveChunkSize(densityLevel, eccLevel);
+  return Math.max(1, Math.ceil(byteSize / chunkSize));
+}
+
 export type SenderSettingsListener = (state: SenderSettings) => void;
 
 export interface SenderSettingsCoordinator {

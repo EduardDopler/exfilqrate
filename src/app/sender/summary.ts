@@ -10,7 +10,7 @@
 import { hashPayload } from "../core/io";
 import type { Payload } from "./payload";
 import { estimateTransferSeconds } from "./estimate";
-import { deriveChunkSize, type SenderSettingsParameters } from "./settings";
+import { sourceSymbolCount, type SenderSettingsParameters } from "./settings";
 
 /** How long to wait, after the payload last changed, before starting the
  * SHA-256 digest -- "settles to the final value shortly after typing
@@ -63,10 +63,10 @@ export function computePayloadSummary(
   payload: Payload,
   settings: SenderSettingsParameters,
 ): PayloadSummary {
-  const chunkSize = deriveChunkSize(settings.densityLevel, settings.eccLevel);
-  const estimatedSourceSymbols = Math.max(
-    1,
-    Math.ceil(payload.byteSize / chunkSize),
+  const estimatedSourceSymbols = sourceSymbolCount(
+    payload.byteSize,
+    settings.densityLevel,
+    settings.eccLevel,
   );
   const estimatedDurationSeconds = estimateTransferSeconds(
     payload.byteSize,

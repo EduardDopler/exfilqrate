@@ -17,7 +17,11 @@ import {
   type HeaderFrame,
 } from "../core/protocol";
 import type { Payload } from "./payload";
-import { deriveChunkSize, type SenderSettingsParameters } from "./settings";
+import {
+  deriveChunkSize,
+  sourceSymbolCount,
+  type SenderSettingsParameters,
+} from "./settings";
 
 /** Everything the broadcast needs to build frames: the reviewed payload, the
  * chosen settings, and the values already established during review
@@ -45,9 +49,10 @@ export function* createFrameStream(
 ): Generator<HeaderFrame | DataFrame> {
   const { payload, settings, transferId, hash } = fields;
   const symbolSize = deriveChunkSize(settings.densityLevel, settings.eccLevel);
-  const totalSourceSymbols = Math.max(
-    1,
-    Math.ceil(payload.byteSize / symbolSize),
+  const totalSourceSymbols = sourceSymbolCount(
+    payload.byteSize,
+    settings.densityLevel,
+    settings.eccLevel,
   );
 
   const header = sealFrame(
