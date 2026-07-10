@@ -1,6 +1,6 @@
 # US-060: Live payload summary with debounced SHA-256
 
-**Status:** todo
+**Status:** in-review
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `area: ui`
 **Epic:** EPIC-11
@@ -69,3 +69,65 @@ Feature: Live payload summary
 - Use Cases: UC-01, UC-02.
 - Related: US-021 (preflight review), US-026 (duration estimate),
   US-057 (derive chunk size), US-041 (SHA-256).
+
+## Analysis (2026-07-10)
+
+**Approach.** Split into a pure logic module (`sender/summary.ts`) and a
+presentation module (`sender/ui/summary-panel.ts`), the same split every
+other sender feature in this codebase uses (`review.ts`/`review-panel.ts`,
+`settings.ts`/`settings-panel.ts`). `computePayloadSummary(payload, settings)`
+is a pure, synchronous function reusing `deriveChunkSize` (US-057) for
+`estimatedSourceSymbols = ceil(byteSize / chunkSize)` and
+`estimateTransferSeconds` (US-026) for the duration — no new formula
+introduced, both reused exactly as they already exist. `createLiveSummary`
+wraps that with the debounced SHA-256: `update(payload)` recomputes the
+summary and shows `hashStatus: {state:"computing"}` immediately, then
+(re)starts a debounce timer via an injectable `Scheduler` (default real
+`setTimeout`, matching `estimate.ts`'s injectable-clock convention) that
+cancels any previous still-pending schedule — so rapid input changes never
+queue multiple hashes, only the most recent one ever resolves (guarded by a
+`generation` counter in case a stale scheduled callback still fires after a
+newer `update()`).
+
+**Wiring.** `sender/ui/payload-input.ts` gained an optional `onChange`
+callback fired on every text/file change and on toggling between them —
+never throwing (unlike `readPayload()`), reporting `undefined` for empty
+input/no file/a build failure so the caller can clear the summary rather
+than show stale figures. `screen.ts` wires this into `liveSummary.update`,
+and also re-summarizes the current payload whenever settings change (a
+different preset shifts the derived chunk size and duration estimate), so
+the live figures can never drift from the active settings.
+
+**TDD school: Chicago.** `summary.test.ts` drives the real
+`computePayloadSummary`/`createLiveSummary` against a real settings fixture
+(same fixture shape as `estimate.test.ts`) and a fake (non-real-time)
+scheduler that captures every schedule/cancel call — this lets the debounce
+behavior itself ("only the last scheduled digest ever fires") be asserted
+deterministically without waiting on real timers or faking global time.
+`hashPayload` runs for real (Node's WebCrypto), same as every other hashing
+test in this codebase.
+
+**Edge cases from the Gherkin.** "Summary on text entry" and "summary on
+file selection" are both unit-tested (`computePayloadSummary`) and
+e2e-tested (`e2e/sender-live-payload-summary.spec.ts`, real typed text and a
+real selected file, asserting size/estimate fields render and the hash
+settles away from "Computing…"). "SHA-256 is debounced" is unit-tested
+directly against the fake scheduler (five rapid updates → five schedules,
+four cancellations, only the final payload's hash ever resolves). "Empty
+input shows no stale summary" is both unit-tested (`update(undefined)`
+clears to `{status:"empty"}` and cancels any pending digest) and
+e2e-tested (clearing the textarea hides the summary region).
+
+**Presentation detail worth flagging for future tickets**: the summary
+panel deliberately does NOT use `role="status"`/`aria-live` — the sender
+screen already has one unscoped live region (its start/stop status
+message), and this repo has hit the "two `role=\"status\"` regions make
+`getByRole('status')` ambiguous" class of bug multiple times before
+(EPIC-05, EPIC-08). Used `role="region" aria-label="Payload summary"`
+instead, matching `review-panel.ts`'s own labelled-region pattern; no
+Gherkin scenario here required a live announcement anyway.
+
+**Open questions.** None. The debounce delay (400ms) is not spec-mandated
+(the PRD says only "shortly after typing stops") — chosen and documented in
+`summary.ts`, the same "PRD deliberately underspecifies this" situation as
+US-026's duration-estimate formula.

@@ -1,0 +1,207 @@
+// @see US-060
+import { describe, expect, it, vi } from "vitest";
+import { createTextPayload, type FilePayload } from "./payload";
+import { deriveChunkSize, type SenderSettingsParameters } from "./settings";
+import { estimateTransferSeconds } from "./estimate";
+import {
+  computePayloadSummary,
+  createLiveSummary,
+  type Scheduler,
+} from "./summary";
+
+const settings: SenderSettingsParameters = {
+  barcodeFormat: "QR",
+  frameRate: 5,
+  eccLevel: "Q",
+  densityLevel: 10,
+  headerRepeatInterval: 3,
+  redundancyTarget: 0.25,
+};
+
+function buildFilePayload(byteSize: number): FilePayload {
+  return {
+    type: "file",
+    bytes: new Uint8Array(byteSize),
+    byteSize,
+    fileName: "notes.txt",
+    mimeType: "text/plain",
+  };
+}
+
+describe("computePayloadSummary", () => {
+  it("summarizes a text payload: characters, bytes, source symbols, duration", () => {
+    const payload = createTextPayload("café ☕ second line");
+
+    const summary = computePayloadSummary(payload, settings);
+
+    const chunkSize = deriveChunkSize(settings.densityLevel, settings.eccLevel);
+    expect(summary).toEqual({
+      kind: "text",
+      byteSize: payload.byteSize,
+      characterCount: payload.characterCount,
+      estimatedSourceSymbols: Math.ceil(payload.byteSize / chunkSize),
+      estimatedDurationSeconds: estimateTransferSeconds(
+        payload.byteSize,
+        settings,
+      ),
+    });
+  });
+
+  it("summarizes a file payload: name, bytes, MIME, source symbols, duration", () => {
+    const chunkSize = deriveChunkSize(settings.densityLevel, settings.eccLevel);
+    const payload = buildFilePayload(chunkSize * 3);
+
+    const summary = computePayloadSummary(payload, settings);
+
+    expect(summary).toEqual({
+      kind: "file",
+      byteSize: payload.byteSize,
+      fileName: "notes.txt",
+      mimeType: "text/plain",
+      estimatedSourceSymbols: 3,
+      estimatedDurationSeconds: estimateTransferSeconds(
+        payload.byteSize,
+        settings,
+      ),
+    });
+  });
+
+  it("never estimates fewer than one source symbol, even for a tiny payload", () => {
+    const summary = computePayloadSummary(buildFilePayload(1), settings);
+
+    expect(summary.estimatedSourceSymbols).toBe(1);
+  });
+});
+
+/** A fake scheduler that only ever runs the most recently scheduled
+ * callback -- captures every schedule/cancel call so a test can assert the
+ * debounce behavior without waiting on real time. */
+function createFakeScheduler(): {
+  scheduler: Scheduler;
+  runPending(): void;
+  scheduleCount: number;
+  cancelCount: number;
+} {
+  let pending: (() => void) | undefined;
+  const state = { scheduleCount: 0, cancelCount: 0 };
+  const scheduler: Scheduler = (run) => {
+    state.scheduleCount++;
+    pending = run;
+    return () => {
+      state.cancelCount++;
+      if (pending === run) {
+        pending = undefined;
+      }
+    };
+  };
+  return {
+    scheduler,
+    runPending() {
+      pending?.();
+      pending = undefined;
+    },
+    get scheduleCount() {
+      return state.scheduleCount;
+    },
+    get cancelCount() {
+      return state.cancelCount;
+    },
+  };
+}
+
+describe("createLiveSummary", () => {
+  it("starts empty", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+
+    expect(liveSummary.getState()).toEqual({ status: "empty" });
+  });
+
+  it("shows the summary immediately, with the hash computing, before the debounce fires", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+
+    liveSummary.update(createTextPayload("hello"));
+
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.hashStatus).toEqual({ state: "computing" });
+    expect(state.summary.byteSize).toBe(5);
+  });
+
+  it("settles to the final hash once the debounce fires", async () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+
+    liveSummary.update(createTextPayload("hello"));
+    fake.runPending();
+    // The digest itself is genuinely async (WebCrypto).
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.hashStatus.state).toBe("ready");
+  });
+
+  it("does not recompute the hash on every rapid update — only the last scheduled digest ever fires", async () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+
+    liveSummary.update(createTextPayload("h"));
+    liveSummary.update(createTextPayload("he"));
+    liveSummary.update(createTextPayload("hel"));
+    liveSummary.update(createTextPayload("hell"));
+    liveSummary.update(createTextPayload("hello"));
+
+    // Every update cancels the previous pending schedule before scheduling
+    // its own.
+    expect(fake.scheduleCount).toBe(5);
+    expect(fake.cancelCount).toBe(4);
+
+    fake.runPending();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.hashStatus.state).toBe("ready");
+    expect(state.summary.byteSize).toBe(5); // "hello"
+  });
+
+  it("clears to empty rather than showing a stale summary", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+
+    liveSummary.update(createTextPayload("hello"));
+    liveSummary.update(undefined);
+
+    expect(liveSummary.getState()).toEqual({ status: "empty" });
+    // Clearing also cancels any still-pending digest for the old payload.
+    expect(fake.cancelCount).toBe(1);
+  });
+
+  it("notifies subscribers on every state change", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+    const listener = vi.fn();
+    liveSummary.subscribe(listener);
+
+    liveSummary.update(createTextPayload("hi"));
+
+    expect(listener).toHaveBeenCalledWith(liveSummary.getState());
+  });
+});

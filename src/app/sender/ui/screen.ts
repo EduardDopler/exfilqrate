@@ -4,14 +4,16 @@
 // `../` and `../../core`; this module wires those pieces to the DOM. @see
 // US-019 onward
 
-import { ERR_EMPTY_PAYLOAD, EmptyPayloadError } from "../payload";
+import { ERR_EMPTY_PAYLOAD, EmptyPayloadError, type Payload } from "../payload";
 import { createPayloadReview, type PayloadReviewController } from "../review";
 import { createSenderSettings } from "../settings";
+import { createLiveSummary } from "../summary";
 import { createBroadcastView } from "./broadcast-view";
 import { createCalibrationPanel } from "./calibration-panel";
 import { createPayloadInput } from "./payload-input";
 import { renderPayloadReview } from "./review-panel";
 import { renderSettingsPanel } from "./settings-panel";
+import { renderLiveSummary } from "./summary-panel";
 
 /**
  * Renders the sender screen into `container`. The start control reads the
@@ -25,10 +27,27 @@ import { renderSettingsPanel } from "./settings-panel";
 export function renderSenderScreen(container: HTMLElement): void {
   container.classList.add("sender-screen");
 
-  const payloadInput = createPayloadInput();
-  container.append(payloadInput.element);
-
   const settings = createSenderSettings();
+
+  const liveSummary = createLiveSummary(() => settings.getState());
+  const summaryContainer = document.createElement("div");
+  summaryContainer.className = "sender-screen__summary";
+  renderLiveSummary(summaryContainer, liveSummary);
+
+  let currentPayload: Payload | undefined;
+  const payloadInput = createPayloadInput({
+    onChange: (payload) => {
+      currentPayload = payload;
+      liveSummary.update(payload);
+    },
+  });
+  container.append(payloadInput.element, summaryContainer);
+
+  // A settings change (e.g. a different preset) shifts the derived chunk
+  // size and duration estimate — re-summarize the already-entered payload
+  // so the figures never fall out of sync with the active settings.
+  settings.subscribe(() => liveSummary.update(currentPayload));
+
   const settingsContainer = document.createElement("div");
   container.append(settingsContainer);
   renderSettingsPanel(settingsContainer, settings);

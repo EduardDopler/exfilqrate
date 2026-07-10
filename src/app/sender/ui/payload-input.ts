@@ -17,13 +17,26 @@ export interface PayloadInput {
   readPayload(): Promise<Payload>;
 }
 
+export interface PayloadInputOptions {
+  /**
+   * Called on every text/file change and on toggling between them, with the
+   * current entry's {@link Payload} or `undefined` when there is nothing to
+   * build one from (empty text, no file selected, or a build failure).
+   * Never throws — unlike `readPayload()`, this is a live, non-blocking
+   * signal for a preview (US-060), not the transfer-start read. @see US-060
+   */
+  onChange?: (payload: Payload | undefined) => void;
+}
+
 /**
  * Builds the payload input component: a Text/File toggle, a text entry area,
  * and a single-file picker. Only the active mode's input is read; switching
  * modes does not clear the other input, but it is ignored while inactive.
  * @see US-019, US-020
  */
-export function createPayloadInput(): PayloadInput {
+export function createPayloadInput(
+  options: PayloadInputOptions = {},
+): PayloadInput {
   const element = document.createElement("div");
   element.className = "payload-input";
 
@@ -71,15 +84,52 @@ export function createPayloadInput(): PayloadInput {
     textOption.setAttribute("aria-pressed", String(kind === "text"));
     fileOption.setAttribute("aria-pressed", String(kind === "file"));
   };
+
+  /**
+   * Reports the active mode's current entry to `onChange`, or `undefined`
+   * when it cannot yield a payload (empty text, no file selected, or a
+   * build failure). Never rejects/throws itself. @see US-060
+   */
+  const notifyChange = (): void => {
+    if (!options.onChange) {
+      return;
+    }
+    if (kind === "file") {
+      const file = fileInput.files?.item(0) ?? null;
+      if (!file) {
+        options.onChange(undefined);
+        return;
+      }
+      void createFilePayload(file)
+        .then((payload) => options.onChange?.(payload))
+        .catch(() => options.onChange?.(undefined));
+      return;
+    }
+    if (textarea.value === "") {
+      options.onChange(undefined);
+      return;
+    }
+    try {
+      options.onChange(createTextPayload(textarea.value));
+    } catch {
+      options.onChange(undefined);
+    }
+  };
+
   textOption.addEventListener("click", () => {
     kind = "text";
     syncVisibility();
+    notifyChange();
   });
   fileOption.addEventListener("click", () => {
     kind = "file";
     syncVisibility();
+    notifyChange();
   });
   syncVisibility();
+
+  textarea.addEventListener("input", notifyChange);
+  fileInput.addEventListener("change", notifyChange);
 
   return {
     element,
