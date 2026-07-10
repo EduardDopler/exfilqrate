@@ -45,6 +45,13 @@ export function renderSenderScreen(
     onChange: (payload) => {
       currentPayload = payload;
       liveSummary.update(payload);
+      // A payload change after a Stop must not leave the previous
+      // payload's review/hash/transfer ID on screen, contradicting what is
+      // now entered (US-063). A change while still streaming is left
+      // alone — Stop is the explicit, deliberate way to end a broadcast.
+      if (reviewShown && !broadcastView.isStreaming()) {
+        clearReview();
+      }
     },
   });
   container.append(payloadInput.element, summaryContainer);
@@ -91,6 +98,10 @@ export function renderSenderScreen(
   );
 
   let unsubscribeReview: (() => void) | undefined;
+  /** Whether the preflight review is currently showing content — tracked
+   * separately from the DOM so a payload change can tell "nothing to
+   * clear yet" apart from "a stale review from before" (US-063). */
+  let reviewShown = false;
   /** The most recently issued transfer ID, so a restart (US-025) is
    * guaranteed to draw a genuinely distinct one rather than an
    * overwhelmingly-likely-distinct one. `undefined` until a transfer has
@@ -102,6 +113,19 @@ export function renderSenderScreen(
     startButton.textContent = "Start transfer";
   }
 
+  /** Clears the preflight review region and cancels any pending
+   * "begin broadcast once hashed" wait, without touching the payload input
+   * or broadcast — shared by the empty-payload path (US-021), a payload
+   * change after Stop (US-063), and a full screen reset (US-062). */
+  function clearReview(): void {
+    unsubscribeReview?.();
+    unsubscribeReview = undefined;
+    reviewContainer.replaceChildren();
+    reviewContainer.removeAttribute("role");
+    reviewContainer.removeAttribute("aria-label");
+    reviewShown = false;
+  }
+
   async function startTransfer(): Promise<void> {
     try {
       const payload = await payloadInput.readPayload();
@@ -111,6 +135,7 @@ export function renderSenderScreen(
       const review = createPayloadReview(payload, previousTransferId);
       previousTransferId = review.getState().transferId;
       renderPayloadReview(reviewContainer, review);
+      reviewShown = true;
 
       unsubscribeReview?.();
       unsubscribeReview = beginBroadcastOnceHashed(review, () => {
@@ -130,9 +155,7 @@ export function renderSenderScreen(
       if (error instanceof EmptyPayloadError) {
         status.dataset["result"] = ERR_EMPTY_PAYLOAD;
         status.textContent = `Cannot start: ${ERR_EMPTY_PAYLOAD}. Enter text or select a file first.`;
-        reviewContainer.replaceChildren();
-        reviewContainer.removeAttribute("role");
-        reviewContainer.removeAttribute("aria-label");
+        clearReview();
         return;
       }
       throw error;
@@ -150,12 +173,8 @@ export function renderSenderScreen(
   function resetScreen(): void {
     stopTransfer();
     payloadInput.clear();
-    unsubscribeReview?.();
-    unsubscribeReview = undefined;
+    clearReview();
     previousTransferId = undefined;
-    reviewContainer.replaceChildren();
-    reviewContainer.removeAttribute("role");
-    reviewContainer.removeAttribute("aria-label");
     status.textContent = "";
     delete status.dataset["result"];
   }
