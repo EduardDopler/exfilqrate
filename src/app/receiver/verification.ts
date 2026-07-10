@@ -9,7 +9,10 @@
 // @see US-042
 
 import { hashPayload } from "../core/io";
+import { createLogger } from "../core/log";
 import type { TransferCollection } from "./collection";
+
+const logger = createLogger("verification");
 
 /** Verification result for the current transfer, mirroring
  * `supplementary-state-machines.adoc`'s ReceiveSession states. `"pending"`
@@ -60,10 +63,11 @@ export function createTransferVerification(
     notify();
 
     void hashPayload(collectionState.payload).then((hash) => {
-      state =
-        hash === collectionState.header.h
-          ? { status: "verified", hash }
-          : { status: "failed" };
+      const verified = hash === collectionState.header.h;
+      logger.log(verified ? "verification-passed" : "verification-failed", {
+        byteSize: collectionState.payload.byteLength,
+      });
+      state = verified ? { status: "verified", hash } : { status: "failed" };
       notify();
     });
   };

@@ -6,6 +6,9 @@ import type { HeaderFrame } from "./header-frame";
 import type { DataFrame } from "./data-frame";
 import { serializeDataFrame, serializeHeaderFrame } from "./serialize";
 import { crc32 } from "./crc32";
+import { createLogger } from "../log";
+
+const logger = createLogger("checksum");
 
 export type Frame = HeaderFrame | DataFrame;
 
@@ -40,6 +43,7 @@ export type ProcessFrameResult<F extends Frame> =
  * progress is unaffected. @see US-013 */
 export function processFrame<F extends Frame>(frame: F): ProcessFrameResult<F> {
   if (!verifyFrameChecksum(frame)) {
+    logger.log("checksum-mismatch", { frameType: frame.t });
     return { accepted: false };
   }
   return { accepted: true, frame };

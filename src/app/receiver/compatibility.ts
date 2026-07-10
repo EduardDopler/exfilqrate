@@ -8,6 +8,9 @@
 // @see US-051
 
 import { decodeHeaderCandidate } from "./detection";
+import { createLogger } from "../core/log";
+
+const logger = createLogger("protocol");
 
 export type ProtocolCompatibilityState =
   | { readonly status: "compatible" }
@@ -86,6 +89,12 @@ export function createProtocolCompatibility(): ProtocolCompatibility {
       }
 
       state = next;
+      if (next.status === "blocked") {
+        logger.log("protocol-version-mismatch", {
+          senderVersion: next.senderVersion,
+          receiverVersion: next.receiverVersion,
+        });
+      }
       notify();
     },
   };

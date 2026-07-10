@@ -8,6 +8,7 @@
 // `../broadcast.ts`; this module is presentation only. @see US-024
 
 import { renderQrFrame } from "../../core/codec/qr";
+import { createLogger } from "../../core/log";
 import { serializeDataFrame, serializeHeaderFrame } from "../../core/protocol";
 import { createFrameStream, type BroadcastFields } from "../broadcast";
 import {
@@ -15,6 +16,8 @@ import {
   estimateTransferSeconds,
   RECEIVER_MAY_BE_DONE_HINT_TEXT,
 } from "../estimate";
+
+const logger = createLogger("encode");
 
 export interface BroadcastView {
   readonly element: HTMLElement;
@@ -118,6 +121,10 @@ export function createBroadcastView(): BroadcastView {
           // supplies an endless supply of symbols, so losing one never
           // blocks progress and the sender never assumes the receiver needs
           // that exact symbol.
+          logger.log("frame-encode-failed", {
+            frameType: next.t,
+            byteLength: bytes.byteLength,
+          });
         })
         .finally(() => {
           rendering = false;

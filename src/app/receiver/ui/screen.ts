@@ -8,6 +8,7 @@
 
 import QrScanner from "qr-scanner";
 import { decodeQrFrame } from "../../core/codec/qr";
+import { createLogger } from "../../core/log";
 import {
   CameraAccessDeniedError,
   CameraNotFoundError,
@@ -32,6 +33,8 @@ import { renderVerification } from "./verification-panel";
 
 /** How often the video feed is scanned for a barcode, in milliseconds. */
 const SCAN_INTERVAL_MS = 200;
+
+const logger = createLogger("decode");
 
 /**
  * Renders the receiver screen into `container`. Camera access is requested
@@ -260,6 +263,10 @@ export function renderReceiverScreen(
         if (bytes) {
           protocolCompatibility.feedFrame(bytes);
           collection.feedFrame(bytes);
+        } else {
+          logger.log("frame-decode-failed", {
+            approxTextLength: result.data.length,
+          });
         }
       } catch {
         // No barcode found in this frame — the common case while aiming.
