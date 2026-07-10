@@ -10,6 +10,7 @@ import {
   type PresetName,
   type SenderSettingsCoordinator,
 } from "../settings";
+import { logDisplayedError } from "../../ui/error-log";
 
 const PRESET_NAMES: PresetName[] = ["Reliable", "Balanced", "Fast", "Maximum"];
 const ECC_LEVELS: EccLevel[] = ["L", "M", "Q", "H"];
@@ -140,6 +141,7 @@ function renderManualBasicSettings(
     } catch (error) {
       if (error instanceof Error && "code" in error) {
         formatStatus.textContent = `${(error as { code: string }).code}: ${jabExplanation}`;
+        logDisplayedError(formatStatus.textContent);
         return;
       }
       throw error;
@@ -238,6 +240,7 @@ function renderAdvancedSettings(
     } catch (error) {
       if (error instanceof DensityTooLowError) {
         densityStatus.textContent = `${error.code}: ${error.message}`;
+        logDisplayedError(densityStatus.textContent);
         eccSelect.value = settings.getState().eccLevel;
         return;
       }
@@ -256,6 +259,7 @@ function renderAdvancedSettings(
     } catch (error) {
       if (error instanceof DensityTooLowError) {
         densityStatus.textContent = `${error.code}: ${error.message}`;
+        logDisplayedError(densityStatus.textContent);
         densityInput.value = String(settings.getState().densityLevel);
         return;
       }

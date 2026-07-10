@@ -6,6 +6,7 @@
 // current progress aside). Logic lives in `../collection.ts`; this module
 // is presentation only. @see US-037
 
+import { logDisplayedError } from "../../ui/error-log";
 import type { TransferCollection } from "../collection";
 
 /**
@@ -49,6 +50,7 @@ export function renderConflictPrompt(
     }
     const kind = state.foreignHeader.pt === "text" ? "text" : "file";
     message.textContent = `ERR_COMPETING_TRANSFER: Another visual transfer (${kind}) is in the camera view. Keep receiving the current transfer, or switch to the new one?`;
+    logDisplayedError(message.textContent);
   };
 
   render();

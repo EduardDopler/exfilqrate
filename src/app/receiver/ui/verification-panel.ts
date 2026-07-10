@@ -7,6 +7,7 @@
 // hash can still be inspected (US-043). Logic lives in `../verification.ts`;
 // this module is presentation only. @see US-042, US-043
 
+import { logDisplayedError } from "../../ui/error-log";
 import type { TransferVerification } from "../verification";
 
 /** How long the copy button shows its "Copied" confirmation before
@@ -77,6 +78,7 @@ export function renderVerification(
       status.dataset["result"] = "ERR_HASH_MISMATCH";
       status.textContent =
         "ERR_HASH_MISMATCH: the reconstructed payload does not match the sender's hash.";
+      logDisplayedError(status.textContent);
     }
   };
 

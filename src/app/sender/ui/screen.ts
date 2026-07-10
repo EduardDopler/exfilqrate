@@ -9,6 +9,7 @@ import { createPayloadReview, type PayloadReviewController } from "../review";
 import { createSenderSettings } from "../settings";
 import { createLiveSummary } from "../summary";
 import type { AppState } from "../../core/state";
+import { logDisplayedError } from "../../ui/error-log";
 import { createBroadcastView } from "./broadcast-view";
 import { createCalibrationPanel } from "./calibration-panel";
 import { createPayloadInput } from "./payload-input";
@@ -155,6 +156,7 @@ export function renderSenderScreen(
       if (error instanceof EmptyPayloadError) {
         status.dataset["result"] = ERR_EMPTY_PAYLOAD;
         status.textContent = `Cannot start: ${ERR_EMPTY_PAYLOAD}. Enter text or select a file first.`;
+        logDisplayedError(status.textContent);
         clearReview();
         return;
       }

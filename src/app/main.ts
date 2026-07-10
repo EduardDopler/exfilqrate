@@ -1,4 +1,5 @@
 import { getAppName } from "./core/app-info";
+import { createLogger } from "./core/log";
 import { createUpdateCoordinator, registerServiceWorker } from "./core/pwa";
 import { createAppState } from "./core/state";
 import { renderReceiverScreen } from "./receiver";
@@ -9,6 +10,11 @@ import {
   renderNewTransferAction,
   renderUpdateAction,
 } from "./ui";
+
+// Announce the opt-in itself: a no-op unless debug logging is enabled (see
+// `core/log`), so a developer who turned it on sees confirmation immediately
+// rather than wondering whether the flag took effect.
+createLogger("app").log("debug-logging-enabled");
 
 const updateCoordinator = createUpdateCoordinator();
 void registerServiceWorker({

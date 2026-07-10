@@ -106,3 +106,44 @@ change is behavior-preserving there.
 Context section ("for example"), and both were implemented since they are
 cheap and cover different workflows (a debug link to share vs. a persistent
 developer flag).
+
+## Adjustment (2026-07-10): announce, three levels, and error-display logging
+
+Four follow-on changes, all additive to the design above — no behavior
+change to the opt-in mechanism itself:
+
+1. **Self-announcing.** `main.ts` now calls
+   `createLogger("app").log("debug-logging-enabled")` on startup — a no-op
+   unless debug logging is on, so enabling it confirms itself immediately
+   instead of leaving a developer wondering whether the flag took effect.
+
+2. **Three log levels.** `Logger` gained `info()` and `warn()` alongside
+   `log()` — same gating and namespaced shape, just `console.info`/
+   `console.warn` instead of `console.debug`. `log` stays the default for
+   routine events; `warn` is for anything worth a developer's attention.
+
+3. **About/Diagnostics announced on startup.** `ui/diagnostics-panel.ts`
+   now logs the same data it displays — app version, protocol version, and
+   every probed capability — the moment it renders (which happens once, at
+   startup, from `main.ts`). Levels follow the capability's own meaning:
+   versions and an available, non-camera capability use `log`; an
+   unavailable capability other than JAB (JAB is unavailable by design in
+   v1, not a real gap) uses `warn`; camera is judged on its own — `info`
+   when available (whether or not permission has been requested yet) and
+   `warn` when blocked or unsupported, since a camera problem is the most
+   actionable of the four for a developer.
+
+4. **Displayed errors are logged.** Every panel that renders an `ERR_*`
+   message into the DOM (protocol mismatch, competing transfer, hash
+   mismatch, camera access denied/not-found in both the receiver screen and
+   calibration sweep, no-reliable-calibration-config, calibration storage
+   unavailable, stored-calibration-result missing/expired, JAB rejected,
+   density-too-low, empty payload) now also calls a new shared
+   `ui/error-log.ts::logDisplayedError(text)`, which warns via a `"ui"`-
+   namespaced logger. This closes the last gap the original ticket left:
+   user-visible errors are no longer silent even when debug logging is on
+   but the developer was not watching the failing boundary directly.
+
+No new story was opened for this — it is a direct extension of this
+ticket's own scope (the opt-in logging layer), not a new capability.
+

@@ -7,6 +7,7 @@ import { shouldOfferUpdate } from "../core/pwa";
 import type { AppState, OperationMode } from "../core/state";
 
 export { renderDiagnostics } from "./diagnostics-panel";
+export { logDisplayedError } from "./error-log";
 
 const MODE_LABELS: Record<OperationMode, string> = {
   sender: "Sender",

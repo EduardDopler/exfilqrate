@@ -38,9 +38,7 @@ export interface GridCell {
  * cell is produced per `origins` entry, so the grid's size tracks the
  * transfer's source symbol count `k`, not a fixed constant. @see US-036
  */
-export function computeGridCells(
-  origins: readonly SymbolOrigin[],
-): GridCell[] {
+export function computeGridCells(origins: readonly SymbolOrigin[]): GridCell[] {
   return origins.map((origin) => ({
     char: ORIGIN_CHAR[origin],
     className: `progress-grid__cell ${ORIGIN_CLASS[origin]}`,

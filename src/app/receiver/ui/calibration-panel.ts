@@ -21,6 +21,7 @@ import {
   CameraNotFoundError,
   requestCameraStream,
 } from "../../core/media";
+import { logDisplayedError } from "../../ui/error-log";
 import {
   ERR_STORAGE_UNAVAILABLE,
   readCalibrationResult,
@@ -216,6 +217,7 @@ export function renderCalibrationPanel(
       recommendation.hidden = false;
       recommendation.dataset["result"] = ERR_NO_RELIABLE_CONFIG;
       recommendation.textContent = `${ERR_NO_RELIABLE_CONFIG}: ${NO_RELIABLE_CONFIG_GUIDANCE}`;
+      logDisplayedError(recommendation.textContent);
     } else {
       const { measurement } = state.outcome.recommendation;
       recommendation.hidden = false;
@@ -250,6 +252,7 @@ export function renderCalibrationPanel(
     storedResult.textContent = stored.text;
     if (stored.result) {
       storedResult.dataset["result"] = stored.result;
+      logDisplayedError(stored.text);
     } else {
       storedResult.removeAttribute("data-result");
     }
@@ -288,6 +291,7 @@ export function renderCalibrationPanel(
       ) {
         status.dataset["result"] = error.code;
         status.textContent = `${error.code}: ${error.message} ${error.recoveryHint}`;
+        logDisplayedError(status.textContent);
         options.onActiveChange?.(false);
         return;
       }
@@ -350,6 +354,7 @@ export function renderCalibrationPanel(
           storageNotice.hidden = false;
           storageNotice.dataset["result"] = ERR_STORAGE_UNAVAILABLE;
           storageNotice.textContent = `${ERR_STORAGE_UNAVAILABLE}: Could not save this result locally; default presets remain available.`;
+          logDisplayedError(storageNotice.textContent);
         }
         refreshStoredResult();
       }

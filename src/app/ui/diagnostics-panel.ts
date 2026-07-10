@@ -8,6 +8,14 @@
 // recovery action where one exists (`SYS-SI6-005`, UC-11 BR-003/BR-004).
 // Logic lives in `../core/app-info` and `../core/capabilities`; this
 // module is presentation only. @see US-050, US-052
+//
+// The same data is also announced to the debug log on startup (a no-op
+// unless debug logging is enabled, see `core/log`): versions and available
+// capabilities at `log` (routine), an unavailable capability other than
+// JAB (an expected, disabled-by-design exception) at `warn`, and camera
+// specifically at `info` when available-but-unrequested or `warn` when
+// blocked/unsupported — so a developer with logging on sees the same
+// picture as this panel without opening it. @see US-059
 
 import { getAppVersion, getProtocolVersion } from "../core/app-info";
 import {
@@ -15,6 +23,9 @@ import {
   type CapabilitiesSnapshot,
   type CapabilityStatus,
 } from "../core/capabilities";
+import { createLogger } from "../core/log";
+
+const logger = createLogger("diagnostics");
 
 const CAPABILITY_LABELS: Record<keyof CapabilitiesSnapshot, string> = {
   camera: "Camera",
@@ -22,6 +33,37 @@ const CAPABILITY_LABELS: Record<keyof CapabilitiesSnapshot, string> = {
   qr: "QR barcode support",
   jab: "JAB barcode format",
 };
+
+/**
+ * Logs one capability's state at the level `SYS-SI6-001`'s startup
+ * announcement calls for: camera always at `info` (available) or `warn`
+ * (blocked/unsupported), other capabilities at `log` when available or
+ * `warn` when not — except JAB, which is unavailable by design in v1, so
+ * it never warns. @see US-059
+ */
+function logCapability(
+  key: keyof CapabilitiesSnapshot,
+  status: CapabilityStatus,
+): void {
+  const meta = {
+    available: status.available,
+    explanation: status.explanation,
+    recoveryHint: status.recoveryHint,
+  };
+  if (key === "camera") {
+    if (status.available) {
+      logger.info("capability-camera", meta);
+    } else {
+      logger.warn("capability-camera", meta);
+    }
+    return;
+  }
+  if (!status.available && key !== "jab") {
+    logger.warn(`capability-${key}`, meta);
+    return;
+  }
+  logger.log(`capability-${key}`, meta);
+}
 
 /**
  * Renders the About/Diagnostics disclosure into `container`, replacing any
@@ -34,6 +76,10 @@ const CAPABILITY_LABELS: Record<keyof CapabilitiesSnapshot, string> = {
 export function renderDiagnostics(container: HTMLElement): void {
   container.replaceChildren();
 
+  const appVersion = getAppVersion();
+  const protocolVersion = getProtocolVersion();
+  logger.log("diagnostics-versions", { appVersion, protocolVersion });
+
   const details = document.createElement("details");
   details.className = "diagnostics-panel";
 
@@ -43,8 +89,8 @@ export function renderDiagnostics(container: HTMLElement): void {
 
   const versions = document.createElement("dl");
   versions.className = "diagnostics-panel__versions";
-  addField(versions, "App version", getAppVersion());
-  addField(versions, "Protocol version", String(getProtocolVersion()));
+  addField(versions, "App version", appVersion);
+  addField(versions, "Protocol version", String(protocolVersion));
   details.append(versions);
 
   const capabilities = document.createElement("dl");
@@ -58,6 +104,7 @@ export function renderDiagnostics(container: HTMLElement): void {
       keyof CapabilitiesSnapshot
     >) {
       addCapabilityField(capabilities, CAPABILITY_LABELS[key], snapshot[key]);
+      logCapability(key, snapshot[key]);
     }
   });
 }

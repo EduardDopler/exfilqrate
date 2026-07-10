@@ -3,7 +3,11 @@
 // URL parameter or a `localStorage` flag, whichever is set. Every logged
 // event is namespaced to the boundary it came from and carries metadata
 // only — sizes, indices, error names — never payload bytes or text, so
-// enabling it can never leak transfer content. @see US-059
+// enabling it can never leak transfer content. Three levels share the same
+// gating and namespaced shape — `log` (`console.debug`, routine events),
+// `info` (`console.info`, notable-but-fine), and `warn` (`console.warn`,
+// worth a developer's attention: a missing capability or a user-visible
+// error). @see US-059
 //
 // This module follows the established `core/pwa`/`core/media` convention:
 // reference the global (`location`, `localStorage`, `console`) directly and
@@ -53,20 +57,50 @@ export interface Logger {
    * toggling the opt-in takes effect without recreating the logger.
    */
   log(event: string, meta?: LogMeta): void;
+
+  /**
+   * Same gating and shape as `log`, but via `console.info` — for events
+   * worth a step above routine (e.g. a capability that is available but
+   * has not been exercised yet, such as an unrequested camera permission).
+   */
+  info(event: string, meta?: LogMeta): void;
+
+  /**
+   * Same gating and shape as `log`, but via `console.warn` — for events
+   * that call for a developer's attention (a missing/blocked capability,
+   * or an error already shown to the user in the DOM).
+   */
+  warn(event: string, meta?: LogMeta): void;
+}
+
+function logVia(
+  method: "debug" | "info" | "warn",
+  namespace: string,
+  event: string,
+  meta: LogMeta | undefined,
+): void {
+  if (!isDebugLoggingEnabled()) {
+    return;
+  }
+  console[method](`[exfilqrate:${namespace}]`, event, meta ?? {});
 }
 
 /**
  * Creates a namespaced logger for one boundary (e.g. `"encode"`,
- * `"decode"`, `"checksum"`, `"protocol"`, `"camera"`, `"verification"`).
+ * `"decode"`, `"checksum"`, `"protocol"`, `"camera"`, `"verification"`,
+ * `"app"`, `"ui"`).
  * @see US-059
  */
 export function createLogger(namespace: string): Logger {
   return {
     log(event, meta) {
-      if (!isDebugLoggingEnabled()) {
-        return;
-      }
-      console.debug(`[exfilqrate:${namespace}]`, event, meta ?? {});
+      logVia("debug", namespace, event, meta);
+    },
+    info(event, meta) {
+      logVia("info", namespace, event, meta);
+    },
+    warn(event, meta) {
+      logVia("warn", namespace, event, meta);
     },
   };
 }

@@ -15,6 +15,7 @@ import {
   requestCameraStream,
 } from "../../core/media";
 import type { AppState } from "../../core/state";
+import { logDisplayedError } from "../../ui/error-log";
 import { createTransferCollection } from "../collection";
 import { createAimingGuidance } from "../aiming";
 import { createProgressEstimator } from "../progress";
@@ -226,6 +227,7 @@ export function renderReceiverScreen(
       ) {
         status.dataset["result"] = error.code;
         status.textContent = `${error.code}: ${error.message} ${error.recoveryHint}`;
+        logDisplayedError(status.textContent);
         return;
       }
       throw error;

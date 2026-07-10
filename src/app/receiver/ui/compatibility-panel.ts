@@ -9,6 +9,7 @@ import {
   formatProtocolMismatchMessage,
   PROTOCOL_MISMATCH_RECOVERY_HINT,
 } from "../../core/protocol";
+import { logDisplayedError } from "../../ui/error-log";
 import type { ProtocolCompatibility } from "../compatibility";
 
 /**
@@ -41,6 +42,7 @@ export function renderProtocolCompatibility(
       state.senderVersion,
       state.receiverVersion,
     )} ${PROTOCOL_MISMATCH_RECOVERY_HINT}`;
+    logDisplayedError(message.textContent);
   };
 
   render();

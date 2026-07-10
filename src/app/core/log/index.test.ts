@@ -97,6 +97,50 @@ describe("createLogger", () => {
     );
   });
 
+  it("logs nothing via info or warn by default", () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const logger = createLogger("app");
+
+    logger.info("debug-logging-enabled");
+    logger.warn("capability-camera", { available: false });
+
+    expect(infoSpy).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("logs via console.info once enabled", () => {
+    stubLocation("?debug");
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const logger = createLogger("app");
+
+    logger.info("capability-camera", { available: true });
+
+    expect(infoSpy).toHaveBeenCalledWith(
+      "[exfilqrate:app]",
+      "capability-camera",
+      {
+        available: true,
+      },
+    );
+  });
+
+  it("logs via console.warn once enabled", () => {
+    stubLocation("?debug");
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const logger = createLogger("app");
+
+    logger.warn("capability-webApis", { available: false });
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[exfilqrate:app]",
+      "capability-webApis",
+      {
+        available: false,
+      },
+    );
+  });
+
   it("never receives payload bytes or text in its type, only metadata", () => {
     // Type-level guarantee: LogMeta only allows string/number/boolean
     // values, so a caller cannot pass a Uint8Array or raw text through it
