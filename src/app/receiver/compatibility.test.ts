@@ -96,3 +96,27 @@ describe("createProtocolCompatibility", () => {
     expect(compatibility.getState()).toEqual({ status: "compatible" });
   });
 });
+
+// US-062: New Transfer clears the receiver screen.
+describe("createProtocolCompatibility reset", () => {
+  it("returns to compatible, discarding a blocked result", () => {
+    const compatibility = createProtocolCompatibility();
+    compatibility.feedFrame(sealedHeaderBytes({ v: PROTOCOL_VERSION + 1 }));
+    expect(compatibility.getState().status).toBe("blocked");
+
+    compatibility.reset();
+
+    expect(compatibility.getState()).toEqual({ status: "compatible" });
+  });
+
+  it("notifies subscribers on reset", () => {
+    const compatibility = createProtocolCompatibility();
+    compatibility.feedFrame(sealedHeaderBytes({ v: PROTOCOL_VERSION + 1 }));
+    const seen: string[] = [];
+    compatibility.subscribe((state) => seen.push(state.status));
+
+    compatibility.reset();
+
+    expect(seen).toEqual(["compatible"]);
+  });
+});

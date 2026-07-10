@@ -9,7 +9,10 @@
 // @see US-042
 
 import { hashPayload } from "../core/io";
+import { createLogger } from "../core/log";
 import type { TransferCollection } from "./collection";
+
+const logger = createLogger("verification");
 
 /** Verification result for the current transfer, mirroring
  * `supplementary-state-machines.adoc`'s ReceiveSession states. `"pending"`
@@ -26,6 +29,14 @@ export type VerificationListener = (state: VerificationState) => void;
 export interface TransferVerification {
   getState(): VerificationState;
   subscribe(listener: VerificationListener): () => void;
+  /**
+   * Returns to `"pending"` and un-latches the one-shot completion guard, so
+   * a subsequent transfer's completion is verified again from scratch —
+   * without this, a stale `"verified"`/`"failed"` result would linger
+   * forever once `collection` moved past `"complete"` on its own reset
+   * (US-062).
+   */
+  reset(): void;
 }
 
 /**
@@ -60,10 +71,11 @@ export function createTransferVerification(
     notify();
 
     void hashPayload(collectionState.payload).then((hash) => {
-      state =
-        hash === collectionState.header.h
-          ? { status: "verified", hash }
-          : { status: "failed" };
+      const verified = hash === collectionState.header.h;
+      logger.log(verified ? "verification-passed" : "verification-failed", {
+        byteSize: collectionState.payload.byteLength,
+      });
+      state = verified ? { status: "verified", hash } : { status: "failed" };
       notify();
     });
   };
@@ -82,6 +94,11 @@ export function createTransferVerification(
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    reset() {
+      started = false;
+      state = { status: "pending" };
+      notify();
     },
   };
 }

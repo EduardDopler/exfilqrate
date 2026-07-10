@@ -1,6 +1,6 @@
 # US-063: Payload change resets a stale review after Stop
 
-**Status:** todo
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `type: bug`, `area: ui`
 **Epic:** EPIC-11
@@ -55,3 +55,42 @@ Feature: Payload change clears stale review
 - Use Cases: UC-03.
 - Related: US-021 (payload review), US-025 (abort and restart),
   US-060 (live payload summary).
+
+## Analysis (2026-07-10)
+
+**Approach.** `sender/ui/screen.ts` already had two places that cleared
+the review region (the empty-payload catch from US-021, and US-062's new
+full-screen reset) with near-duplicate code; extracted a shared
+`clearReview()` helper (cancels any pending "begin broadcast once hashed"
+subscription, clears the region's DOM/ARIA attributes, and flips a new
+`reviewShown` flag to `false`) and reused it in both places plus this
+ticket's new third call site. `reviewShown` is the key addition: it lets
+the payload-input's `onChange` handler (already wired for US-060's live
+summary) tell "nothing to clear yet" (initial state, or already cleared)
+apart from "a stale review from a stopped transfer" without inspecting the
+DOM. The condition is deliberately `reviewShown && !broadcastView.isStreaming()`
+— a change *after Stop* clears the stale review (this ticket's exact
+scope), while a change *while still streaming* is left alone, since Stop is
+the existing, explicit, deliberate way to end a broadcast (US-024/US-025)
+and no Gherkin scenario here asks for editing to interrupt an active send.
+
+**Wiring.** `renderPayloadReview`/`reviewShown = true` already ran inside
+`startTransfer`; only needed to flip it back via `clearReview()`. No new
+module, no logic-layer change — this ticket is entirely presentation
+wiring in the one file that owns both the review lifecycle and the payload
+input's change hook.
+
+**TDD school:** e2e-first (Playwright), since the whole ticket is DOM
+lifecycle/wiring with no new pure logic to unit-test in isolation — matches
+the established convention that DOM-observable behavior in this codebase is
+verified via Playwright, not jsdom-in-Vitest.
+
+**Edge cases from the Gherkin.** All three scenarios have a direct e2e test
+in `e2e/sender-payload-change-resets-review.spec.ts`: editing text after
+Stop hides the stale review; selecting a different file after Stop hides
+it too; starting again afterward shows a review reflecting the *current*
+payload's byte size and a transfer ID that genuinely differs from the
+stopped transfer's (reusing US-025's existing distinctness guarantee — no
+new ID logic needed here).
+
+**Open questions.** None.

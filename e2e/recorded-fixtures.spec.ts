@@ -128,8 +128,20 @@ test.describe("Recorded video fixtures", () => {
       await page.getByRole("button", { name: "Receiver" }).click();
 
       const verificationStatus = page.locator(".verification__status");
+      // US-065: once verified, the receiver releases the camera and hides
+      // its live preview — checked against the real receiver pipeline
+      // here, not just scaffold-only, since a genuine verified transfer is
+      // exactly what this fixture harness can produce.
+      const cameraPreview = page.locator(".receiver-screen__video");
+      // US-064: a live decoded-goodput readout appears once real frames
+      // are actually being decoded — also checked here against the real
+      // pipeline rather than as scaffold-only coverage.
+      const throughput = page.locator(".throughput-panel");
 
       if (metadata.expectedResult === "verified") {
+        await expect(throughput).toContainText(/Decoded rate:/, {
+          timeout: 60_000,
+        });
         await expect(verificationStatus).toHaveAttribute(
           "data-result",
           "VERIFIED",
@@ -140,6 +152,7 @@ test.describe("Recorded video fixtures", () => {
             metadata.expectedSha256,
           );
         }
+        await expect(cameraPreview).toBeHidden();
       } else if (metadata.expectedResult === "hash-mismatch") {
         await expect(verificationStatus).toHaveAttribute(
           "data-result",
@@ -158,6 +171,7 @@ test.describe("Recorded video fixtures", () => {
           "VERIFIED",
           { timeout: 90_000 },
         );
+        await expect(cameraPreview).toBeHidden();
       }
     });
   }

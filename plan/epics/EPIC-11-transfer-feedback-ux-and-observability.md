@@ -1,6 +1,6 @@
 # EPIC-11: Transfer Feedback, UX & Observability
 
-**Status:** todo
+**Status:** done
 
 **Labels:** `epic`, `epic: feedback`, `priority: should`
 
@@ -60,3 +60,18 @@ has repeatedly hidden inside `catch` blocks.
   _Progress and ETA_, _Camera Lifecycle_.
 - System Use Cases: SI-4 (camera lifecycle), SI-1 (frame stream structure).
 - Use Cases: UC-01, UC-02, UC-03, UC-05, UC-06.
+
+## Progress note (2026-07-10)
+
+All seven children (US-059 through US-065) are implemented and committed,
+one ticket per commit, on `epic/11-transfer-feedback-ux-and-observability`
+(no cross-epic blocks — every dependency was already `done` on `main`).
+Each is set `Status: in-review`. The epic itself stays `in-progress` (not
+`done`) pending explicit review approval, per this project's established
+convention. 398 unit tests, `tsc --noEmit`, Prettier, and 77 e2e tests are
+all green on the epic branch. Ready for review and, on approval, merge into
+`main`.
+
+**Approved 2026-07-10** — all seven children and the epic itself marked
+`done`, then merged into `main` (`--no-ff`).
+

@@ -298,6 +298,125 @@ describe("createTransferCollection", () => {
   });
 });
 
+// US-062: New Transfer clears the receiver screen.
+describe("createTransferCollection reset", () => {
+  it("returns to waiting from any state, discarding progress", () => {
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+    expect(collection.getState().status).toBe("collecting");
+
+    collection.reset();
+
+    expect(collection.getState()).toEqual({ status: "waiting" });
+  });
+
+  it("lets a subsequent transfer be collected normally after a reset", () => {
+    const payload = new TextEncoder().encode("hi");
+    const symbolSize = 16;
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: symbolSize }),
+    );
+    collection.reset();
+
+    const symbols = encode(payload, symbolSize);
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 2,
+        sz: payload.length,
+        sym: 1,
+        symSz: symbolSize,
+      }),
+    );
+    const source = symbols.next().value!;
+    collection.feedFrame(sealedDataFrameBytes(2, 0, source.data));
+
+    const state = collection.getState();
+    expect(state.status).toBe("complete");
+  });
+
+  it("notifies subscribers on reset", () => {
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+    const seen: string[] = [];
+    collection.subscribe((state) => seen.push(state.status));
+
+    collection.reset();
+
+    expect(seen).toEqual(["waiting"]);
+  });
+});
+
+// US-064: Sender and receiver throughput readouts.
+describe("createTransferCollection getDecodedFrameCount", () => {
+  it("starts at zero before any transfer is collected", () => {
+    const collection = createTransferCollection();
+
+    expect(collection.getDecodedFrameCount()).toBe(0);
+  });
+
+  it("counts every accepted data frame, including duplicates", () => {
+    const payload = new TextEncoder().encode(
+      "hello receiver, this is a longer test payload",
+    );
+    const symbolSize = 16;
+    const symbols = encode(payload, symbolSize);
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 1,
+        sz: payload.length,
+        sym: Math.ceil(payload.length / symbolSize),
+        symSz: symbolSize,
+      }),
+    );
+
+    const first = symbols.next().value!;
+    collection.feedFrame(sealedDataFrameBytes(1, 0, first.data));
+    expect(collection.getDecodedFrameCount()).toBe(1);
+
+    // Feeding the exact same frame again is still an accepted, decoded
+    // frame from the collector's point of view — a duplicate real symbol,
+    // not garbage — so it counts again too.
+    collection.feedFrame(sealedDataFrameBytes(1, 0, first.data));
+    expect(collection.getDecodedFrameCount()).toBe(2);
+  });
+
+  it("resets to zero once a new transfer begins collecting", () => {
+    const symbolSize = 16;
+    const symbols = encode(new TextEncoder().encode("hi"), symbolSize);
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: symbolSize }),
+    );
+    const symbol = symbols.next().value!;
+    collection.feedFrame(sealedDataFrameBytes(1, 0, symbol.data));
+    expect(collection.getDecodedFrameCount()).toBe(1);
+
+    collection.reset();
+
+    expect(collection.getDecodedFrameCount()).toBe(0);
+  });
+
+  it("does not count garbage or checksum-corrupt bytes", () => {
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+
+    collection.feedFrame(new Uint8Array([1, 2, 3]));
+
+    expect(collection.getDecodedFrameCount()).toBe(0);
+  });
+});
+
 // US-037: Resolve a competing-transfer conflict.
 describe("createTransferCollection competing-transfer conflict", () => {
   function startCollecting(

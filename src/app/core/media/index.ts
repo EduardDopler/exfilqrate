@@ -4,6 +4,8 @@
 // defines, each carrying the user-facing message and recovery hint from
 // SI-4's "Error Handling & Recovery Hints". @see US-030
 
+import { createLogger } from "../log";
+
 /** Result code shown when camera access is missing, blocked, or unsupported. */
 export const ERR_CAMERA_ACCESS_DENIED = "ERR_CAMERA_ACCESS_DENIED";
 
@@ -66,6 +68,8 @@ function toCameraError(error: unknown): Error {
   return new CameraAccessDeniedError();
 }
 
+const logger = createLogger("camera");
+
 /**
  * Requests the receiver's camera stream per SI-4, resolving with the granted
  * `MediaStream`. Rejects with {@link CameraAccessDeniedError} or
@@ -75,12 +79,21 @@ function toCameraError(error: unknown): Error {
 export async function requestCameraStream(): Promise<MediaStream> {
   const mediaDevices = navigator.mediaDevices;
   if (!mediaDevices?.getUserMedia) {
-    throw new CameraAccessDeniedError();
+    const error = new CameraAccessDeniedError();
+    logger.log("camera-access-failed", { code: error.code });
+    throw error;
   }
 
   try {
     return await mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
-  } catch (error) {
-    throw toCameraError(error);
+  } catch (rawError) {
+    const error = toCameraError(rawError);
+    logger.log("camera-access-failed", {
+      code:
+        error instanceof CameraNotFoundError
+          ? ERR_CAMERA_NOT_FOUND
+          : ERR_CAMERA_ACCESS_DENIED,
+    });
+    throw error;
   }
 }

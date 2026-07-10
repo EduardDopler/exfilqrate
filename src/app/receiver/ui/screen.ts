@@ -8,6 +8,7 @@
 
 import QrScanner from "qr-scanner";
 import { decodeQrFrame } from "../../core/codec/qr";
+import { createLogger } from "../../core/log";
 import {
   CameraAccessDeniedError,
   CameraNotFoundError,
@@ -28,10 +29,13 @@ import { renderPartialTextPreview } from "./partial-text-panel";
 import { renderProgress } from "./progress-panel";
 import { renderProgressGrid } from "./progress-grid";
 import { renderProtocolCompatibility } from "./compatibility-panel";
+import { renderThroughput } from "./throughput-panel";
 import { renderVerification } from "./verification-panel";
 
 /** How often the video feed is scanned for a barcode, in milliseconds. */
 const SCAN_INTERVAL_MS = 200;
+
+const logger = createLogger("decode");
 
 /**
  * Renders the receiver screen into `container`. Camera access is requested
@@ -82,6 +86,9 @@ export function renderReceiverScreen(
   const progressGridContainer = document.createElement("div");
   renderProgressGrid(progressGridContainer, collection);
 
+  const throughputContainer = document.createElement("div");
+  renderThroughput(throughputContainer, collection);
+
   const partialTextContainer = document.createElement("div");
   renderPartialTextPreview(partialTextContainer, collection);
 
@@ -111,6 +118,7 @@ export function renderReceiverScreen(
     compatibilityContainer,
     progressContainer,
     progressGridContainer,
+    throughputContainer,
     partialTextContainer,
     conflictContainer,
     verificationContainer,
@@ -154,9 +162,55 @@ export function renderReceiverScreen(
   syncCameraForMode(appState.getState().mode);
   appState.subscribe((snapshot) => syncCameraForMode(snapshot.mode));
 
+  /**
+   * Clears every piece of per-transfer receiver state back to its initial,
+   * ready-to-receive shape — the receiver counterpart of the sender
+   * screen's own reset, both driven by the same New Transfer action
+   * (`appState.reset()` sets `mode` to `null`). Each controller's own
+   * `reset()` renotifies its already-wired panel, so nothing here needs to
+   * touch the DOM directly. @see US-062
+   */
+  const resetReceiverState = (): void => {
+    collection.reset();
+    verification.reset();
+    protocolCompatibility.reset();
+  };
+
+  appState.subscribe((snapshot) => {
+    if (snapshot.mode === null) {
+      resetReceiverState();
+    }
+  });
+
+  /**
+   * Turns the camera off once a transfer reaches `"verified"`: the live
+   * preview is no longer needed once the delivery controls are showing,
+   * and leaving the camera running would be a needless privacy/battery
+   * cost. Guarded so it fires only once per successful transfer —
+   * `startCamera` re-arms the guard whenever a fresh stream starts, which
+   * always happens before this could fire again (re-entering Receiver mode
+   * after New Transfer, US-062). @see US-065
+   */
+  let releasedForSuccess = false;
+  const releaseCameraOnVerified = (
+    state: ReturnType<typeof verification.getState>,
+  ): void => {
+    if (state.status !== "verified" || releasedForSuccess) {
+      return;
+    }
+    releasedForSuccess = true;
+    releaseCamera();
+    status.dataset["result"] = "ok";
+    status.textContent =
+      "Transfer verified. Camera released — see the delivered result below.";
+  };
+  releaseCameraOnVerified(verification.getState());
+  verification.subscribe(releaseCameraOnVerified);
+
   async function startCamera(): Promise<void> {
     try {
       const stream = await requestCameraStream();
+      releasedForSuccess = false;
       mediaStream = stream;
       video.srcObject = stream;
       video.hidden = false;
@@ -260,6 +314,10 @@ export function renderReceiverScreen(
         if (bytes) {
           protocolCompatibility.feedFrame(bytes);
           collection.feedFrame(bytes);
+        } else {
+          logger.log("frame-decode-failed", {
+            approxTextLength: result.data.length,
+          });
         }
       } catch {
         // No barcode found in this frame — the common case while aiming.

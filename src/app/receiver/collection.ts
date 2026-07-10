@@ -92,6 +92,21 @@ export interface TransferCollection {
    * when not currently in `"conflict"`.
    */
   resolveConflict(choice: CompetingTransferChoice): void;
+  /**
+   * Discards any in-progress or completed reconstruction and returns to
+   * `"waiting"`, as if nothing had ever been collected — the receiver
+   * counterpart of choosing New Transfer, which must never leave a
+   * previous transfer's payload or progress on screen (US-062).
+   */
+  reset(): void;
+  /**
+   * Count of data frames successfully decoded (accepted into the fountain
+   * decoder) for the current transfer — every accepted frame counts, not
+   * only ones that reduced the missing-symbol count, matching "successfully
+   * decoded symbols per second" (US-064). Resets to `0` whenever a new
+   * transfer begins collecting (including after `reset()`).
+   */
+  getDecodedFrameCount(): number;
 }
 
 /**
@@ -106,6 +121,7 @@ export function createTransferCollection(): TransferCollection {
   let foreignId: number | undefined;
   let foreignCount = 0;
   let foreignHeader: HeaderFrame | undefined;
+  let decodedFrameCount = 0;
   const listeners = new Set<TransferCollectionListener>();
 
   const notify = (): void => {
@@ -123,6 +139,7 @@ export function createTransferCollection(): TransferCollection {
   const beginCollecting = (header: HeaderFrame): void => {
     decoder = createFountainDecoder();
     state = { status: "collecting", header };
+    decodedFrameCount = 0;
     resetForeignTracking();
   };
 
@@ -203,6 +220,7 @@ export function createTransferCollection(): TransferCollection {
       state.header.sz,
     );
     const result = decoder.decodeSymbol(symbol);
+    decodedFrameCount++;
     if (result.complete) {
       state = {
         status: "complete",
@@ -263,6 +281,16 @@ export function createTransferCollection(): TransferCollection {
         resetForeignTracking();
       }
       notify();
+    },
+    reset() {
+      decoder = undefined;
+      state = { status: "waiting" };
+      decodedFrameCount = 0;
+      resetForeignTracking();
+      notify();
+    },
+    getDecodedFrameCount() {
+      return decodedFrameCount;
     },
   };
 }
