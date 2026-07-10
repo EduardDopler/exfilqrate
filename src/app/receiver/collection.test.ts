@@ -298,6 +298,60 @@ describe("createTransferCollection", () => {
   });
 });
 
+// US-062: New Transfer clears the receiver screen.
+describe("createTransferCollection reset", () => {
+  it("returns to waiting from any state, discarding progress", () => {
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+    expect(collection.getState().status).toBe("collecting");
+
+    collection.reset();
+
+    expect(collection.getState()).toEqual({ status: "waiting" });
+  });
+
+  it("lets a subsequent transfer be collected normally after a reset", () => {
+    const payload = new TextEncoder().encode("hi");
+    const symbolSize = 16;
+
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: symbolSize }),
+    );
+    collection.reset();
+
+    const symbols = encode(payload, symbolSize);
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 2,
+        sz: payload.length,
+        sym: 1,
+        symSz: symbolSize,
+      }),
+    );
+    const source = symbols.next().value!;
+    collection.feedFrame(sealedDataFrameBytes(2, 0, source.data));
+
+    const state = collection.getState();
+    expect(state.status).toBe("complete");
+  });
+
+  it("notifies subscribers on reset", () => {
+    const collection = createTransferCollection();
+    collection.feedFrame(
+      sealedHeaderBytes({ id: 1, sz: 5, sym: 1, symSz: 16 }),
+    );
+    const seen: string[] = [];
+    collection.subscribe((state) => seen.push(state.status));
+
+    collection.reset();
+
+    expect(seen).toEqual(["waiting"]);
+  });
+});
+
 // US-037: Resolve a competing-transfer conflict.
 describe("createTransferCollection competing-transfer conflict", () => {
   function startCollecting(

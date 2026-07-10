@@ -15,6 +15,12 @@ export interface PayloadInput {
    * when nothing has been entered or selected. @see US-019, US-020
    */
   readPayload(): Promise<Payload>;
+  /**
+   * Clears both the text entry and the file selection, and reports the
+   * cleared (empty) state to `onChange`, so a fresh transfer never carries
+   * over the previous one's payload. @see US-062
+   */
+  clear(): void;
 }
 
 export interface PayloadInputOptions {
@@ -138,6 +144,11 @@ export function createPayloadInput(
         return createFilePayload(fileInput.files?.item(0) ?? null);
       }
       return createTextPayload(textarea.value);
+    },
+    clear() {
+      textarea.value = "";
+      fileInput.value = "";
+      notifyChange();
     },
   };
 }

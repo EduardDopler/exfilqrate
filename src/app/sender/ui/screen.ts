@@ -8,6 +8,7 @@ import { ERR_EMPTY_PAYLOAD, EmptyPayloadError, type Payload } from "../payload";
 import { createPayloadReview, type PayloadReviewController } from "../review";
 import { createSenderSettings } from "../settings";
 import { createLiveSummary } from "../summary";
+import type { AppState } from "../../core/state";
 import { createBroadcastView } from "./broadcast-view";
 import { createCalibrationPanel } from "./calibration-panel";
 import { createPayloadInput } from "./payload-input";
@@ -22,9 +23,14 @@ import { renderLiveSummary } from "./summary-panel";
  * SHA-256 is ready, begins streaming the interleaved barcode frames
  * (US-024). Pressing the control again while streaming stops (aborts) the
  * loop; starting again afterwards always draws a new, distinct transfer ID
- * (US-025). @see US-019
+ * (US-025). Choosing New Transfer (`appState.reset()`) clears the payload,
+ * review, and broadcast back to a fresh, ready-to-start state (US-062).
+ * @see US-019
  */
-export function renderSenderScreen(container: HTMLElement): void {
+export function renderSenderScreen(
+  container: HTMLElement,
+  appState: AppState,
+): void {
   container.classList.add("sender-screen");
 
   const settings = createSenderSettings();
@@ -132,6 +138,33 @@ export function renderSenderScreen(container: HTMLElement): void {
       throw error;
     }
   }
+
+  /**
+   * Clears the payload input, live summary, preflight review, and
+   * broadcast back to a fresh, ready-to-start state — the sender
+   * counterpart of choosing New Transfer (`appState.reset()`). A restart
+   * after this is a brand-new session, not a Stop-then-restart (US-025), so
+   * `previousTransferId` is cleared too rather than carried over. @see
+   * US-062
+   */
+  function resetScreen(): void {
+    stopTransfer();
+    payloadInput.clear();
+    unsubscribeReview?.();
+    unsubscribeReview = undefined;
+    previousTransferId = undefined;
+    reviewContainer.replaceChildren();
+    reviewContainer.removeAttribute("role");
+    reviewContainer.removeAttribute("aria-label");
+    status.textContent = "";
+    delete status.dataset["result"];
+  }
+
+  appState.subscribe((snapshot) => {
+    if (snapshot.mode === null) {
+      resetScreen();
+    }
+  });
 }
 
 /**

@@ -92,6 +92,13 @@ export interface TransferCollection {
    * when not currently in `"conflict"`.
    */
   resolveConflict(choice: CompetingTransferChoice): void;
+  /**
+   * Discards any in-progress or completed reconstruction and returns to
+   * `"waiting"`, as if nothing had ever been collected — the receiver
+   * counterpart of choosing New Transfer, which must never leave a
+   * previous transfer's payload or progress on screen (US-062).
+   */
+  reset(): void;
 }
 
 /**
@@ -262,6 +269,12 @@ export function createTransferCollection(): TransferCollection {
         state = { status: "collecting", header: state.header };
         resetForeignTracking();
       }
+      notify();
+    },
+    reset() {
+      decoder = undefined;
+      state = { status: "waiting" };
+      resetForeignTracking();
       notify();
     },
   };

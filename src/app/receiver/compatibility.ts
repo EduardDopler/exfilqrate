@@ -38,6 +38,10 @@ export interface ProtocolCompatibility {
    * working sender. @see US-051
    */
   feedFrame(bytes: Uint8Array): void;
+  /** Returns to `"compatible"`, discarding any observed mismatch — a fresh
+   * transfer must not keep reporting a previous transfer's blocked state
+   * (US-062). */
+  reset(): void;
 }
 
 /**
@@ -95,6 +99,10 @@ export function createProtocolCompatibility(): ProtocolCompatibility {
           receiverVersion: next.receiverVersion,
         });
       }
+      notify();
+    },
+    reset() {
+      state = { status: "compatible" };
       notify();
     },
   };

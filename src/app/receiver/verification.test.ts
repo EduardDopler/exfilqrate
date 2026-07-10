@@ -139,6 +139,81 @@ describe("createTransferVerification", () => {
   });
 });
 
+// US-062: New Transfer clears the receiver screen.
+describe("createTransferVerification reset", () => {
+  it("returns to pending, discarding a verified result", async () => {
+    const payload = new TextEncoder().encode("reset after verifying");
+    const expectedHash = await hashPayload(payload);
+    const collection = await collectFullTransfer(payload, expectedHash);
+    const verification = createTransferVerification(collection);
+    await waitUntilSettled(
+      () => verification.getState().status !== "verifying",
+    );
+    expect(verification.getState().status).toBe("verified");
+
+    verification.reset();
+
+    expect(verification.getState()).toEqual({ status: "pending" });
+  });
+
+  it("verifies a subsequent transfer again after a reset, not just once ever", async () => {
+    const firstPayload = new TextEncoder().encode("first transfer");
+    const firstHash = await hashPayload(firstPayload);
+    const collection = await collectFullTransfer(firstPayload, firstHash);
+    const verification = createTransferVerification(collection);
+    await waitUntilSettled(
+      () => verification.getState().status !== "verifying",
+    );
+
+    verification.reset();
+    collection.reset();
+
+    const secondPayload = new TextEncoder().encode("second transfer");
+    const secondHash = await hashPayload(secondPayload);
+    const symbolSize = 16;
+    const symbols = encode(secondPayload, symbolSize);
+    const k = Math.ceil(secondPayload.length / symbolSize);
+    collection.feedFrame(
+      sealedHeaderBytes({
+        id: 22,
+        sz: secondPayload.length,
+        sym: k,
+        symSz: symbolSize,
+        hash: secondHash,
+      }),
+    );
+    let seq = 0;
+    let guard = 0;
+    while (collection.getState().status !== "complete" && guard < 10_000) {
+      const symbol = symbols.next().value!;
+      collection.feedFrame(sealedDataFrameBytes(22, seq++, symbol.data));
+      guard++;
+    }
+
+    await waitUntilSettled(
+      () =>
+        verification.getState().status === "verified" ||
+        verification.getState().status === "failed",
+    );
+
+    expect(verification.getState()).toEqual({
+      status: "verified",
+      hash: secondHash,
+    });
+  });
+
+  it("notifies subscribers on reset", () => {
+    const collection = createTransferCollection();
+    const verification = createTransferVerification(collection);
+    const seen: string[] = [];
+    verification.subscribe((state) => seen.push(state.status));
+
+    verification.reset();
+
+    expect(seen).toEqual(["pending"]);
+  });
+});
+
 /** Polls `predicate` until it returns true, yielding to the microtask/timer
  * queue between attempts, so `hashPayload`'s async `crypto.subtle.digest`
  * has a chance to resolve. Throws if `predicate` never becomes true within

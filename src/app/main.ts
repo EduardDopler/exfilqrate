@@ -43,7 +43,7 @@ if (root) {
   const senderScreen = document.createElement("section");
   senderScreen.setAttribute("aria-label", "Sender");
   root.append(senderScreen);
-  renderSenderScreen(senderScreen);
+  renderSenderScreen(senderScreen, appState);
 
   const receiverScreen = document.createElement("section");
   receiverScreen.setAttribute("aria-label", "Receiver");

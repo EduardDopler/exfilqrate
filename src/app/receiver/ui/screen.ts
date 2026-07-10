@@ -157,6 +157,26 @@ export function renderReceiverScreen(
   syncCameraForMode(appState.getState().mode);
   appState.subscribe((snapshot) => syncCameraForMode(snapshot.mode));
 
+  /**
+   * Clears every piece of per-transfer receiver state back to its initial,
+   * ready-to-receive shape — the receiver counterpart of the sender
+   * screen's own reset, both driven by the same New Transfer action
+   * (`appState.reset()` sets `mode` to `null`). Each controller's own
+   * `reset()` renotifies its already-wired panel, so nothing here needs to
+   * touch the DOM directly. @see US-062
+   */
+  const resetReceiverState = (): void => {
+    collection.reset();
+    verification.reset();
+    protocolCompatibility.reset();
+  };
+
+  appState.subscribe((snapshot) => {
+    if (snapshot.mode === null) {
+      resetReceiverState();
+    }
+  });
+
   async function startCamera(): Promise<void> {
     try {
       const stream = await requestCameraStream();

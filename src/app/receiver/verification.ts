@@ -29,6 +29,14 @@ export type VerificationListener = (state: VerificationState) => void;
 export interface TransferVerification {
   getState(): VerificationState;
   subscribe(listener: VerificationListener): () => void;
+  /**
+   * Returns to `"pending"` and un-latches the one-shot completion guard, so
+   * a subsequent transfer's completion is verified again from scratch —
+   * without this, a stale `"verified"`/`"failed"` result would linger
+   * forever once `collection` moved past `"complete"` on its own reset
+   * (US-062).
+   */
+  reset(): void;
 }
 
 /**
@@ -86,6 +94,11 @@ export function createTransferVerification(
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    reset() {
+      started = false;
+      state = { status: "pending" };
+      notify();
     },
   };
 }
