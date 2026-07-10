@@ -1,6 +1,6 @@
 # EPIC-13: Developer & User Documentation
 
-**Status:** todo
+**Status:** done
 
 **Labels:** `epic`, `epic: docs`, `priority: should`
 
@@ -51,3 +51,12 @@ toolchain is required to run the app.
 - PRD: _Deployment and Operation_.
 - arc42: `02_architecture_constraints.adoc`, `07_deployment_view.adoc`.
 - AGENTS.md: _Key Documents_, _Conventions_.
+
+## Progress note (2026-07-10)
+
+Both children implemented on `epic/13-developer-and-user-documentation`, one
+commit each: US-073 (root `README.md` + tightened `package.json` `engines`)
+and US-074 (`src/docs/index.adoc`, linked from the README). Both set
+`in-review`. 355 unit tests, `tsc --noEmit`, prettier, and 65 e2e tests all
+green. No child remains `todo` — this epic is complete, pending review
+approval before merging into `main`.

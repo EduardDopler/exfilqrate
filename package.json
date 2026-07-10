@@ -15,7 +15,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,html,css}\" \"e2e/**/*.ts\" \"*.{ts,js,json,html}\""
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",
