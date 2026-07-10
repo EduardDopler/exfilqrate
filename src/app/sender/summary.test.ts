@@ -143,7 +143,10 @@ describe("createLiveSummary", () => {
     liveSummary.update(createTextPayload("hello"));
     fake.runPending();
     // The digest itself is genuinely async (WebCrypto).
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitUntilSettled(() => {
+      const current = liveSummary.getState();
+      return current.status === "ready" && current.hashStatus.state === "ready";
+    });
 
     const state = liveSummary.getState();
     expect(state.status).toBe("ready");
@@ -169,7 +172,10 @@ describe("createLiveSummary", () => {
     expect(fake.cancelCount).toBe(4);
 
     fake.runPending();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitUntilSettled(() => {
+      const current = liveSummary.getState();
+      return current.status === "ready" && current.hashStatus.state === "ready";
+    });
 
     const state = liveSummary.getState();
     expect(state.status).toBe("ready");
@@ -205,3 +211,18 @@ describe("createLiveSummary", () => {
     expect(listener).toHaveBeenCalledWith(liveSummary.getState());
   });
 });
+
+/** Polls `predicate` until it returns true, yielding to the microtask/timer
+ * queue between attempts, so a genuinely async digest (WebCrypto) has a
+ * reliable chance to resolve instead of racing a single fixed tick. Throws
+ * if `predicate` never becomes true within a generous guard, so a real
+ * regression still fails fast instead of hanging. */
+async function waitUntilSettled(predicate: () => boolean): Promise<void> {
+  for (let i = 0; i < 1000; i++) {
+    if (predicate()) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  throw new Error("waitUntilSettled: predicate never became true");
+}
