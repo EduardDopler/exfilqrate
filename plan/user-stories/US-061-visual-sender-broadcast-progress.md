@@ -1,6 +1,6 @@
 # US-061: Visual sender broadcast progress
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `area: ui`
 **Epic:** EPIC-11

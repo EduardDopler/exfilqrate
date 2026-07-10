@@ -1,6 +1,6 @@
 # US-064: Sender and receiver throughput readouts
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: could`, `area: ui`
 **Epic:** EPIC-11

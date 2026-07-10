@@ -1,6 +1,6 @@
 # US-065: Release the camera after a successful receive
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `area: media`
 **Epic:** EPIC-11

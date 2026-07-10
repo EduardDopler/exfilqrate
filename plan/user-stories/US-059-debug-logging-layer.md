@@ -1,6 +1,6 @@
 # US-059: Opt-in debug logging layer
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `area: core`
 **Epic:** EPIC-11

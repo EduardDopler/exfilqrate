@@ -1,6 +1,6 @@
 # US-062: New Transfer clears Sender and Receiver screens
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `type: bug`, `area: ui`
 **Epic:** EPIC-11

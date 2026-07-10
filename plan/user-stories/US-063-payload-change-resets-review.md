@@ -1,6 +1,6 @@
 # US-063: Payload change resets a stale review after Stop
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `type: bug`, `area: ui`
 **Epic:** EPIC-11

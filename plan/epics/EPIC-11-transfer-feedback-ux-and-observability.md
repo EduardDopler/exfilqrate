@@ -1,6 +1,6 @@
 # EPIC-11: Transfer Feedback, UX & Observability
 
-**Status:** in-progress (all children in-review — ready for review)
+**Status:** done
 
 **Labels:** `epic`, `epic: feedback`, `priority: should`
 
@@ -71,4 +71,7 @@ Each is set `Status: in-review`. The epic itself stays `in-progress` (not
 convention. 398 unit tests, `tsc --noEmit`, Prettier, and 77 e2e tests are
 all green on the epic branch. Ready for review and, on approval, merge into
 `main`.
+
+**Approved 2026-07-10** — all seven children and the epic itself marked
+`done`, then merged into `main` (`--no-ff`).
 

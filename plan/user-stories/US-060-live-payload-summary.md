@@ -1,6 +1,6 @@
 # US-060: Live payload summary with debounced SHA-256
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: feedback`, `priority: should`, `area: ui`
 **Epic:** EPIC-11
