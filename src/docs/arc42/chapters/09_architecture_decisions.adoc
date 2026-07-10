@@ -115,7 +115,23 @@ Redundancy targets (fountain repair-symbol overhead): Reliable ~50%, Balanced ~2
 ** *Negative:* The split is asymmetric. Because so much is shared, `core/` is large while `sender/` and `receiver/` stay thin, which can read as lopsided.
 ** *Negative:* Placing a genuinely mode-leaning wrapper (camera capture is receiver-only, ingestion is sender-only) in `core/` is a deliberate simplification; the line between "shared building block" and "mode orchestration" needs judgement as those modules grow.
 
+=== ADR 7: Feedback, Design, and Documentation Epics (EPIC-11, EPIC-12, EPIC-13)
 
+* *Status:* Accepted (planning). Records the architectural direction for three post-core epics filed after the transfer pipeline was complete; each concrete change is implemented and closed out by its own user story.
+* *Context:* With the send/receive/integrity/calibration pipeline working, three gaps remained: the app gave little visible feedback and failed silently when a frame could not be encoded or decoded; it had no cohesive visual design or theming; and it lacked a documented way to build, run, and navigate the project. These were grouped into EPIC-11 (Transfer Feedback, UX & Observability), EPIC-12 (Visual Design & Theming), and EPIC-13 (Developer & User Documentation).
+* *Decision:*
+** *Observability.* Add a mode-agnostic, opt-in logging building block under `core/log/`, off by default and enabled via a documented flag. It logs metadata only (sizes, indices, error names) at the boundaries that previously swallowed failures — frame encode/decode, per-frame checksum, protocol mismatch, camera, and verification — and never logs payload contents, preserving the no-telemetry and no-persistence constraints (ADR 3).
+** *Sender feedback.* Surface a live payload summary before the preflight review and a mostly visual broadcast-progress gauge built on the systematic-pass then repair-lap structure of the seed-derived fountain stream (ADR 2, US-058), explicitly labelled sender-side so it is never read as receiver completion. Offered and decoded byte rates are shown as distinct, honestly-labelled figures.
+** *Camera lifecycle.* Extend the existing request-on-activate / release-on-exit camera lifecycle (SI-4) to also release the camera after a successful receive, shifting focus to the delivery controls and turning off the camera indicator; New Transfer re-acquires without a new prompt.
+** *State hygiene.* Make New Transfer clear on-screen content on both screens, and reset a stale review when the payload changes after a stop, closing gaps in the volatile-state model (ADR 3, US-009).
+** *Design.* Introduce a token-based CSS foundation with mandatory light and dark themes, styling the distinct Sender, Receiver, and Calibration screens. The look is not fixed up front: a design brief documents the logical architecture and rendered DOM so a later design pass (human or LLM) can infer consistent styling. Colour is never the sole carrier of meaning, and motion honours `prefers-reduced-motion`.
+** *Documentation.* Two documentation trees remain separate — arc42 (`src/docs/arc42/`) and the specs (`src/docs/specs/`) — since their independent builds mean cross-document `xref` does not hyperlink. A single documentation overview links every artifact instead, and the build prerequisites are documented with the docToolchain/Java dependency called out as optional (needed only to regenerate arc42 HTML).
+* *Consequences:*
+** *Positive:* Silent failures become diagnosable without adding runtime cost or telemetry in normal use.
+** *Positive:* Feedback is mostly visual, aiding non-technical users, while detail stays available on request.
+** *Positive:* Separating a design brief from the styling work lets the visual design be handed to a dedicated pass without pre-committing the look, and keeps the styling epic honestly stubbed.
+** *Negative:* The feedback and camera-lifecycle changes touch already-shipped Sender and Receiver screens, so their tests and any styling must track the added elements.
+** *Negative:* Recording planned direction in an ADR risks drift until the owning stories land; the ADR is intentionally a point-in-time decision record, and each story updates the building-block, runtime, and quality chapters as it is implemented.
 
 
 

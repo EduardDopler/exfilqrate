@@ -510,6 +510,7 @@ body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-b
 <li><a href="#_adr_4_single_integer_protocol_version_boundaries">9.4. ADR 4: Single Integer Protocol Version Boundaries</a></li>
 <li><a href="#_adr_5_qr_and_fountain_coding_technical_stack_selection">9.5. ADR 5: QR and Fountain-Coding Technical Stack Selection</a></li>
 <li><a href="#_adr_6_hybrid_source_layout_shared_core_plus_sender_and_receiver">9.6. ADR 6: Hybrid Source Layout (Shared Core plus Sender and Receiver)</a></li>
+<li><a href="#_adr_7_feedback_design_and_documentation_epics_epic_11_epic_12_epic_13">9.7. ADR 7: Feedback, Design, and Documentation Epics (EPIC-11, EPIC-12, EPIC-13)</a></li>
 </ul>
 </li>
 <li><a href="#section-quality-scenarios">10. Quality Requirements</a>
@@ -1939,6 +1940,66 @@ To remedy operator confusion, about 20% past the estimated completion time (calc
 </li>
 <li>
 <p><strong>Negative:</strong> Placing a genuinely mode-leaning wrapper (camera capture is receiver-only, ingestion is sender-only) in <code>core/</code> is a deliberate simplification; the line between "shared building block" and "mode orchestration" needs judgement as those modules grow.</p>
+</li>
+</ul>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_adr_7_feedback_design_and_documentation_epics_epic_11_epic_12_epic_13"><a class="anchor" href="#_adr_7_feedback_design_and_documentation_epics_epic_11_epic_12_epic_13"></a>9.7. ADR 7: Feedback, Design, and Documentation Epics (EPIC-11, EPIC-12, EPIC-13)</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Status:</strong> Accepted (planning). Records the architectural direction for three post-core epics filed after the transfer pipeline was complete; each concrete change is implemented and closed out by its own user story.</p>
+</li>
+<li>
+<p><strong>Context:</strong> With the send/receive/integrity/calibration pipeline working, three gaps remained: the app gave little visible feedback and failed silently when a frame could not be encoded or decoded; it had no cohesive visual design or theming; and it lacked a documented way to build, run, and navigate the project. These were grouped into EPIC-11 (Transfer Feedback, UX &amp; Observability), EPIC-12 (Visual Design &amp; Theming), and EPIC-13 (Developer &amp; User Documentation).</p>
+</li>
+<li>
+<p><strong>Decision:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Observability.</strong> Add a mode-agnostic, opt-in logging building block under <code>core/log/</code>, off by default and enabled via a documented flag. It logs metadata only (sizes, indices, error names) at the boundaries that previously swallowed failures — frame encode/decode, per-frame checksum, protocol mismatch, camera, and verification — and never logs payload contents, preserving the no-telemetry and no-persistence constraints (ADR 3).</p>
+</li>
+<li>
+<p><strong>Sender feedback.</strong> Surface a live payload summary before the preflight review and a mostly visual broadcast-progress gauge built on the systematic-pass then repair-lap structure of the seed-derived fountain stream (ADR 2, US-058), explicitly labelled sender-side so it is never read as receiver completion. Offered and decoded byte rates are shown as distinct, honestly-labelled figures.</p>
+</li>
+<li>
+<p><strong>Camera lifecycle.</strong> Extend the existing request-on-activate / release-on-exit camera lifecycle (SI-4) to also release the camera after a successful receive, shifting focus to the delivery controls and turning off the camera indicator; New Transfer re-acquires without a new prompt.</p>
+</li>
+<li>
+<p><strong>State hygiene.</strong> Make New Transfer clear on-screen content on both screens, and reset a stale review when the payload changes after a stop, closing gaps in the volatile-state model (ADR 3, US-009).</p>
+</li>
+<li>
+<p><strong>Design.</strong> Introduce a token-based CSS foundation with mandatory light and dark themes, styling the distinct Sender, Receiver, and Calibration screens. The look is not fixed up front: a design brief documents the logical architecture and rendered DOM so a later design pass (human or LLM) can infer consistent styling. Colour is never the sole carrier of meaning, and motion honours <code>prefers-reduced-motion</code>.</p>
+</li>
+<li>
+<p><strong>Documentation.</strong> Two documentation trees remain separate — arc42 (<code>src/docs/arc42/</code>) and the specs (<code>src/docs/specs/</code>) — since their independent builds mean cross-document <code>xref</code> does not hyperlink. A single documentation overview links every artifact instead, and the build prerequisites are documented with the docToolchain/Java dependency called out as optional (needed only to regenerate arc42 HTML).</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>Consequences:</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Positive:</strong> Silent failures become diagnosable without adding runtime cost or telemetry in normal use.</p>
+</li>
+<li>
+<p><strong>Positive:</strong> Feedback is mostly visual, aiding non-technical users, while detail stays available on request.</p>
+</li>
+<li>
+<p><strong>Positive:</strong> Separating a design brief from the styling work lets the visual design be handed to a dedicated pass without pre-committing the look, and keeps the styling epic honestly stubbed.</p>
+</li>
+<li>
+<p><strong>Negative:</strong> The feedback and camera-lifecycle changes touch already-shipped Sender and Receiver screens, so their tests and any styling must track the added elements.</p>
+</li>
+<li>
+<p><strong>Negative:</strong> Recording planned direction in an ADR risks drift until the owning stories land; the ADR is intentionally a point-in-time decision record, and each story updates the building-block, runtime, and quality chapters as it is implemented.</p>
 </li>
 </ul>
 </div>

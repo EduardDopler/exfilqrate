@@ -137,6 +137,25 @@ Before transmission starts, the sender must show:
   selected content.
 * A note that rapid flashing may occur during transmission.
 
+=== Sender Payload Feedback
+
+As soon as the sender enters text or selects a file, and before the preflight
+review, the app should show a live payload summary so the sender can confirm the
+content and gauge the transfer size:
+
+* Character count for text, or file name for files.
+* Byte size, and MIME type when available.
+* An estimated number of source symbols, derived from the payload size and the
+  active density and ECC level.
+* An approximate transfer duration, clearly marked as approximate because total
+  symbols to completion depend on receiver-side fountain overhead.
+
+The SHA-256 shown in this live summary must be computed lazily (debounced), not
+recomputed on every keystroke.
+
+The summary must update as the input changes and must be removed, rather than
+showing stale figures, when the input is cleared.
+
 === Sender Settings
 
 The default sender settings UI must show presets first.
@@ -169,7 +188,7 @@ Advanced settings:
 * Coding overhead or redundancy target.
 * Source-symbol or chunk size, shown as a derived, read-only value computed
   from the density and ECC level — it is not an independently settable
-  control (see ADR 9's post-implementation finding).
+  control (see ADR 5's post-implementation finding).
 
 If the user changes settings away from a preset, the app must treat the result as
 Custom rather than leaving the original preset selected.
@@ -194,6 +213,15 @@ Custom rather than leaving the original preset selected.
   completion.
 * Aborting and restarting a transfer must issue a new transfer ID.
 
+While broadcasting, the sender should show a mostly visual progress indicator
+built on the stream's structure: a gauge that fills across the systematic pass
+(each source symbol shown once), then shows a continuing, looping repair state
+with an unobtrusive lap indicator. This indicator must be presented as
+sender-side broadcast progress, not as a measure of the receiver's completion,
+and numeric detail should be offered only on request. The sender may also show
+an offered byte rate, labelled as the rate offered rather than the rate the
+receiver can decode.
+
 === Receiver Camera Access
 
 * Receiver mode requires camera access.
@@ -202,6 +230,12 @@ Custom rather than leaving the original preset selected.
 * The app must show clear recovery instructions when camera access is unavailable.
 * No v1 fallback is provided for uploaded video, recorded video, still images, or
   image sequences.
+* The camera must be requested when Receiver mode becomes active and released
+  when it is no longer needed, including when the user switches away from
+  Receiver mode and after a transfer succeeds. Releasing the camera after a
+  successful receive turns off the camera indicator and lets the received-data
+  actions become the focus. A New Transfer re-requests the camera without a new
+  permission prompt.
 
 === Receiver Transfer Detection
 
@@ -241,6 +275,8 @@ may be shown briefly when they change, but should not remain prominent.
 * If calibration data is available, estimates should use it.
 * If the estimated transfer time is above 1 minute, the app must warn the user
   before or during transfer as appropriate.
+* The receiver should show a live decoded byte rate (goodput), reflecting
+  successfully decoded symbols per second, alongside the estimate.
 
 Aspirational performance targets:
 
@@ -312,6 +348,12 @@ Other file delivery:
 * The app must not retain transfer history by default.
 * Reloading the site or PWA must reset active sender and receiver transfer state.
 * A New Transfer action must clear the current payload and transfer state.
+* A New Transfer action must also clear on-screen content on both the Sender and
+  Receiver screens, including the payload input, preflight review, broadcast
+  view, progress, and delivery result, so no information from the previous
+  transfer remains or reappears when a mode is re-entered.
+* If the sender stops a transfer and then changes the payload, any stale review
+  and lingering broadcast must reset so the screen matches the current payload.
 * Payload data must not be persisted unless the user explicitly copies, saves, or
   downloads it through browser-provided actions.
 
@@ -587,3 +629,67 @@ The manual checklist must verify:
 
 Safari or iOS Safari results may be recorded as best-effort observations, but are
 not required pass/fail gates for v1.
+
+== Design and User Experience Requirements
+
+=== Visual Design and Theming
+
+* The app must present a cohesive visual language and feel like a finished,
+  pleasant web app.
+* The UX should be smooth and easy, favouring visuals over technical text.
+* Additional detail should be offered on request, for example via tooltips and
+  ephemeral (toast) notifications, rather than always-on technical text.
+* Light and dark modes are mandatory; the app should follow the system
+  preference and allow the user to choose.
+* Success must be stated clearly and feel fun.
+* Sender, Receiver, and Calibration are distinct screens with distinct
+  priorities:
+** Sender focuses first on input selection, then optional settings, then Start;
+   during transmission the QR codes are the main optical element — large and
+   easy to scan — while supporting information stays visible.
+** Receiver keeps the camera preview small; transfer progress is dominant while
+   receiving, and the received file or text and its interaction controls become
+   dominant once the transfer succeeds.
+** Calibration has its own distinct, intuitive styling; a minimal version is
+   acceptable first, with polish later.
+* Design decisions are guided by a design brief that documents the app's logical
+  architecture and rendered HTML so a later design pass can infer consistent
+  styling.
+
+=== Accessibility
+
+* Colour must never be the sole carrier of meaning; pair it with glyphs, text,
+  or shape (as the progress grid already does).
+* Contrast must be adequate in both light and dark themes.
+* Controls must be keyboard operable with visible focus.
+* Motion must honour `prefers-reduced-motion`, including any success
+  celebration, while still conveying the same meaning. The flashing-safety note
+  in the Security, Privacy, and Safety Requirements applies to all animated
+  content.
+
+== Observability and Debugging
+
+* The app must provide opt-in debug logging to the browser console, off by
+  default, enabled via a documented mechanism such as a URL parameter or a
+  stored flag.
+* When enabled, logging must cover the boundaries that otherwise fail silently:
+  frame encode and decode failures, per-frame checksum failures, protocol
+  version mismatches, camera errors, and verification pass or fail.
+* Logging must record metadata only — sizes, indices, and error names — and must
+  never record payload bytes or text.
+* No telemetry or analytics leave the device; debug logging is local to the
+  browser console.
+
+== Deployment and Operation
+
+* The prerequisites to build, run, and test the app must be documented: the
+  required Node version, pnpm, and the browser install step for end-to-end
+  tests.
+* The declared Node engine range must match the real minimum the toolchain
+  requires.
+* The documentation toolchain (docToolchain and its Java dependency) is
+  optional and required only to regenerate the arc42 HTML; it is never needed to
+  build, run, or test the app.
+* A single documentation overview must link every artifact — the arc42 document
+  and every spec — because arc42 and the specs are separate builds whose
+  cross-references do not render as hyperlinks.
