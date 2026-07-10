@@ -170,7 +170,7 @@ applies, and the failure behavior when the invariant is violated.
 * *Applies at*: Sender settings (manual/advanced); broadcast frame sizing.
 * *On violation*: A density/ECC combination too small for a header is rejected
   with `ERR_DENSITY_TOO_LOW`, leaving the prior setting in place.
-* *Sources*: UC-01, UC-02; ADR 9 (preset capacities); US-023, US-024, US-031,
+* *Sources*: UC-01, UC-02; ADR 5 (preset capacities); US-023, US-024, US-031,
   US-057, US-058.
 
 === Progress and Estimates
@@ -311,5 +311,5 @@ applies, and the failure behavior when the invariant is violated.
 | VR-22 | UC-04, UC-05, UC-08
 | VR-23 | UC-10, UC-11
 | VR-24 | UC-01, UC-10, UC-11
-| VR-25 | UC-01, UC-02; ADR 9
+| VR-25 | UC-01, UC-02; ADR 5
 |===

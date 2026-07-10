@@ -21,7 +21,7 @@ byte-mode payload), never the raw bytes. Arbitrary binary frame bytes almost
 never survive that, so the receiver Base64-encodes frame bytes at the optical
 transport layer (`core/codec/qr`'s `renderQrFrame`/`decodeQrFrame`), costing a
 flat 4:3 (~33%) capacity expansion — every preset now ships ~25% less per
-frame than its raw QR capacity (see the revised `US-003` / ADR 9 preset
+frame than its raw QR capacity (see the revised `US-003` / ADR 5 preset
 table).
 
 This is a genuine tradeoff, not a clear win either way:
@@ -56,19 +56,19 @@ Feature: Base64 transport cost measurement
     Given both paths have been measured across representative devices
     When the results are compared
     Then a decision is recorded (keep Base64, or adopt raw-byte decoding) with
-      the measured evidence, updating ADR 9 and the preset table if changed
+      the measured evidence, updating ADR 5 and the preset table if changed
 ```
 
 - Measurement covers at least one Chromium-with-`BarcodeDetector` device and
   one without (Safari best effort), since the tradeoff inverts when the native
   fast path is unavailable.
-- Outcome updates ADR 9's decoder decision and, if the transport encoding
-  changes, the `US-003` / ADR 9 preset chunk-size column.
+- Outcome updates ADR 5's decoder decision and, if the transport encoding
+  changes, the `US-003` / ADR 5 preset chunk-size column.
 
 ## References
 
 - PRD: _Required Technical Discovery_, _Compatibility Requirements_.
 - arc42: `09_architecture_decisions.adoc` (ADR 5 — `US-031` post-implementation
-  finding; ADR 9 preset capacities).
+  finding; preset capacities).
 - System Use Cases: SI-1 (optical transport note), SI-2 (calibration).
 - Related: US-002 (QR library selection), US-031 (receiver decode path).

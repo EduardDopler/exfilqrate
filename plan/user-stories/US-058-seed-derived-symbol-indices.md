@@ -235,10 +235,10 @@ correctness depends on it.
   longer need a "degree-1" caveat — overhead is now genuinely constant. Re-check
   that `deriveChunkSize` still reproduces the shipped preset chunk sizes. The
   overhead **shrinks** by the 3 bytes the old `ix: [0]` encoding used (1 count +
-  1 uint16), so chunk sizes each grow by 3 bytes; update the constants in ADR 9
+  1 uint16), so chunk sizes each grow by 3 bytes; update the constants in ADR 5
   / US-003 to match. **Confirmed outcome:** the envelope dropped from 16 to 13
   bytes and the four chunk sizes rose to Reliable 152, Balanced 521, Fast 1286,
-  Maximum 2201 (each +3). ADR 9 and US-003 tables updated accordingly.
+  Maximum 2201 (each +3). ADR 5 and US-003 tables updated accordingly.
 
 ### 4. Sender (`sender/broadcast.ts`, `sender/settings.ts`)
 
@@ -306,9 +306,9 @@ plumbing is needed. Import `symbolIndicesForSequence` from `core/codec/erasure`.
 - **VR / validation rules:** if a rule references the `ix` field or degree-
   dependent framing (e.g. VR-25's data-frame clause), reword to the constant
   layout.
-- **ADR 5 / ADR 9 (`09_architecture_decisions.adoc`):** add a post-implementation
+- **ADR 5 (`09_architecture_decisions.adoc`):** add a post-implementation
   finding recording the Soliton degree distribution, the stall it caused, and the
-  seed-derived resolution; update ADR 9's preset table if chunk sizes changed
+  seed-derived resolution; update ADR 5's preset table if chunk sizes changed
   (§3).
 - **`04_solution_strategy.adoc` / `08_concepts.adoc`:** update any description of
   the data-frame contents that mentions an index set.

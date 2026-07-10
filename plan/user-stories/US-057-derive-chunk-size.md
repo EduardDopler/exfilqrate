@@ -125,7 +125,7 @@ never drift apart.
 - **Verify the derived preset values match the shipped numbers** (Reliable 149,
   Balanced 518, Fast 1283, Maximum 2198). They should, by construction
   (optical capacity − 16). If any differs, the derived value is authoritative —
-  update ADR 9 / US-003 to match rather than forcing the old constant.
+  update ADR 5 / US-003 to match rather than forcing the old constant.
 
 **`src/app/sender/broadcast.ts`:**
 
@@ -184,7 +184,7 @@ never drift apart.
   the `chunkSize` row must describe it as **derived** from density/ECC and
   read-only, not an "Advanced" settable attribute; update the VR-25 cross-
   reference note.
-- `src/docs/arc42/chapters/09_architecture_decisions.adoc` (ADR 9 preset
+- `src/docs/arc42/chapters/09_architecture_decisions.adoc` (ADR 5 preset
   table + notes): note that chunk size is now derived from density/ECC (the
   table values are the derived results). Consider a short "Post-implementation
   finding (EPIC-05, US-057)" bullet explaining why the dial was removed.
@@ -208,7 +208,7 @@ never drift apart.
 
 - PRD: _Sender Settings_.
 - arc42: `04_solution_strategy.adoc` (Presets and Manual Control Hierarchy),
-  `09_architecture_decisions.adoc` (ADR 9 preset table).
+  `09_architecture_decisions.adoc` (ADR 5 preset table).
 - Entity model: `supplementary-entity-model.adoc` (`SenderSettings.chunkSize`).
 - Validation rules: `supplementary-validation-rules.adoc` (VR-25).
 - Related: US-022 (presets), US-024 (broadcast / `effectiveSymbolSize`
@@ -218,7 +218,7 @@ never drift apart.
 
 - None blocking. If the implementer finds a derived preset value that differs
   from the shipped constant by more than a byte or two, surface it before
-  overwriting the ADR 9 / US-003 tables, in case it signals an overhead-
+  overwriting the ADR 5 / US-003 tables, in case it signals an overhead-
   measurement change rather than a rounding difference.
 
 ## Implementation notes (2026-07-08)
@@ -240,7 +240,7 @@ change requested directly).
   `getByLabel("Chunk size (bytes)")` still resolves).
 - Verified the **open question** above: derived values reproduce the shipped
   constants exactly (Reliable 149, Balanced 518, Fast 1283, Maximum 2198) — no
-  drift, no ADR 9/US-003 number changes needed.
+  drift, no ADR 5/US-003 number changes needed.
 - Tests updated: `broadcast.test.ts` (fixture no longer sets `chunkSize`;
   expectations use `deriveChunkSize`; the old "mismatched manual
   density/chunk size" describe block — now an unreachable state — was
@@ -253,7 +253,7 @@ change requested directly).
   assertion). `e2e/sender-manual-settings.spec.ts` needed no change (the
   `<output>` stays labelable and visible the same way the old `<input>` was).
 - Docs updated: PRD (_Sender Settings_), `supplementary-entity-model.adoc`
-  (`SenderSettings.chunkSize` marked derived), ADR 9 (new "Post-implementation
+  (`SenderSettings.chunkSize` marked derived), ADR 5 (new "Post-implementation
   finding (EPIC-05, US-057)" bullet + reworded preset-parameters intro),
   `04_solution_strategy.adoc` (Manual Advanced wording), VR-25 (reworded: only
   the header-size rejection remains an active check; the data-frame clamp is
