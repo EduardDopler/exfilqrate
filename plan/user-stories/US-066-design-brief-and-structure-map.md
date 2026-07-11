@@ -1,6 +1,6 @@
 # US-066: Author the design brief and app structure map
 
-**Status:** todo
+**Status:** in-review
 
 **Labels:** `user-story`, `epic: design`, `priority: should`, `type: docs`, `area: ui`
 **Epic:** EPIC-12
@@ -78,3 +78,47 @@ Feature: Design brief
 - PRD: _Visual Design and Theming_.
 - arc42: `05_building_block_view.adoc` (UI Rendering Core), `08_concepts.adoc`.
 - Skill: `modern-web-guidance`.
+
+## Analysis (2026-07-11)
+
+**Approach**: this is a pure `type: docs` ticket (no TDD, no code) — the
+deliverable is `src/docs/specs/design-brief.adoc`, a new spec document. Read
+every screen's rendering module end to end (`main.ts`, `ui/index.ts`,
+`ui/diagnostics-panel.ts`, `sender/ui/*.ts`, `receiver/ui/*.ts`) plus the
+controller layer each one wires to (`core/state`, `sender/settings.ts`,
+`sender/summary.ts`, `sender/review.ts`, `receiver/collection.ts`,
+`receiver/compatibility.ts`, `receiver/verification.ts`,
+`receiver/aiming.ts`) to build an accurate DOM tree and controller table,
+rather than relying on memory/prior tickets' descriptions (several had drifted
+slightly, e.g. exact hidden/visible gating and which elements carry
+`role="status"`).
+
+**Affected files**: new `src/docs/specs/design-brief.adoc`; added a link to it
+from `src/docs/index.adoc`'s existing "Supplementary documents" list (the
+index US-074 built specifically to collect every spec doc in one place — a new
+spec doc should always be added there).
+
+**TDD school**: not applicable — no code, no tests, per AGENTS.md's
+implementation loop ("no production code required" for pure documentation
+deliverables, the same treatment EPIC-13's US-073/US-074 received).
+
+**Edge cases from the Gherkin**:
+- "Covers logical and HTML structure" → satisfied by the per-screen DOM-tree
+  section (exact element order, classes, roles) plus the controller table.
+- "Captures UX intent without final visual decisions" → the brief's "UX
+  Intent" section quotes the PRD's intent list verbatim and explicitly leaves
+  colors/type/layout to the styling tickets; no hex codes, font names, or
+  spacing values appear anywhere in the brief.
+- "Sufficient for an LLM handoff" → added a "Component Inventory" and "States
+  to Style" section beyond the ticket's minimum ask, since a stylist reading
+  only this brief still needs to know what's reusable and what states each
+  screen can be in — without them the brief would describe structure but not
+  behavior-driven appearance requirements.
+
+**Open questions / flagged gaps** (recorded in the brief itself, not treated
+as blockers for this ticket): no toast/ephemeral-notification component exists
+anywhere in the current DOM yet, and only a native `title` attribute stands in
+for a tooltip — both are UX-intent requirements with no current
+implementation, so US-067+ will need to design these as new components, not
+restyle existing ones. Flagged explicitly rather than silently assumed.
+
