@@ -51,16 +51,19 @@ export function renderLiveSummary(
       fields,
       "Estimated source symbols",
       String(summary.estimatedSourceSymbols),
+      "How many QR frames carry unique data before any repeat/repair frames, at the current settings.",
     );
     addField(
       fields,
       "Estimated duration",
       `~${Math.ceil(summary.estimatedDurationSeconds)} s`,
+      "A theoretical estimate based on the current settings, not a measured receiver speed.",
     );
     addField(
       fields,
       "SHA-256",
       hashStatus.state === "ready" ? hashStatus.hash : "Computing…",
+      "A cryptographic fingerprint the receiver checks the reconstructed payload against.",
     );
   };
 
@@ -68,9 +71,22 @@ export function renderLiveSummary(
   liveSummary.subscribe(render);
 }
 
-function addField(list: HTMLDListElement, term: string, value: string): void {
+/**
+ * Appends a term/value pair. An optional `description` is offered only as a
+ * `title` tooltip on the term — detail on request, not always-on technical
+ * text (US-069) — without removing the value itself from view. @see US-069
+ */
+function addField(
+  list: HTMLDListElement,
+  term: string,
+  value: string,
+  description?: string,
+): void {
   const dt = document.createElement("dt");
   dt.textContent = term;
+  if (description) {
+    dt.title = description;
+  }
   const dd = document.createElement("dd");
   dd.textContent = value;
   list.append(dt, dd);

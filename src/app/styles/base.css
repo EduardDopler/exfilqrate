@@ -11,6 +11,18 @@
   box-sizing: border-box;
 }
 
+/* Every panel in this app toggles visibility via the native `hidden`
+   attribute (see the design brief), never a class — but a later, more
+   specific `display` rule (e.g. `.broadcast-progress { display: flex }`)
+   would otherwise silently override the attribute's own `display: none`,
+   making a "hidden" element still render. This one global, deliberately
+   `!important` rule (matching the browser's own UA stylesheet intent for
+   `[hidden]`) guarantees `hidden` always wins regardless of what any
+   component-specific stylesheet declares. */
+[hidden] {
+  display: none !important;
+}
+
 html {
   accent-color: var(--color-accent);
   scrollbar-color: var(--color-scrollbar-thumb) transparent;

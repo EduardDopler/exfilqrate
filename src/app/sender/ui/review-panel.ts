@@ -48,9 +48,20 @@ export function renderPayloadReview(
       fields,
       "SHA-256",
       state.hashStatus.state === "ready" ? state.hashStatus.hash : "Computing…",
+      "A cryptographic fingerprint the receiver checks the reconstructed payload against, to confirm nothing changed in transit.",
     );
-    addField(fields, "Transfer ID", String(state.transferId));
-    addField(fields, "Protocol version", String(state.protocolVersion));
+    addField(
+      fields,
+      "Transfer ID",
+      String(state.transferId),
+      "Distinguishes this transfer from any other running at the same time.",
+    );
+    addField(
+      fields,
+      "Protocol version",
+      String(state.protocolVersion),
+      "Must match on both devices for a transfer to be readable.",
+    );
   };
 
   render();
@@ -88,9 +99,23 @@ function renderThumbnail(
   return thumbnail;
 }
 
-function addField(list: HTMLDListElement, term: string, value: string): void {
+/**
+ * Appends a term/value pair. An optional `description` is offered only as a
+ * `title` tooltip on the term — detail on request, not always-on technical
+ * text (US-069) — without ever removing the value itself from view, which
+ * stays exactly as visible as before this ticket. @see US-069
+ */
+function addField(
+  list: HTMLDListElement,
+  term: string,
+  value: string,
+  description?: string,
+): void {
   const dt = document.createElement("dt");
   dt.textContent = term;
+  if (description) {
+    dt.title = description;
+  }
   const dd = document.createElement("dd");
   dd.textContent = value;
   list.append(dt, dd);
