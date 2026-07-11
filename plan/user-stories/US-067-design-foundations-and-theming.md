@@ -119,3 +119,52 @@ framing ("a foundation, not a final look") — later styling tickets may
 refine them without needing another design-foundations pass, since the token
 names and theming mechanism are what this ticket actually locks in.
 
+## Follow-up fix (2026-07-11): colors missing in the production build only
+
+**User-reported issue**: colors work in `pnpm dev` but disappear entirely
+after a real `pnpm build && pnpm preview`, with `--lightningcss-light`/
+`--lightningcss-dark` custom properties visibly undefined when inspecting the
+built CSS.
+
+**Root cause**: Vite 8 (this project's version, rolldown-based) defaults
+`build.cssMinify` to `"lightningcss"`. Lightning CSS downlevels `light-dark()`
+into `var(--lightningcss-light, LIGHT)`/`var(--lightningcss-dark, DARK)` for
+older-browser compatibility — but it only emits the matching rules that
+actually *define* those two custom properties (via `@media
+(prefers-color-scheme)`) when it can anchor them to an author-level
+`color-scheme` declaration somewhere in the CSS. This project deliberately has
+none (removed earlier in this same ticket specifically because an author
+`color-scheme` would outrank the runtime `<meta name="color-scheme">`
+override — see the CSS-cascade gotcha above). Without that anchor, Lightning
+CSS still rewrites every `light-dark()` call but never defines the variables
+it just referenced, so every themed color silently resolves to nothing in
+the production build — while the dev server (which never runs this minifier)
+looks completely correct. This is a real, easy-to-reintroduce interaction
+between two otherwise-correct decisions (US-067's meta-tag-only
+`color-scheme` fix, and Vite's own default minifier), not a bug in either one
+alone.
+
+**Fix attempted first, rejected**: `cssMinify: "esbuild"` — not viable in
+this Vite version at all; it is rolldown-based and does not bundle `esbuild`
+as a dependency, so the build fails outright with "Cannot find package
+'esbuild'".
+
+**Fix shipped**: `vite.config.ts`'s `build.cssMinify: false` — disables CSS
+minification entirely, so `light-dark()` (and everything else) reaches the
+browser exactly as authored, identical to the dev server. Chosen over
+attempting to hand-configure Lightning CSS's `targets` bitflags to suppress
+just this one downlevel (fragile, version-coupled, and this project's whole
+CSS bundle is only ~26 KB unminified / ~7 KB gzipped — the size cost is
+negligible for a locally-served PWA). Verified with a real `rm -rf dist &&
+pnpm build && pnpm preview`: built CSS has zero `lightningcss` references and
+14 literal `light-dark()` calls; screenshotted both light and dark themes
+rendering correctly in the actual preview server, not just dev.
+
+**General lesson**: any CSS feature relying on Vite's/Lightning CSS's default
+build-time transforms must be verified against a real `pnpm build && pnpm
+preview`, not just the dev server — the two pipelines diverge in ways that
+are invisible in `pnpm dev` (which serves close-to-source CSS) but very
+visible once minification/downleveling actually runs. Re-check this whenever
+upgrading Vite or touching `vite.config.ts`'s `build`/`css` options.
+
+
