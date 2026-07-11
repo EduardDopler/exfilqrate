@@ -2,6 +2,7 @@ import { getAppName } from "./core/app-info";
 import { createLogger } from "./core/log";
 import { createUpdateCoordinator, registerServiceWorker } from "./core/pwa";
 import { createAppState } from "./core/state";
+import { createThemeController } from "./core/theme";
 import { renderReceiverScreen } from "./receiver";
 import { renderSenderScreen } from "./sender";
 import {
@@ -10,6 +11,9 @@ import {
   renderNewTransferAction,
   renderUpdateAction,
 } from "./ui";
+import { renderThemeToggle } from "./ui/theme-toggle";
+import "./styles/tokens.css";
+import "./styles/base.css";
 
 // Announce the opt-in itself: a no-op unless debug logging is enabled (see
 // `core/log`), so a developer who turned it on sees confirmation immediately
@@ -33,6 +37,11 @@ if (root) {
   const modeSelector = document.createElement("div");
   root.append(modeSelector);
   renderModeSelector(modeSelector, appState);
+
+  const themeController = createThemeController();
+  const themeToggle = document.createElement("div");
+  root.append(themeToggle);
+  renderThemeToggle(themeToggle, themeController);
 
   const newTransferAction = document.createElement("div");
   root.append(newTransferAction);

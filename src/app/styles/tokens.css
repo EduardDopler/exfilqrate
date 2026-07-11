@@ -1,0 +1,110 @@
+/*
+ * Design tokens (US-067): the shared vocabulary every screen's styling
+ * draws from, so no screen invents its own ad hoc colors, spacing, radius,
+ * or type scale. Two tiers, proportionate to this app's size (three
+ * screens, no component library to serve):
+ *   1. Literal tokens  — raw values (a gray/blue/green/amber/red scale,
+ *      font stacks, a spacing/radius/duration scale).
+ *   2. Semantic tokens  — aliases resolved per color scheme via
+ *      `light-dark()`, used everywhere else instead of a literal token.
+ * Concrete values here are a reasonable starting point, not a locked-in
+ * final look (PRD: EPIC-12 is deliberately stubbed) — later styling
+ * tickets (US-068 onward) may refine them, but every one of them must
+ * consume a token rather than hard-coding a new value.
+ * @see US-067, US-072 (the reduced-motion override at the bottom)
+ */
+
+:root {
+  /* The actual `color-scheme` property is intentionally NOT set here.
+     `index.html`'s `<meta name="color-scheme">` already provides it
+     (equivalent to a user-agent-level style, the lowest cascade origin),
+     and `core/theme` updates that meta tag's `content` live to pin an
+     override. An explicit author-level `color-scheme` declaration here
+     would outrank the meta tag in the cascade and permanently block any
+     runtime override from ever taking visible effect — do not add one.
+     @see US-067 */
+
+  /* Tier 1: literal tokens ------------------------------------------- */
+  --color-white: #ffffff;
+  --color-gray-05: #f7f8fa;
+  --color-gray-10: #eceef2;
+  --color-gray-20: #d7dbe3;
+  --color-gray-40: #a7aebb;
+  --color-gray-60: #6f7787;
+  --color-gray-80: #3a4150;
+  --color-gray-90: #232833;
+  --color-gray-95: #14171e;
+  --color-blue-40: #4f8cff;
+  --color-blue-60: #2f6fe0;
+  --color-green-40: #35c37f;
+  --color-green-60: #1f9c62;
+  --color-amber-30: #8a5a00;
+  --color-amber-40: #f0a93a;
+  --color-red-40: #f0554d;
+  --color-red-60: #d23a32;
+
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --line-height-base: 1.5;
+
+  --size-1: 0.25rem;
+  --size-2: 0.5rem;
+  --size-3: 0.75rem;
+  --size-4: 1rem;
+  --size-5: 1.5rem;
+  --size-6: 2rem;
+  --size-7: 3rem;
+  --size-8: 4rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 1rem;
+  --radius-full: 999px;
+
+  --duration-fast: 120ms;
+  --duration-base: 240ms;
+  --duration-slow: 480ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Tier 2: semantic tokens, resolved per color scheme ---------------- */
+  --color-bg: light-dark(var(--color-white), var(--color-gray-95));
+  --color-surface: light-dark(var(--color-gray-05), var(--color-gray-90));
+  --color-surface-raised: light-dark(var(--color-white), var(--color-gray-80));
+  --color-border: light-dark(var(--color-gray-20), var(--color-gray-80));
+  --color-text: light-dark(var(--color-gray-95), var(--color-gray-05));
+  --color-text-muted: light-dark(var(--color-gray-60), var(--color-gray-40));
+  --color-accent: light-dark(var(--color-blue-60), var(--color-blue-40));
+  --color-accent-contrast: var(--color-white);
+  --color-success: light-dark(var(--color-green-60), var(--color-green-40));
+  --color-warning: light-dark(var(--color-amber-30), var(--color-amber-40));
+  --color-danger: light-dark(var(--color-red-60), var(--color-red-40));
+  --color-focus-ring: var(--color-accent);
+  --color-scrollbar-thumb: light-dark(
+    var(--color-gray-40),
+    var(--color-gray-60)
+  );
+
+  --shadow-elevation-1: 0 1px 2px rgb(0 0 0 / 8%);
+  --shadow-elevation-2: 0 4px 12px rgb(0 0 0 / 12%);
+}
+
+/* Established here so every future transition/animation can read its
+   duration from these tokens and honoring `prefers-reduced-motion`
+   becomes this one override, not a per-component change. US-072 (Motion,
+   celebration, and accessibility) is the ticket that will actually apply
+   these durations to specific animated content (the flashing barcode
+   stream, a success celebration); this only guarantees the mechanism is
+   already in place for it to use. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
