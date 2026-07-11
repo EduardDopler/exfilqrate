@@ -1,6 +1,6 @@
 # US-069: Style the Sender screen
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: design`, `priority: could`, `area: ui`
 **Epic:** EPIC-12

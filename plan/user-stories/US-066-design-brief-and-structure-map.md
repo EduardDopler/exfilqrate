@@ -1,6 +1,6 @@
 # US-066: Author the design brief and app structure map
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: design`, `priority: should`, `type: docs`, `area: ui`
 **Epic:** EPIC-12

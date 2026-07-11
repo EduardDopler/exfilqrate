@@ -1,6 +1,6 @@
 # US-067: Design foundations, tokens, and light/dark theming
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: design`, `priority: should`, `area: ui`
 **Epic:** EPIC-12

@@ -1,6 +1,6 @@
 # US-072: Motion, success celebration, and accessibility
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: design`, `priority: could`, `type: safety`, `area: ui`
 **Epic:** EPIC-12

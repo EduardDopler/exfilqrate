@@ -1,6 +1,6 @@
 # US-070: Style the Receiver screen
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: design`, `priority: could`, `area: ui`
 **Epic:** EPIC-12

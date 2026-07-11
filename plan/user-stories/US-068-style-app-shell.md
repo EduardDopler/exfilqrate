@@ -1,6 +1,6 @@
 # US-068: Style the app shell and mode selection
 
-**Status:** in-review
+**Status:** done
 
 **Labels:** `user-story`, `epic: design`, `priority: could`, `area: ui`
 **Epic:** EPIC-12

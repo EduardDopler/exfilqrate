@@ -1,6 +1,6 @@
 # EPIC-12: Visual Design & Theming
 
-**Status:** in-progress (all children in-review — ready for review)
+**Status:** done
 
 **Labels:** `epic`, `epic: design`, `priority: should`
 
@@ -95,4 +95,14 @@ motion/accessibility tests) all green. Two cross-cutting bugs were found and
 fixed during implementation (both recorded in the relevant tickets' own
 Analysis sections and in repo memory): a `[hidden]`-attribute cascade
 override (US-069) and a dark-mode accent-contrast failure below WCAG AA
-(US-072). Awaiting review; not yet merged into `main`.
+(US-072). A further round of post-implementation fixes addressed a
+production-build-only regression (Lightning CSS's `light-dark()` downlevel
+left its own polyfill variables undefined, silently dropping every themed
+color in `pnpm build`/`pnpm preview` only — fixed via `cssMinify: false` in
+`vite.config.ts`) and six further user-reported polish issues (QR sharpness
+and size, a sticky footer for the theme toggle/diagnostics, unstyled
+Manual/Advanced settings, file-input padding, and SHA-256 overflow) — all
+documented in the relevant tickets and repo memory.
+
+**APPROVED + MARKED `done` 2026-07-11** ("Approved"): all seven children
+(US-066–US-072) and the epic itself set `done`. Ready to merge into `main`.
