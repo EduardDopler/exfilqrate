@@ -31,6 +31,7 @@ export function renderTransferDetection(
   source: HeaderCarryingSource,
 ): void {
   container.replaceChildren();
+  container.classList.add("transfer-detection");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Transfer detection");
 

@@ -19,6 +19,7 @@ export function renderConflictPrompt(
   collection: TransferCollection,
 ): void {
   container.replaceChildren();
+  container.classList.add("conflict-prompt");
   container.setAttribute("role", "alertdialog");
   container.setAttribute("aria-label", "Competing transfer");
   container.hidden = true;

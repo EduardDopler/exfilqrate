@@ -26,6 +26,7 @@ export function renderAimingGuidance(
   collection: TransferCollection,
 ): void {
   container.replaceChildren();
+  container.classList.add("aiming-guidance");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Aiming guidance");
 

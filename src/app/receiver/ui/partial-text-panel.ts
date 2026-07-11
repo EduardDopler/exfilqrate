@@ -20,6 +20,7 @@ export function renderPartialTextPreview(
   collection: TransferCollection,
 ): void {
   container.replaceChildren();
+  container.classList.add("partial-text-preview");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Partial text preview");
 

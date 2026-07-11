@@ -22,6 +22,7 @@ export function renderProtocolCompatibility(
   compatibility: ProtocolCompatibility,
 ): void {
   container.replaceChildren();
+  container.classList.add("protocol-compatibility");
   container.setAttribute("role", "alert");
   container.setAttribute("aria-label", "Protocol compatibility");
   container.hidden = true;

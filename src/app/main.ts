@@ -16,6 +16,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/shell.css";
 import "./styles/sender.css";
+import "./styles/receiver.css";
 
 // Announce the opt-in itself: a no-op unless debug logging is enabled (see
 // `core/log`), so a developer who turned it on sees confirmation immediately

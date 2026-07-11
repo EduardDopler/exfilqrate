@@ -1,0 +1,221 @@
+/*
+ * Receiver screen styling (US-070). Built entirely from `tokens.css`. The
+ * camera preview stays small; while a transfer is in progress, transfer
+ * progress (grid, gauge, ETA, decoded rate) is the dominant element. Once
+ * verified, `.receiver-screen--verified` (toggled by `receiver/ui/screen.ts`)
+ * de-emphasizes the now-secondary in-progress panels and gives verification
+ * and delivery a distinct, unmistakably successful treatment — the
+ * received result and its controls become dominant instead.
+ */
+
+.receiver-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-3);
+  padding-block: var(--size-4);
+}
+
+.receiver-screen[hidden] {
+  display: none;
+}
+
+.receiver-screen__status[data-result="ok"] {
+  color: var(--color-success);
+}
+
+.receiver-screen__status[data-result^="ERR_"] {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* Camera preview: deliberately small, never the focus ------------------ */
+
+.receiver-screen__video {
+  inline-size: min(60vw, 12rem);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  align-self: flex-start;
+}
+
+/* Shared card treatment for every supporting panel ---------------------- */
+
+.transfer-detection,
+.protocol-compatibility,
+.progress-panel,
+.throughput-panel,
+.partial-text-preview,
+.conflict-prompt,
+.verification,
+.delivery,
+.aiming-guidance {
+  padding: var(--size-3) var(--size-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.transfer-detection__fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-1) var(--size-3);
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.transfer-detection__fields dt {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.protocol-compatibility,
+.conflict-prompt {
+  border-color: var(--color-danger);
+}
+
+.protocol-compatibility__message,
+.conflict-prompt__message {
+  color: var(--color-danger);
+  font-weight: 600;
+  margin: 0;
+}
+
+.conflict-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2);
+  align-items: flex-start;
+}
+
+/* Progress: the dominant element while a transfer is in progress -------- */
+
+.progress-panel__percentage {
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  margin: 0;
+}
+
+.progress-panel__warning {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.progress-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-1);
+  padding: var(--size-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.progress-grid__cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--size-4);
+  block-size: var(--size-4);
+  font-size: var(--font-size-sm);
+  line-height: 1;
+  border-radius: var(--radius-sm);
+}
+
+.progress-grid__cell--missing {
+  color: var(--color-text-muted);
+}
+
+.progress-grid__cell--direct {
+  color: var(--color-accent);
+}
+
+.progress-grid__cell--reconstructed {
+  color: var(--color-success);
+}
+
+.throughput-panel {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.partial-text-preview__text {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.aiming-guidance {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* Verification and delivery: the result-first success state ------------- */
+
+.verification__status[data-result="VERIFIED"] {
+  color: var(--color-success);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.verification__status[data-result="VERIFIED"]::before {
+  content: "\2713  ";
+}
+
+.verification__status[data-result="ERR_HASH_MISMATCH"] {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.delivery__text {
+  width: 100%;
+  min-block-size: 8rem;
+  padding: var(--size-3);
+  font-family: var(--font-mono);
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.delivery__image-preview {
+  max-inline-size: 100%;
+  border-radius: var(--radius-md);
+  margin-block-end: var(--size-2);
+}
+
+.delivery button {
+  padding: var(--size-2) var(--size-4);
+  margin-inline-end: var(--size-2);
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Once verified: de-emphasize the now-secondary in-progress panels, and
+   give verification/delivery an unmistakably successful, prominent look. */
+.receiver-screen--verified .transfer-detection,
+.receiver-screen--verified .progress-panel,
+.receiver-screen--verified .progress-grid,
+.receiver-screen--verified .throughput-panel,
+.receiver-screen--verified .aiming-guidance {
+  opacity: 0.6;
+  font-size: var(--font-size-sm);
+}
+
+.receiver-screen--verified .verification,
+.receiver-screen--verified .delivery {
+  border-color: var(--color-success);
+  border-width: 2px;
+  background: var(--color-surface-raised);
+}
+
+@media (max-width: 30rem) {
+  .receiver-screen__video {
+    align-self: center;
+  }
+}
