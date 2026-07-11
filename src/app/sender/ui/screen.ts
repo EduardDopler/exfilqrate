@@ -112,6 +112,11 @@ export function renderSenderScreen(
   function stopTransfer(): void {
     broadcastView.stop();
     startButton.textContent = "Start transfer";
+    // While streaming, the QR element becomes the dominant, easy-to-scan
+    // focus (US-069) — this modifier class lets CSS de-emphasize (not
+    // hide) payload input and settings rather than the reverse, without
+    // this module needing to know any styling details itself.
+    container.classList.remove("sender-screen--streaming");
   }
 
   /** Clears the preflight review region and cancels any pending
@@ -151,6 +156,7 @@ export function renderSenderScreen(
           hash: hashStatus.hash,
         });
         startButton.textContent = "Stop transfer";
+        container.classList.add("sender-screen--streaming");
       });
     } catch (error) {
       if (error instanceof EmptyPayloadError) {

@@ -24,6 +24,7 @@ export function renderVerification(
   verification: TransferVerification,
 ): void {
   container.replaceChildren();
+  container.classList.add("verification");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Payload verification");
 

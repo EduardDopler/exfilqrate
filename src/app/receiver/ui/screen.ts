@@ -100,6 +100,22 @@ export function renderReceiverScreen(
   const verificationContainer = document.createElement("div");
   renderVerification(verificationContainer, verification);
 
+  // On success, the received result becomes the dominant element (US-070):
+  // this modifier class lets CSS de-emphasize the now-secondary
+  // in-progress panels (detection, grid, throughput, aiming) and give the
+  // delivery/verification panels a distinct, celebratory treatment,
+  // without any of those panels needing to know about each other.
+  const syncVerifiedAppearance = (
+    state: ReturnType<typeof verification.getState>,
+  ): void => {
+    container.classList.toggle(
+      "receiver-screen--verified",
+      state.status === "verified",
+    );
+  };
+  syncVerifiedAppearance(verification.getState());
+  verification.subscribe(syncVerifiedAppearance);
+
   const deliveryContainer = document.createElement("div");
   renderDelivery(deliveryContainer, collection, verification);
 

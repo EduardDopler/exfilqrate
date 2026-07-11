@@ -45,6 +45,7 @@ path in advance.
 * link:specs/supplementary-interface-contracts.adoc[Interface contracts]
 * link:specs/supplementary-validation-rules.adoc[Validation rules]
 * link:specs/manual-smoke-checklist.adoc[Manual smoke checklist]
+* link:specs/design-brief.adoc[Design brief and app structure map]
 
 == Project setup
 

@@ -3,10 +3,44 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b0d12" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      content="#fefefe"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0b0d12"
+      media="(prefers-color-scheme: dark)"
+    />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>exfilqrate</title>
+    <!--
+      Flash-of-unstyled-content prevention (US-067): a pinned theme
+      override must apply before first paint, so this runs synchronously,
+      before any module script, rather than waiting for `core/theme` to
+      initialize. Deliberately plain JS, not a module — same reasoning as
+      `public/sw.js` staying outside the tsc program. Reads the exact same
+      storage key `core/theme`'s `COLOR_SCHEME_STORAGE_KEY` uses.
+    -->
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("exfilqrate:color-scheme");
+          if (stored === "light" || stored === "dark") {
+            var meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta) {
+              meta.setAttribute("content", stored);
+            }
+          }
+        } catch (error) {
+          // Storage unavailable (private browsing, disabled) — fall back
+          // to the system color scheme; nothing else to do here.
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

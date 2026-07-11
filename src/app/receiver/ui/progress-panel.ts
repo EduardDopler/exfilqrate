@@ -19,6 +19,7 @@ export function renderProgress(
   estimator: ProgressEstimator,
 ): void {
   container.replaceChildren();
+  container.classList.add("progress-panel");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Transfer progress");
 

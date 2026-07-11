@@ -129,6 +129,13 @@ export function renderCalibrationPanel(
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Calibration");
 
+  // A visible heading, not just the `aria-label` above, so Calibration
+  // reads as a visually distinct activity at a glance (US-071), not only
+  // to assistive technology.
+  const heading = document.createElement("h2");
+  heading.className = "calibration-panel__heading";
+  heading.textContent = "Calibration";
+
   const status = document.createElement("p");
   status.className = "calibration-panel__status";
 
@@ -181,6 +188,7 @@ export function renderCalibrationPanel(
   alternativesDetails.append(alternativesSummary, alternativesList);
 
   container.append(
+    heading,
     storedResult,
     status,
     video,

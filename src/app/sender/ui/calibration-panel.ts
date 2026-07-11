@@ -42,6 +42,13 @@ export function createCalibrationPanel(): CalibrationPanel {
   element.className = "calibration-panel";
   element.setAttribute("aria-label", "Calibration");
 
+  // A visible heading, not just the `aria-label` above, so Calibration
+  // reads as a visually distinct activity at a glance (US-071), not only
+  // to assistive technology.
+  const heading = document.createElement("h2");
+  heading.className = "calibration-panel__heading";
+  heading.textContent = "Calibration";
+
   const jabNote = document.createElement("p");
   jabNote.className = "calibration-panel__jab-note";
   jabNote.textContent = JAB_UNAVAILABLE_NOTE;
@@ -72,7 +79,7 @@ export function createCalibrationPanel(): CalibrationPanel {
   image.alt = "Calibration barcode";
   image.hidden = true;
 
-  element.append(jabNote, button, status, image);
+  element.append(heading, jabNote, button, status, image);
 
   let running = false;
   let timerId: ReturnType<typeof setInterval> | undefined;

@@ -1,0 +1,386 @@
+/*
+ * Sender screen styling (US-069). Built entirely from `tokens.css`. Visual
+ * hierarchy: payload input is the primary focus before a transfer starts,
+ * settings are secondary (Manual/Advanced stay collapsed by default,
+ * unchanged from US-023's own behavior), and Start is a clearly prominent
+ * call to action. Once streaming, `.sender-screen--streaming` (toggled by
+ * `sender/ui/screen.ts`) de-emphasizes payload input and settings so the
+ * QR element reads as the dominant, easy-to-scan focus, while supporting
+ * figures (summary, broadcast progress, offered rate) stay visible around
+ * it rather than disappearing.
+ */
+
+.sender-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4);
+  padding-block: var(--size-4);
+}
+
+.sender-screen[hidden] {
+  display: none;
+}
+
+/* Payload input: the primary focus before a transfer starts ------------ */
+
+.payload-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-3);
+  padding: var(--size-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.payload-input__toggle {
+  display: inline-flex;
+  gap: var(--size-1);
+  padding: var(--size-1);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-md);
+  align-self: flex-start;
+}
+
+.payload-input__toggle button {
+  padding: var(--size-2) var(--size-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.payload-input__toggle button[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.payload-input__text {
+  width: 100%;
+  min-block-size: 8rem;
+  padding: var(--size-3);
+  font: inherit;
+  font-family: var(--font-mono);
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+
+.payload-input__file {
+  font: inherit;
+}
+
+.payload-input__file-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-2);
+}
+
+.payload-input__file::file-selector-button {
+  padding: var(--size-2) var(--size-4);
+  margin-inline-end: var(--size-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* Payload summary and settings: secondary, visually quieter -------------- */
+
+.sender-screen__summary,
+.settings-panel {
+  padding: var(--size-3) var(--size-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.sender-screen__summary dl,
+.payload-review__fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-1) var(--size-3);
+  margin: 0;
+}
+
+.sender-screen__summary dt,
+.payload-review__fields dt {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.sender-screen__summary dd,
+.payload-review__fields dd {
+  /* A SHA-256 hash (or any other long, unbroken technical value) would
+     otherwise force this grid column wider than its 1fr share, overflowing
+     the card — `min-width: 0` lets the grid item actually shrink below its
+     content's intrinsic width, and `overflow-wrap` lets long values break
+     inside it once it does. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-panel__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2);
+  margin-block-end: var(--size-2);
+}
+
+.settings-panel__presets button {
+  padding: var(--size-2) var(--size-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.settings-panel__presets button[aria-pressed="true"] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.settings-panel__demanding-badge {
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+}
+
+.settings-panel__toggle {
+  margin-block-start: var(--size-2);
+  padding: var(--size-2) var(--size-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.settings-panel__toggle[aria-expanded="true"] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.settings-panel__manual {
+  margin-block-start: var(--size-3);
+  padding-block-start: var(--size-3);
+  border-block-start: 1px dashed var(--color-border);
+}
+
+/* Manual basic settings and Advanced settings: every fieldset gets the
+   same card-like treatment and its inputs/select/output share one
+   consistent, token-driven look, instead of bare browser-default form
+   controls. */
+.settings-panel__manual-basic,
+.settings-panel__advanced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-3);
+  padding: var(--size-3) var(--size-4);
+  margin: 0;
+  margin-block-end: var(--size-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.settings-panel__manual-basic legend,
+.settings-panel__advanced legend {
+  padding-inline: var(--size-2);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.settings-panel__manual-basic label,
+.settings-panel__advanced label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.settings-panel__manual-basic input,
+.settings-panel__advanced input,
+.settings-panel__advanced select,
+.settings-panel__advanced output {
+  box-sizing: border-box;
+  /* A plain `<input type="number">` otherwise renders at the browser's own
+     small intrinsic width (its value/spinner can visually clip within a
+     narrow fieldset) — give every control here the same predictable,
+     comfortable width instead of leaving it up to the browser. */
+  inline-size: 100%;
+  max-inline-size: 16rem;
+  padding: var(--size-2) var(--size-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.settings-panel__advanced output {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.settings-panel__format {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2);
+}
+
+.settings-panel__format button {
+  padding: var(--size-2) var(--size-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.settings-panel__format button[aria-pressed="true"] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.settings-panel__format button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.settings-panel__jab-description {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.settings-panel__format-status,
+.settings-panel__density-status {
+  color: var(--color-danger);
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+/* Start control: the clear, prominent call to action -------------------- */
+
+.sender-screen__start {
+  align-self: flex-start;
+  padding: var(--size-3) var(--size-6);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
+.sender-screen__start:hover {
+  transform: translateY(-1px);
+}
+
+.sender-screen__status[data-result="ok"] {
+  color: var(--color-success);
+}
+
+.sender-screen__status[data-result^="ERR_"] {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.sender-screen__review {
+  padding: var(--size-3) var(--size-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.payload-review__thumbnail {
+  max-inline-size: 6rem;
+  max-block-size: 6rem;
+  border-radius: var(--radius-sm);
+  margin-block-end: var(--size-2);
+}
+
+.payload-review__flashing-note {
+  color: var(--color-warning);
+  font-size: var(--font-size-sm);
+}
+
+/* Broadcast: the QR code is the large, dominant, easy-to-scan focus ----- */
+
+.broadcast-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-3);
+}
+
+.broadcast-view__frame {
+  inline-size: min(95vw, 34rem);
+  aspect-ratio: 1;
+  padding: var(--size-3);
+  background: var(--color-white);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevation-2);
+  /* The image is rendered at a fixed, high resolution (`core/codec/qr`)
+     specifically so it is only ever scaled down, never up — `pixelated`
+     keeps every module's edges crisp at whatever size that scales to,
+     instead of the browser's default smoothing blurring them. */
+  image-rendering: pixelated;
+}
+
+.broadcast-progress {
+  inline-size: min(95vw, 34rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-1);
+}
+
+.broadcast-progress progress {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+
+.broadcast-progress__repair {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.broadcast-view__throughput,
+.broadcast-view__hint {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* Once streaming, de-emphasize (never hide) the earlier, now-secondary
+   steps so the QR element above reads as the dominant focus. */
+.sender-screen--streaming .payload-input,
+.sender-screen--streaming .sender-screen__summary,
+.sender-screen--streaming .settings-panel {
+  opacity: 0.6;
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 30rem) {
+  .sender-screen__start {
+    align-self: stretch;
+    text-align: center;
+  }
+}

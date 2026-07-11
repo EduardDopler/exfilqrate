@@ -1,0 +1,71 @@
+/*
+ * Global reset and base element styles built entirely from tokens
+ * (US-067). Establishes the shared foundation every screen's own styling
+ * (US-068 onward) builds on top of — no screen should need to redeclare
+ * box-sizing, base typography, focus styling, or scrollbar colors itself.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Every panel in this app toggles visibility via the native `hidden`
+   attribute (see the design brief), never a class — but a later, more
+   specific `display` rule (e.g. `.broadcast-progress { display: flex }`)
+   would otherwise silently override the attribute's own `display: none`,
+   making a "hidden" element still render. This one global, deliberately
+   `!important` rule (matching the browser's own UA stylesheet intent for
+   `[hidden]`) guarantees `hidden` always wins regardless of what any
+   component-specific stylesheet declares. */
+[hidden] {
+  display: none !important;
+}
+
+html {
+  accent-color: var(--color-accent);
+  scrollbar-color: var(--color-scrollbar-thumb) transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Custom focus rings everywhere, never removing the browser's own without
+   replacing it (`modern-web-guidance`: use `:focus-visible`, not `:focus`,
+   and pair with `outline-offset`). */
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}

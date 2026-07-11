@@ -1,0 +1,531 @@
+= Design Brief: App Structure Map for a Styling Pass
+:toc:
+:toclevels: 3
+:sectnums:
+:revdate: 2026-07-11
+
+== Status
+
+Draft (US-066). Written after EPIC-11 (Transfer Feedback, UX & Observability)
+landed, so it describes the final DOM including the payload summary, sender
+broadcast progress gauge, throughput readouts, and the New-Transfer/reset
+behavior.
+
+== Purpose and How to Use This Brief
+
+This is the "meet in the middle" deliverable for EPIC-12 (Visual Design &
+Theming). The app's behavior is finished and unstyled; this brief captures
+everything a styling pass needs — logical architecture, rendered DOM, existing
+class-name conventions, states, and UX intent — without fixing colors, type, or
+layout. Those decisions belong to the styling tickets that follow
+(US-067 onward).
+
+A stylist — human or LLM — reading only this brief should be able to:
+
+* Understand the app's screens, their controllers, and how state resets.
+* Know exactly what elements exist on each screen, in what order, and what
+  class names and ARIA roles already select them (so styling never has to
+  guess a hook or accidentally break an existing `getByRole`/class-based e2e
+  test).
+* See which states each screen can be in and what must look different between
+  them (hidden/shown, error/success, disabled/enabled).
+* Apply the UX intent from PRD's _Design and User Experience Requirements_
+  without re-deriving it from the source.
+
+This brief does **not** repeat full prose documentation of every feature — see
+the referenced PRD sections, `system-use-cases.adoc`, and arc42
+`05_building_block_view.adoc` for behavior. It is a structure map, not a
+feature spec.
+
+== Logical Architecture
+
+=== Screens
+
+The app has one root `#app` element containing, in DOM order:
+
+. An `<h1>` app name (`getAppName()`).
+. The mode selector (Sender / Receiver toggle buttons).
+. A "New Transfer" action button.
+. A (usually hidden) "Update available — reload" action button.
+. The About/Diagnostics disclosure (`<details>`, always visible, mode-agnostic).
+. The Sender screen (`<section aria-label="Sender">`), hidden unless
+  `mode === "sender"`.
+. The Receiver screen (`<section aria-label="Receiver">`), hidden unless
+  `mode === "receiver"`.
+
+Calibration is **not** a third top-level screen or `OperationMode`. It is a
+panel nested inside each of the Sender and Receiver screens: the sender plays a
+fixed training sequence, the receiver measures against it. Both calibration
+panels are always present in the DOM (not gated on a separate mode), each with
+its own Start/Stop or Start/Finish control.
+
+=== State machines and controllers
+
+Every controller in this codebase follows the same factory shape:
+`createXxx()` returns `{ getState(), subscribe(listener), ...actions }` — a
+plain object, not a class, always readable synchronously via `getState()` and
+observable via `subscribe()`. Panels call `render()` once immediately with
+`getState()`, then again on every `subscribe()` notification (state is never
+pushed to the DOM any other way).
+
+[cols="1,2,3"]
+|===
+|Controller |Owns |Key states
+
+|`AppState` (`core/state`)
+|Operation mode (`"sender"` \| `"receiver"` \| `null`) and whether a transfer
+is active.
+|`mode: null` (neither screen shown) is also the "New Transfer" / reset
+signal — both screens subscribe and clear themselves when `mode` becomes
+`null`.
+
+|`SenderSettingsCoordinator` (`sender/settings.ts`)
+|Preset, barcode format, frame rate, ECC level, density level, header
+interval, redundancy target, derived (read-only) chunk size.
+|Preset name or `"Custom"`; `DensityTooLowError`/`UnsupportedFormatError`
+(JAB) are rejections, not states.
+
+|`LiveSummaryController` (`sender/summary.ts`)
+|A live, debounced payload summary shown as soon as text/file input changes.
+|`"empty"` \| summary-with-hash-computing \| summary-with-hash-ready.
+
+|`PayloadReviewController` (`sender/review.ts`)
+|The preflight review once "Start transfer" is pressed: transfer ID, protocol
+version, hash status.
+|`hashStatus: {state:"computing"}` \| `{state:"ready", hash}`.
+
+|`BroadcastView` (`sender/ui/broadcast-view.ts`)
+|The timed QR-frame render loop, the broadcast progress gauge, the offered
+byte-rate readout, and the "receiver may be done" hint.
+|Streaming boolean (`isStreaming()`); not itself a subscribable controller —
+owns its own DOM directly.
+
+|`CalibrationPanel` (sender-side, `sender/ui/calibration-panel.ts`)
+|Looping playback of the fixed training sequence.
+|Running boolean (`isRunning()`).
+
+|`TransferCollection` (`receiver/collection.ts`)
+|The 4-state receive machine: `"waiting"` \| `"collecting"` \| `"conflict"` \|
+`"complete"`. Drives detection, progress, the binary grid, partial text,
+conflict prompt, and decoded frame count.
+|See <<receiver-states>> below.
+
+|`ProtocolCompatibility` (`receiver/compatibility.ts`)
+|Independent classification of the same decoded bytes for a protocol-version
+mismatch, in parallel with `TransferCollection`.
+|`"compatible"` \| `"blocked"`.
+
+|`TransferVerification` (`receiver/verification.ts`)
+|SHA-256 check once `TransferCollection` reaches `"complete"`.
+|`"pending"` \| `"verifying"` \| `"verified"` \| `"failed"`.
+
+|`AimingGuidance` (`receiver/aiming.ts`)
+|Rolling-window heuristic proxy for "is the camera aimed well," plus a
+transient decoded sender-settings notice.
+|Not reset by New Transfer (camera-aiming quality, not per-transfer content).
+
+|`CalibrationPanelController` (receiver-side, `receiver/ui/calibration-panel.ts`)
+|Its own camera session, sweep measurement, and stored-result display.
+|Mutually exclusive with the receiver screen's own camera — an
+`onActiveChange` handshake pauses/resumes whichever one is not calibrating.
+
+|`UpdateCoordinator` (`core/pwa`)
+|Whether a downloaded service-worker update is ready to apply.
+|`available: boolean`.
+|===
+
+[[receiver-states]]`TransferCollectionState.status`: `"waiting"` (nothing
+detected — status line only) → `"collecting"` (header known, symbols arriving)
+→ `"conflict"` (a second, different transfer's header appeared while
+collecting) → `"complete"` (payload reconstructed, feeds `TransferVerification`
+next). `"conflict"` can resolve back to `"collecting"` (continue or switch).
+
+=== Operation modes and reset
+
+* `mode: null` is the initial and "New Transfer" state — neither screen is
+  shown. Both screens subscribe to `AppState` and treat a transition to `null`
+  as "clear everything back to a fresh, ready-to-start state" (US-062):
+  sender stops any broadcast, clears the payload input, live summary, and
+  review; receiver resets `TransferCollection`, `TransferVerification`, and
+  `ProtocolCompatibility` (each controller's own `reset()`, not just hiding
+  DOM — see the repo's "one-shot latch" gotcha: a controller with a boolean
+  latch like `started` needs its own explicit `reset()`, not just its input's).
+* A page reload or PWA restart resets everything to initial state; nothing
+  survives except the stored `CalibrationResult` (protocol-version-gated).
+* Switching Sender ↔ Receiver mid-idle is allowed; it is disabled
+  (`button.disabled`) while `transferActive`.
+* The receiver camera is requested only on entering Receiver mode (not on page
+  load) and released again on leaving it or once a transfer is `"verified"`
+  (US-065) — never left running behind a hidden screen.
+
+== HTML/DOM Structure Per Screen
+
+Every panel module follows the same rendering convention: `replaceChildren()`
+on (re-)render, a `role`/`aria-label` set once at creation (not re-applied
+every render, except where a panel toggles its own role, e.g. the live
+summary hiding its `role="region"` while empty). Hidden panels use the native
+`hidden` attribute, not a CSS class — style selectors should account for
+`[hidden]` rather than expecting a modifier class for visibility.
+
+=== Class-name and ARIA conventions already in use
+
+* BEM-flavored class names scoped per component: `sender-screen__status`,
+  `payload-review__thumbnail`, `progress-grid__cell--reconstructed`, etc. A
+  styling pass should keep using `block__element--modifier` for any new
+  classes so the convention stays consistent.
+* Landmark/labeling: every substantial panel sets
+  `role="region" aria-label="…"` (Payload review, Payload summary, Transfer
+  detection, Transfer progress, Transfer verification, Delivery, Aiming
+  guidance, Protocol compatibility (as `role="alert"`), Competing transfer (as
+  `role="alertdialog"`)).
+* Live regions: exactly **one** `role="status" aria-live="polite"` element per
+  screen already exists (the sender screen's own status paragraph; the
+  receiver screen's own status paragraph). Do not add a second unscoped
+  `role="status"`/`role="alert"` to a screen that already has one — this has
+  broken Playwright's unscoped `getByRole` selectors multiple times already
+  (recorded repeatedly in repo history) — scope any new live region with a
+  class selector instead, or reuse the existing one.
+* Result codes surface via `dataset["result"]` (e.g.
+  `status.dataset.result = "ERR_HASH_MISMATCH"` or `"ok"`/`"VERIFIED"`) on the
+  same element as the status text — a convenient, already-existing hook for
+  styling success vs. error states (e.g.
+  `.sender-screen__status[data-result="ok"]` vs.
+  `[data-result^="ERR_"]`) without adding new markup.
+* Disclosures use native `<details>/<summary>` (About/Diagnostics,
+  Verification hash detail) — no ARIA/JS needed for open/close state; style
+  the native `::marker`/`[open]` rather than reinventing an accordion.
+* Disabled-but-focusable controls use `aria-disabled="true"` (not the
+  `disabled` attribute) paired with a `title` and a permanently rendered
+  `aria-describedby` span — the JAB format button is the only current
+  example. Style `[aria-disabled="true"]` distinctly from a truly disabled
+  control (which should still look non-interactive, but remains hoverable/
+  focusable for the explanation to be reachable).
+* Tooltip-style detail-on-request today is the native `title` attribute only
+  (e.g. broadcast progress gauge's `title`, JAB's `title`). EPIC-12's "detail
+  on request via tooltips" UX intent (US-067 onward) will likely need a
+  richer, accessible tooltip pattern — check the `modern-web-guidance` skill
+  before implementing one; native `title` has known accessibility/timing
+  limitations.
+
+=== Shell (`main.ts`, `ui/index.ts`, `ui/diagnostics-panel.ts`)
+
+[source]
+----
+#app
+├── h1                                    (app name)
+├── div                                   (mode selector: renderModeSelector)
+│   ├── button[aria-pressed][.selected?]  "Sender"
+│   └── button[aria-pressed][.selected?]  "Receiver"
+├── div                                   (renderNewTransferAction)
+│   └── button[disabled?]                 "New Transfer"
+├── div                                   (renderUpdateAction)
+│   └── button[hidden?]                   "Update available — reload"
+├── div                                   (renderDiagnostics)
+│   └── details.diagnostics-panel
+│       ├── summary                       "About / Diagnostics"
+│       ├── dl.diagnostics-panel__versions   (App version, Protocol version)
+│       └── dl.diagnostics-panel__capabilities (Camera, Web APIs, QR, JAB — async)
+├── section[aria-label="Sender"][hidden?]    (see Sender Screen below)
+└── section[aria-label="Receiver"][hidden?]  (see Receiver Screen below)
+----
+
+Mode buttons carry both `aria-pressed` (state) and a `.selected` class
+(styling hook) — both toggle together, so either can drive appearance.
+
+=== Sender Screen (`sender/ui/screen.ts`, class `.sender-screen`)
+
+[source]
+----
+section.sender-screen
+├── div.payload-input                        (createPayloadInput)
+│   ├── div.payload-input__toggle
+│   │   ├── button[aria-pressed]             "Text"
+│   │   └── button[aria-pressed]             "File"
+│   ├── label.payload-input__text-label[hidden?]
+│   │   └── textarea.payload-input__text[aria-label="Text to send"]
+│   └── label.payload-input__file-label[hidden?]
+│       └── input.payload-input__file[type=file][aria-label="File to send"]
+├── div.sender-screen__summary               (renderLiveSummary, US-060)
+│   [role=region aria-label="Payload summary"][hidden while empty]
+│   └── dl                                   (Characters/File name, Size, Type,
+│                                              Estimated source symbols,
+│                                              Estimated duration, SHA-256)
+├── div                                       (renderSettingsPanel → .settings-panel)
+│   └── .settings-panel                      (see Settings Panel below)
+├── button.sender-screen__start               "Start transfer" / "Stop transfer"
+├── p.sender-screen__status[role=status][aria-live=polite][data-result]
+├── div.sender-screen__review                 (renderPayloadReview, US-021)
+│   [role=region aria-label="Payload review"] (only once a transfer starts)
+│   ├── img.payload-review__thumbnail         (image payloads only, US-028)
+│   ├── dl.payload-review__fields             (Payload type, Characters/File
+│   │                                          name, Size, Type, SHA-256,
+│   │                                          Transfer ID, Protocol version)
+│   └── p.payload-review__flashing-note        "Warning: rapid flashing…"
+├── div.broadcast-view                        (createBroadcastView, US-024)
+│   ├── img.broadcast-view__frame[hidden?][alt="Barcode transmission in progress"]
+│   ├── div.broadcast-progress[role=group]    (US-061)
+│   │   [aria-label="Sender broadcast progress (not the receiver's progress)"]
+│   │   ├── progress.broadcast-progress__systematic[title]
+│   │   └── div.broadcast-progress__repair[hidden?]
+│   │       ├── progress.broadcast-progress__repair-gauge
+│   │       └── span.broadcast-progress__lap    "Repair lap N"
+│   ├── p.broadcast-view__throughput[hidden?]  "Offered rate: ~…" (US-064)
+│   └── p.broadcast-view__hint[role=status][aria-live=polite][hidden?]
+│                                               (US-026 "receiver may be done")
+└── section.calibration-panel[aria-label="Calibration"]  (sender-side, US-045)
+    ├── p.calibration-panel__jab-note           (static, always visible)
+    ├── button.calibration-panel__toggle        "Play/Stop calibration sequence"
+    ├── p.calibration-panel__status
+    └── img.calibration-panel__frame[hidden?][alt="Calibration barcode"]
+----
+
+Settings Panel (`.settings-panel`, nested inside the Sender screen):
+
+[source]
+----
+.settings-panel
+├── div.settings-panel__presets
+│   └── button[aria-pressed] × 4  "Reliable" / "Balanced" / "Fast" /
+│       "Maximum" (+ span.settings-panel__demanding-badge " (demanding)")
+├── button[aria-expanded]         "Manual"
+└── div.settings-panel__manual[hidden?]
+    ├── fieldset.settings-panel__manual-basic
+    │   ├── legend                "Manual settings"
+    │   ├── div.settings-panel__format[role=group][aria-label="Barcode format"]
+    │   │   ├── button            "QR"
+    │   │   ├── button[aria-disabled=true][title][aria-describedby]  "JAB"
+    │   │   └── span.settings-panel__jab-description  (JAB explanation, always
+    │   │       present for screen readers, not just on hover)
+    │   └── p.settings-panel__format-status[role=alert]
+    └── (Advanced section, further down the same file: ECC level, density
+        level, header interval, redundancy target, derived read-only chunk
+        size `<output>`, and its own
+        p.settings-panel__density-status[role=alert] for
+        `ERR_DENSITY_TOO_LOW`)
+----
+
+=== Receiver Screen (`receiver/ui/screen.ts`, class `.receiver-screen`)
+
+[source]
+----
+section.receiver-screen
+├── p.receiver-screen__status[role=status][aria-live=polite][data-result]
+├── video.receiver-screen__video[hidden?][autoplay][muted][playsinline]
+├── div[hidden?]                              (renderTransferDetection, US-031)
+│   [role=region aria-label="Transfer detection"]
+│   ├── p.transfer-detection__status[role=status][aria-live=polite]
+│   └── dl.transfer-detection__fields[hidden?]  (Transfer ID, Payload type,
+│                                                 Size, File name, Total
+│                                                 symbols, Expected SHA-256)
+├── div                                       (renderProtocolCompatibility, US-051)
+│   [role=alert aria-label="Protocol compatibility"][hidden]
+│   └── p.protocol-compatibility__message
+├── div[hidden?]                              (renderProgress, US-033)
+│   [role=region aria-label="Transfer progress"]
+│   ├── p.progress-panel__percentage[role=status][aria-live=polite]
+│   └── p.progress-panel__warning[role=alert][hidden?]
+├── div                                       (renderProgressGrid, US-036)
+│   [role=img][aria-label="Binary progress grid: …"].progress-grid[hidden
+│   unless a file transfer]
+│   └── span.progress-grid__cell.progress-grid__cell--{missing|direct|
+│       reconstructed} × k  (glyphs ○ / ◐ / ●, not color alone)
+├── div.throughput-panel[hidden?]              (renderThroughput, US-064)
+│                                              "Decoded rate: …"
+├── div                                       (renderPartialTextPreview, US-035)
+│   [role=region aria-label="Partial text preview"][hidden unless a text
+│   transfer]
+│   └── pre.partial-text-preview__text
+├── div[hidden]                                (renderConflictPrompt, US-037)
+│   [role=alertdialog aria-label="Competing transfer"]
+│   ├── p.conflict-prompt__message
+│   ├── button                                "Continue current transfer"
+│   └── button                                "Switch to new transfer"
+├── div                                       (renderVerification, US-042/043)
+│   [role=region aria-label="Payload verification"][hidden while pending]
+│   ├── p.verification__status[role=status][aria-live=polite][data-result]
+│   └── details.verification__details[hidden unless verified]
+│       ├── summary                           "Verification details"
+│       ├── code.verification__hash
+│       └── button                            "Copy hash" / "Copied"
+├── div                                       (renderDelivery, US-038/039/040)
+│   [role=region aria-label="Delivery"][hidden unless verified]
+│   ├── textarea.delivery__text[readonly][hidden?]
+│   ├── img.delivery__image-preview[alt="Verified image preview"][hidden?]
+│   ├── button[hidden?]                       "Copy" / "Copied"
+│   └── button[hidden?]                       "Save / Download"
+├── div                                       (renderAimingGuidance, US-034)
+│   [role=region aria-label="Aiming guidance"]
+│   ├── p.aiming-guidance__detection[role=status][aria-live=polite]
+│   ├── p.aiming-guidance__hint[hidden?]
+│   └── p.aiming-guidance__settings-notice[hidden?]  (fades after ~4s)
+└── div                                       (renderCalibrationPanel, receiver-
+                                                side, US-046/047/048/049)
+    └── (Start/Finish control, live measurement summary, one prominent
+        recommendation, optional detail table, stored-result display)
+----
+
+== Component Inventory
+
+[cols="1,3,2"]
+|===
+|Component |Where it appears |Notes
+
+|Toggle button group
+|Payload input (Text/File), Sender settings presets, Manual basic (QR/JAB)
+|Uses `aria-pressed`, not radio inputs.
+
+|`<dl>` field list
+|Payload summary, payload review, transfer detection, calibration stored
+result
+|Consistent `addField(list, term, value)` helper pattern — term/value pairs,
+always in this order across every panel.
+
+|Disclosure (`<details>/<summary>`)
+|About/Diagnostics, Verified-hash detail
+|Native; style `::marker` and `[open]`, no JS-driven open/close state.
+
+|Copy/Save button with timed feedback
+|Verification hash copy, Delivery copy/download
+|Text flips to "Copied" for ~2s (`COPY_FEEDBACK_MS`) then reverts — a good
+candidate for a subtle transition/toast rather than an instant text swap.
+
+|Status line with `data-result`
+|Sender status, Receiver status, Verification status
+|`data-result="ok"`/`"VERIFIED"` (success) vs. an `ERR_*` code (error) — the
+existing hook for success/error styling.
+
+|Alert/alertdialog region
+|Protocol compatibility, JAB/density rejection, Competing transfer prompt
+|`role="alert"`/`"alertdialog"` — style as a noticeably different,
+attention-getting treatment from ordinary status text.
+
+|Progress gauge (`<progress>`)
+|Sender broadcast progress (systematic + repair-lap), Receiver Transfer
+progress (percentage text, not currently a `<progress>` element — a styling
+opportunity to consider), Receiver decoded-rate readout
+|Broadcast progress is explicitly labelled as NOT the receiver's real
+progress — any visual design must keep that distinction legible.
+
+|Binary progress grid
+|Receiver file transfers only
+|Fixed-size grid of glyph+color cells; grows with `k` (source symbol count),
+so styling must not assume a fixed cell count.
+
+|Barcode `<img>`
+|Sender broadcast frame, Sender calibration frame
+|The Sender's "main optical element — large and easy to scan" per PRD; must
+stay legible/undistorted by any styling (no filters/overlays that would harm
+scannability).
+
+|Toast/ephemeral notification
+|Not yet built anywhere
+|PRD's "extra detail on request" UX intent calls for ephemeral notifications;
+none exist in the current DOM — a styling/behavior gap for US-067+ to fill,
+consulting `modern-web-guidance` for a modern, accessible pattern (this is a
+genuine new component, not a restyle of an existing one).
+
+|Tooltip
+|`title` attribute only, today (JAB button, broadcast gauge)
+|Same gap as above — native `title` is a starting point, not necessarily the
+final pattern.
+|===
+
+== States to Style, Per Screen
+
+[cols="1,3"]
+|===
+|Screen |States
+
+|Shell / mode selection
+|Neither mode selected (both buttons unselected, New Transfer disabled) ·
+one mode selected (`.selected`, `aria-pressed=true`) · mode switching
+disabled mid-transfer (`button.disabled`) · update available (button
+visible) vs. not (hidden) · Diagnostics closed vs. open (`<details open>`).
+
+|Sender — payload input
+|Empty (no text, no file — Start would fail) · Text mode active vs. File mode
+active (toggle) · non-empty (summary visible).
+
+|Sender — settings
+|Preset selected vs. Custom (derived) · Manual panel collapsed vs. expanded ·
+Advanced collapsed vs. expanded · JAB rejection shown (`role=alert` non-
+empty) · density-too-low rejection shown.
+
+|Sender — review/broadcast
+|Not started (no review, no broadcast) · reviewing (hash "Computing…") ·
+reviewed (hash ready) · streaming (systematic pass, `.broadcast-progress__
+systematic` filling) · streaming (repair phase, `.broadcast-progress__repair`
+visible, looping) · "receiver may be done" hint shown · stopped
+(`ERR_EMPTY_PAYLOAD` alternative: error status shown, no review).
+
+|Receiver — detection/progress
+|Waiting (status text only, camera live) · camera denied/not-found (error
+status + recovery hint, no video) · detected/collecting (fields populated,
+progress shown) · conflict (alertdialog visible) · protocol mismatch
+(`role=alert` visible, presumably blocking further progress display) ·
+complete (verifying → verified/failed).
+
+|Receiver — delivery
+|Hidden (not yet verified) · text delivered (textarea + Copy + Save) · file
+delivered (Save only) · image delivered (Save + preview + Copy image, per
+US-039) · post-copy feedback ("Copied").
+
+|Calibration (both sides)
+|Idle (Start visible) · running (Stop/Finish visible, live frame or
+measurement updating) · sender: looping lap counter · receiver: finished with
+one prominent recommendation (+ optional detail table) · stored-result
+display (none / expired / valid) — each its own distinct visual treatment per
+PRD's "distinct, intuitive treatment."
+|===
+
+== UX Intent (From EPIC-12 and the PRD, Not Final Decisions)
+
+* Favor visuals over technical text; push extra detail behind tooltips and
+  ephemeral (toast) notifications rather than always-on prose. Several
+  screens today show raw technical fields (`<dl>` lists, ERR_* codes, hashes)
+  by default — the styling pass should decide what stays primary versus what
+  moves behind a "detail on request" affordance.
+* Light and dark mode are mandatory; follow the system preference by default
+  and let the user override it (PRD, _Visual Design and Theming_).
+* Success must be stated clearly and feel fun — today's success states
+  (`data-result="ok"`/`"VERIFIED"`) are plain text with no distinct visual
+  celebration yet.
+* Sender: input selection first, then optional settings, then Start; once
+  streaming, the QR `<img>` becomes the dominant, large, easy-to-scan optical
+  element, with supporting information (summary, progress, throughput) kept
+  visible but secondary.
+* Receiver: camera preview stays small; transfer progress is the dominant
+  element while receiving; once verified, the delivered result and its
+  controls become dominant (and the camera itself is released, US-065).
+* Calibration gets its own distinct, intuitive styling — a minimal version is
+  fine first, with polish deferred.
+* Accessibility: color is never the sole carrier of meaning (the progress
+  grid's glyph+color precedent should extend elsewhere); adequate contrast in
+  both themes; visible keyboard focus; `prefers-reduced-motion` must be
+  honored, including any success celebration and the flashing QR stream
+  itself (flashing-safety applies to all animated content, not just the
+  literal barcode flicker).
+
+== Constraints
+
+* No framework — plain DOM APIs and hand-written CSS only.
+* Modern web features — consult the `modern-web-guidance` skill before any
+  HTML/CSS work (container queries, `:has()`, view transitions, etc., where
+  they genuinely help).
+* TypeScript strict mode; keep logic and presentation separate (styling
+  tickets should not need to touch `core/`, `sender/*.ts`, or
+  `receiver/*.ts` logic modules — only the `ui/`-suffixed presentation
+  modules and new CSS).
+* Prettier default formatting; pnpm for any new tooling.
+* Every existing e2e test that locates an element by role, label, or class
+  name must keep resolving — styling must not remove or repurpose an
+  existing `role`, `aria-label`, or class name relied upon by
+  `e2e/*.spec.ts` without updating those tests deliberately.
+
+== References
+
+* PRD: `_Design and User Experience Requirements_` (_Visual Design and
+  Theming_, _Accessibility_), `_Observability and Debugging_`.
+* arc42: `05_building_block_view.adoc` (UI Rendering Core), `08_concepts.adoc`.
+* `supplementary-state-machines.adoc` for full state-machine prose.
+* Skill: `modern-web-guidance`.

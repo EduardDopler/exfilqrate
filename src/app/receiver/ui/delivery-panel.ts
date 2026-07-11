@@ -37,6 +37,7 @@ export function renderDelivery(
   verification: TransferVerification,
 ): void {
   container.replaceChildren();
+  container.classList.add("delivery");
   container.setAttribute("role", "region");
   container.setAttribute("aria-label", "Delivery");
 

@@ -1,0 +1,173 @@
+/*
+ * App shell layout and mode-selection styling (US-068). Built entirely
+ * from `tokens.css`'s custom properties — no new ad hoc values. Mode
+ * selection is the shell's one primary decision, so it gets large,
+ * high-contrast buttons with a visual icon ahead of the text label,
+ * while New Transfer, the theme toggle, the update prompt, and
+ * diagnostics share a single small, muted toolbar row so none of them
+ * competes with it.
+ */
+
+.app-shell {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: var(--size-4);
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4);
+}
+
+/* Grows to fill the viewport so the footer always lands at the very end
+   of the page: pinned to the bottom when this content is shorter than the
+   viewport, and pushed below the fold — revealed only by scrolling like
+   any other content — once it grows past it. */
+.app-shell__main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4);
+}
+
+.app-shell__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4);
+}
+
+.app-shell__heading {
+  font-size: var(--font-size-xl);
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+/* Mode selector -------------------------------------------------------- */
+
+.mode-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-3);
+}
+
+.mode-selector__button {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2);
+  padding: var(--size-3) var(--size-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard),
+    transform var(--duration-fast) var(--easing-standard);
+}
+
+.mode-selector__button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.mode-selector__button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.mode-selector__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mode-selector__button.selected {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.mode-selector__icon {
+  display: inline-flex;
+  inline-size: var(--size-5);
+  block-size: var(--size-5);
+  /* Always accent-colored, even before a mode is selected — otherwise the
+     shell shows no color at all until something is chosen, which reads as
+     unstyled rather than "neutral, waiting for a choice". Once selected,
+     the button's own background takes over and the icon switches to the
+     contrast color to stay readable against it. */
+  color: var(--color-accent);
+}
+
+.mode-selector__button.selected .mode-selector__icon {
+  color: var(--color-accent-contrast);
+}
+
+.mode-selector__icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Secondary toolbar (New Transfer, update prompt) ----------------------- */
+
+.app-shell__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.app-shell__toolbar button,
+.app-shell__footer button {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: var(--size-1) var(--size-2);
+  color: inherit;
+  cursor: pointer;
+}
+
+.app-shell__toolbar button:hover:not(:disabled),
+.app-shell__footer button:hover:not(:disabled) {
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.app-shell__toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.update-action__button {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+/* Footer (theme toggle, diagnostics) ------------------------------------ */
+
+.app-shell__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-3);
+  margin-block-start: var(--size-2);
+  padding-block-start: var(--size-3);
+  border-block-start: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 30rem) {
+  .app-shell {
+    padding: var(--size-3);
+  }
+
+  .mode-selector {
+    flex-direction: column;
+  }
+
+  .mode-selector__button {
+    justify-content: center;
+  }
+}
