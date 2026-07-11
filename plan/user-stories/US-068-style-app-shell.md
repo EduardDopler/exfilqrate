@@ -94,3 +94,27 @@ visual, not a final design decision — consistent with EPIC-12 being
 deliberately stubbed; a later design pass may swap them for something more
 polished without needing to revisit this ticket's structure.
 
+## Follow-up fix (2026-07-11): color visible before any mode is selected
+
+**User-reported issue**: "I can see a layout, but no colors." Investigated by
+starting the dev server and inspecting computed styles directly — every
+`light-dark()` token was confirmed resolving correctly in both light and dark,
+system-default and pinned (verified programmatically, not just visually), and
+all seven stylesheets were loading with no errors. The real, narrower gap:
+before any mode is selected, literally nothing on screen carries an accent
+color — the mode-selector icons matched the neutral text color, and no other
+accent-bearing element (a selected preset, the calibration border, etc.) is
+in view yet — so the very first screen reads as entirely gray/white/black,
+which is a legitimate "looks unstyled" complaint even though every token was
+functioning correctly.
+
+**Fix**: `.mode-selector__icon` now always uses `var(--color-accent)`
+regardless of selection state (previously it only inherited the button's
+neutral text color until `.selected`), switching to
+`var(--color-accent-contrast)` once selected to stay readable against the
+now-filled accent background. This gives the shell a visible splash of brand
+color on first load without waiting for an interaction. Verified via a fresh
+screenshot in both light and (system-preferred) dark mode. Full suite
+(406 unit, `tsc --noEmit`, prettier, 84 e2e) stayed green.
+
+

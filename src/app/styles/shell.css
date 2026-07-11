@@ -78,6 +78,16 @@
   display: inline-flex;
   inline-size: var(--size-5);
   block-size: var(--size-5);
+  /* Always accent-colored, even before a mode is selected — otherwise the
+     shell shows no color at all until something is chosen, which reads as
+     unstyled rather than "neutral, waiting for a choice". Once selected,
+     the button's own background takes over and the icon switches to the
+     contrast color to stay readable against it. */
+  color: var(--color-accent);
+}
+
+.mode-selector__button.selected .mode-selector__icon {
+  color: var(--color-accent-contrast);
 }
 
 .mode-selector__icon svg {
