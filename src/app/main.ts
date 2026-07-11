@@ -14,6 +14,7 @@ import {
 import { renderThemeToggle } from "./ui/theme-toggle";
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/shell.css";
 
 // Announce the opt-in itself: a no-op unless debug logging is enabled (see
 // `core/log`), so a developer who turned it on sees confirmation immediately
@@ -29,30 +30,45 @@ void registerServiceWorker({
 const root = document.querySelector<HTMLDivElement>("#app");
 
 if (root) {
+  root.classList.add("app-shell");
+
+  const header = document.createElement("header");
+  header.className = "app-shell__header";
+  root.append(header);
+
   const heading = document.createElement("h1");
+  heading.className = "app-shell__heading";
   heading.textContent = getAppName();
-  root.append(heading);
+  header.append(heading);
 
   const appState = createAppState();
   const modeSelector = document.createElement("div");
-  root.append(modeSelector);
+  header.append(modeSelector);
   renderModeSelector(modeSelector, appState);
+
+  // Secondary actions (New Transfer, theme toggle, update prompt,
+  // diagnostics) share one unobtrusive toolbar row so none of them
+  // competes visually with mode selection, the shell's primary decision
+  // (US-068's "secondary actions are unobtrusive" scenario).
+  const toolbar = document.createElement("div");
+  toolbar.className = "app-shell__toolbar";
+  root.append(toolbar);
 
   const themeController = createThemeController();
   const themeToggle = document.createElement("div");
-  root.append(themeToggle);
+  toolbar.append(themeToggle);
   renderThemeToggle(themeToggle, themeController);
 
   const newTransferAction = document.createElement("div");
-  root.append(newTransferAction);
+  toolbar.append(newTransferAction);
   renderNewTransferAction(newTransferAction, appState);
 
   const updateAction = document.createElement("div");
-  root.append(updateAction);
+  toolbar.append(updateAction);
   renderUpdateAction(updateAction, appState, updateCoordinator);
 
   const diagnostics = document.createElement("div");
-  root.append(diagnostics);
+  toolbar.append(diagnostics);
   renderDiagnostics(diagnostics);
 
   const senderScreen = document.createElement("section");

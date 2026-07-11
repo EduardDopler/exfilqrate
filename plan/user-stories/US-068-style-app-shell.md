@@ -1,6 +1,6 @@
 # US-068: Style the app shell and mode selection
 
-**Status:** todo
+**Status:** in-review
 
 **Labels:** `user-story`, `epic: design`, `priority: could`, `area: ui`
 **Epic:** EPIC-12
@@ -46,3 +46,51 @@ Feature: App shell styling
 
 - PRD: _Visual Design and Theming_, _Operation Mode Selection_.
 - Related: US-006 (mode selection), US-009 (New Transfer), US-050 (diagnostics).
+
+## Analysis (2026-07-11)
+
+**Approach**: pure CSS/presentation-layer change, built entirely on US-067's
+tokens — no `core/`, `sender/`, or `receiver/` logic touched. Restructured
+`main.ts`'s shell markup into a `<header class="app-shell__header">` (title +
+mode selector, the shell's one primary decision) and a separate
+`.app-shell__toolbar` row (New Transfer, theme toggle, update prompt,
+diagnostics) so the AC's "primary vs. secondary" distinction is a real DOM/CSS
+split, not just a visual suggestion. Added small static inline SVG icons to
+the Sender/Receiver buttons (arrow-out / arrow-in) so mode choice leans on a
+visual cue, not text alone, per the PRD's "favour visuals over technical
+text." Consulted `modern-web-guidance` (already retrieved for US-067; the same
+`css` guide's tiered-token and responsive-design sections applied here, no new
+retrieval needed).
+
+**Affected files**: `src/app/ui/index.ts` (added classes + icons to
+`renderModeSelector`/`renderNewTransferAction`/`renderUpdateAction` — the
+existing presentation modules, no new ones needed), `src/app/main.ts`
+(header/toolbar restructuring), new `src/app/styles/shell.css` (imported from
+`main.ts`).
+
+**TDD school**: not applicable in the Vitest/Playwright sense — no new
+logic, only markup/class additions to already-tested presentation code and a
+pure CSS file. Verified the two behavior-relevant regressions to guard
+against explicitly: (1) the full Vitest suite (406 tests) and (2) the full
+Playwright suite (81 tests, unmodified) both stay green, confirming the
+restructuring didn't change any existing accessible name, role, or `hidden`
+state that other tickets' e2e specs depend on. Also did a manual visual check
+in the running dev server (light and dark) since this ticket's ACs are
+inherently visual/subjective in a way no automated assertion fully captures.
+
+**Edge cases from the Gherkin**: "mode choice is clear" — large bordered
+buttons with an icon, a filled accent background once selected, satisfy this
+without any new test (existing `mode-selection.spec.ts` already asserts the
+underlying `aria-pressed` state this styling reflects). "Secondary actions are
+unobtrusive" — the toolbar row uses muted text-only buttons (no border chrome
+until hover/focus) at a smaller font size, deliberately visually subordinate
+to the mode selector. "Shell adapts to theme and viewport" — every color
+comes from `tokens.css` (verified via the dev server in both themes); a
+`max-width: 30rem` breakpoint stacks the mode buttons vertically for narrow
+viewports rather than letting them overflow or shrink illegibly.
+
+**Open questions**: none. Icon choice (simple arrow glyphs) is a placeholder
+visual, not a final design decision — consistent with EPIC-12 being
+deliberately stubbed; a later design pass may swap them for something more
+polished without needing to revisit this ticket's structure.
+

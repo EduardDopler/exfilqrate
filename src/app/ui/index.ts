@@ -14,6 +14,18 @@ const MODE_LABELS: Record<OperationMode, string> = {
   receiver: "Receiver",
 };
 
+// Small, static, hand-authored SVG glyphs (never user data — safe to set via
+// `innerHTML`) so mode selection favors a visual cue over text alone (PRD
+// "favour visuals over technical text"). `aria-hidden` keeps them out of
+// each button's accessible name, which stays exactly "Sender"/"Receiver"
+// for existing `getByRole` locators. @see US-068
+const MODE_ICONS: Record<OperationMode, string> = {
+  sender:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  receiver:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12H7M12 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+
 /**
  * Renders the Sender/Receiver mode toggle into `container` and keeps it in
  * sync with `appState`. Mode switching stays available until a transfer is
@@ -23,12 +35,23 @@ export function renderModeSelector(
   container: HTMLElement,
   appState: AppState,
 ): void {
+  container.classList.add("mode-selector");
   const buttons = new Map<OperationMode, HTMLButtonElement>();
 
   for (const mode of Object.keys(MODE_LABELS) as OperationMode[]) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = MODE_LABELS[mode];
+    button.className = `mode-selector__button mode-selector__button--${mode}`;
+
+    const icon = document.createElement("span");
+    icon.className = "mode-selector__icon";
+    icon.innerHTML = MODE_ICONS[mode];
+
+    const label = document.createElement("span");
+    label.className = "mode-selector__label";
+    label.textContent = MODE_LABELS[mode];
+
+    button.append(icon, label);
     button.addEventListener("click", () => appState.selectMode(mode));
     buttons.set(mode, button);
     container.append(button);
@@ -56,8 +79,10 @@ export function renderNewTransferAction(
   container: HTMLElement,
   appState: AppState,
 ): void {
+  container.classList.add("new-transfer-action");
   const button = document.createElement("button");
   button.type = "button";
+  button.className = "new-transfer-action__button";
   button.textContent = "New Transfer";
   button.addEventListener("click", () => appState.reset());
   container.append(button);
@@ -82,8 +107,10 @@ export function renderUpdateAction(
   appState: AppState,
   updateCoordinator: UpdateCoordinator,
 ): void {
+  container.classList.add("update-action");
   const button = document.createElement("button");
   button.type = "button";
+  button.className = "update-action__button";
   button.textContent = "Update available — reload";
   button.addEventListener("click", () => {
     if (!appState.getState().transferActive) {
