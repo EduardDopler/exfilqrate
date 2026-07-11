@@ -50,6 +50,20 @@ export interface QrRenderOptions {
 }
 
 /**
+ * Fixed pixel width every rendered QR code is rasterized at, regardless of
+ * its version/module count or the CSS size it is later displayed at.
+ * `qrcode`'s default rendering picks a pixel size from a small fixed
+ * per-module scale, which for most versions is far smaller than a
+ * comfortably scannable on-screen size — the CSS layer was then scaling
+ * that small raster up, blurring it. Rendering at a single, generously
+ * large, fixed resolution up front means the CSS layer only ever scales
+ * *down* (or not at all), which — combined with `image-rendering:
+ * pixelated` in the stylesheets — keeps every module's edges crisp at any
+ * displayed size.
+ */
+const QR_RENDER_PIXEL_SIZE = 640;
+
+/**
  * Encodes arbitrary bytes as a Base64 ASCII string. @see US-031
  */
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -87,6 +101,7 @@ export function renderQrFrame(
   return toDataURL([{ mode: "byte", data: new TextEncoder().encode(base64) }], {
     version: options.version,
     errorCorrectionLevel: options.errorCorrectionLevel,
+    width: QR_RENDER_PIXEL_SIZE,
   });
 }
 
@@ -104,6 +119,7 @@ export function renderQrText(
   return toDataURL([{ mode: "byte", data: new TextEncoder().encode(text) }], {
     version: options.version,
     errorCorrectionLevel: options.errorCorrectionLevel,
+    width: QR_RENDER_PIXEL_SIZE,
   });
 }
 

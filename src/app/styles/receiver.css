@@ -69,6 +69,14 @@
   color: var(--color-text-muted);
 }
 
+.transfer-detection__fields dd {
+  /* Same reasoning as the sender's payload summary/review fields: a long
+     SHA-256 (the "Expected SHA-256" field) must not force this column
+     wider than the card. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .protocol-compatibility,
 .conflict-prompt {
   border-color: var(--color-danger);
@@ -166,6 +174,10 @@
 .verification__status[data-result="ERR_HASH_MISMATCH"] {
   color: var(--color-danger);
   font-weight: 600;
+}
+
+.verification__hash {
+  overflow-wrap: anywhere;
 }
 
 .delivery__text {

@@ -12,6 +12,18 @@
   max-width: 48rem;
   margin-inline: auto;
   padding: var(--size-4);
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4);
+}
+
+/* Grows to fill the viewport so the footer always lands at the very end
+   of the page: pinned to the bottom when this content is shorter than the
+   viewport, and pushed below the fold — revealed only by scrolling like
+   any other content — once it grows past it. */
+.app-shell__main {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--size-4);
@@ -95,7 +107,7 @@
   height: 100%;
 }
 
-/* Secondary toolbar (New Transfer, theme toggle, update, diagnostics) --- */
+/* Secondary toolbar (New Transfer, update prompt) ----------------------- */
 
 .app-shell__toolbar {
   display: flex;
@@ -106,7 +118,8 @@
   color: var(--color-text-muted);
 }
 
-.app-shell__toolbar button {
+.app-shell__toolbar button,
+.app-shell__footer button {
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -115,7 +128,8 @@
   cursor: pointer;
 }
 
-.app-shell__toolbar button:hover:not(:disabled) {
+.app-shell__toolbar button:hover:not(:disabled),
+.app-shell__footer button:hover:not(:disabled) {
   border-color: var(--color-border);
   color: var(--color-text);
 }
@@ -128,6 +142,20 @@
 .update-action__button {
   color: var(--color-accent);
   font-weight: 600;
+}
+
+/* Footer (theme toggle, diagnostics) ------------------------------------ */
+
+.app-shell__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-3);
+  margin-block-start: var(--size-2);
+  padding-block-start: var(--size-3);
+  border-block-start: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }
 
 @media (max-width: 30rem) {

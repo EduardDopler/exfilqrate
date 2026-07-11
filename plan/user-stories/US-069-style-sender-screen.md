@@ -122,3 +122,50 @@ this AC before this ticket even started.
 **Open questions**: none blocking. Exact colors/spacing are the tokens'
 current starting values (US-067), not a final locked-in look.
 
+## Follow-up fixes (2026-07-11): user-reported polish issues
+
+**QR code too small and not sharp**: `qrcode`'s default rendering picks a
+small per-module pixel scale, far below a comfortable scan size — the CSS
+layer was then scaling that small raster up (or, at high density levels,
+scaling a much larger raster down), both of which blur the module edges.
+Fixed at the source: `core/codec/qr`'s `renderQrFrame`/`renderQrText` now
+render every QR code at a single fixed, high pixel width (640px) regardless
+of version, so the CSS layer only ever scales down; `image-rendering:
+pixelated` on `.broadcast-view__frame` (and the calibration frame, US-071)
+keeps every module's edges crisp at whatever size that scales to. Also
+enlarged the displayed size itself: `min(70vw, 22rem)` → `min(95vw, 34rem)`.
+
+**Manual/Advanced settings were completely unstyled, and the density level
+input was visibly cut off**: neither fieldset had ANY styling beyond a
+dashed top border — every label/input/select rendered as a bare browser
+default, and a plain `<input type="number">`'s small intrinsic width made
+its content/spinner clip within the fieldset. Added a full card-like
+treatment for `.settings-panel__manual-basic`/`.settings-panel__advanced`
+(border, padding, spacing) with every label stacked (text above control,
+matching the rest of the app) and every input/select/output given a
+consistent, comfortable, token-driven width (`inline-size: 100%; max-inline-
+size: 16rem`) instead of the browser's own tiny default. Also styled the
+Manual/Advanced toggle buttons themselves (previously bare) and the JAB
+format buttons/status paragraphs, which had classes but no rules.
+
+**"Choose File" padding**: increased `::file-selector-button` padding and
+added `margin-inline-end`, and made `.payload-input__file-label` stack the
+"File to send" text above the control (it previously had no layout at all,
+unlike the text label).
+
+**SHA-256 overflowing its parent**: the payload summary/review `<dl>`s use
+CSS grid (`max-content 1fr`); a grid item's default `min-width: auto`
+prevents it from shrinking below its content's intrinsic (unwrapped) width,
+so a 64-character hex string forced the column — and the card around it —
+wider than intended. Fixed with `min-width: 0` (lets the column actually
+shrink) plus `overflow-wrap: anywhere` (lets the value wrap once it does) on
+every `dd` that can carry a hash. Applied the same fix to the receiver's
+transfer-detection fields and verification hash (same bug class, same fix),
+even though the user only reported the sender side.
+
+Full suite re-verified after all four fixes: 406 unit tests, `tsc --noEmit`,
+prettier, 84 e2e tests, plus a real `pnpm build && pnpm preview` visual check
+(screenshots) confirming the QR size/sharpness, styled settings, file input
+spacing, and hash wrapping all render correctly in production.
+
+

@@ -95,3 +95,16 @@ elsewhere in this codebase rather than inventing a new one).
 version is acceptable first, with polish later"), this is intentionally not
 a final visual treatment.
 
+## Follow-up fix (2026-07-11): calibration QR code too small
+
+**User-reported issue**: displayed QR codes, including calibration's, were
+too small to scan comfortably. Split `.calibration-panel__frame` (the
+sender-side training-sequence QR) from `.calibration-panel__video` (the
+receiver-side camera preview) — they had shared one small `min(60vw, 14rem)`
+sizing rule, which made sense for the deliberately-small camera preview but
+not for a QR code meant to be scanned. The training QR is now sized and
+rendered identically to the main broadcast QR (US-069's `min(95vw, 34rem)`,
+`image-rendering: pixelated`, and `core/codec/qr`'s new fixed 640px render
+resolution), while the camera preview keeps its original small size.
+
+

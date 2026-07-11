@@ -48,14 +48,26 @@
 
 .calibration-panel__frame,
 .calibration-panel__video {
-  inline-size: min(60vw, 14rem);
-  aspect-ratio: 1;
   border-radius: var(--radius-md);
 }
 
+/* The camera preview stays modest — same reasoning as the Receiver
+   screen's own camera preview (US-070), it is never the focus here. */
+.calibration-panel__video {
+  inline-size: min(60vw, 14rem);
+  aspect-ratio: 1;
+}
+
+/* The rendered training-sequence QR code, on the other hand, needs to be
+   just as large and scannable as the real broadcast (US-069's frame) —
+   rendered at a fixed, high resolution (`core/codec/qr`), so `pixelated`
+   keeps it crisp at any size CSS scales it down to. */
 .calibration-panel__frame {
+  inline-size: min(95vw, 34rem);
+  aspect-ratio: 1;
   background: var(--color-white);
-  padding: var(--size-2);
+  padding: var(--size-3);
+  image-rendering: pixelated;
 }
 
 /* The minimum-wait hint is the guided flow's key instruction — give it its
@@ -86,6 +98,7 @@
   font-size: var(--font-size-lg);
   font-weight: 700;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .calibration-panel__recommendation[data-result] {
@@ -97,6 +110,7 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .calibration-panel__stored-result[data-result] {

@@ -51,6 +51,7 @@ export function renderSettingsPanel(
 
   const manualToggle = document.createElement("button");
   manualToggle.type = "button";
+  manualToggle.className = "settings-panel__toggle";
   manualToggle.textContent = "Manual";
   manualToggle.setAttribute("aria-expanded", "false");
   container.append(manualToggle);
@@ -188,6 +189,7 @@ function renderAdvancedSettings(
 ): void {
   const advancedToggle = document.createElement("button");
   advancedToggle.type = "button";
+  advancedToggle.className = "settings-panel__toggle";
   advancedToggle.textContent = "Advanced";
   advancedToggle.setAttribute("aria-expanded", "false");
   container.append(advancedToggle);

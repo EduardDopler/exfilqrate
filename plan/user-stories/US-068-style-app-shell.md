@@ -117,4 +117,28 @@ color on first load without waiting for an interaction. Verified via a fresh
 screenshot in both light and (system-preferred) dark mode. Full suite
 (406 unit, `tsc --noEmit`, prettier, 84 e2e) stayed green.
 
+## Follow-up fix (2026-07-11): theme toggle and diagnostics moved to a footer
+
+**User request**: move the theme toggle and About/Diagnostics into a footer
+that sits at the very end of the page — pinned to the bottom of the viewport
+when the page's content is short, but in normal document flow (revealed only
+by scrolling) once it isn't, rather than fixed/sticky.
+
+**Fix**: restructured `main.ts`'s shell markup into `<main class="app-shell__
+main">` (heading, mode selector, the New-Transfer/update toolbar, and both
+screens) followed by a sibling `<footer class="app-shell__footer">` (theme
+toggle, diagnostics). `shell.css`'s `.app-shell` is now `min-block-size:
+100dvh; display:flex; flex-direction:column`, with `.app-shell__main` set to
+`flex: 1 0 auto` — the classic CSS "sticky footer" pattern: `main` grows to
+fill any leftover viewport height, pushing the footer to the bottom when
+content is short, while a naturally taller `main` just pushes the footer
+below the fold with no special positioning at all, satisfying both halves of
+the request with the same, position-free layout. New Transfer and the update
+prompt stay in the header's toolbar (transfer-relevant actions), separate
+from the newly diagnostic-only footer. Verified visually (screenshot shows
+the footer flush against the viewport bottom on an empty page) and via the
+full suite (406 unit, `tsc --noEmit`, prettier, 84 e2e — `diagnostics-
+versions.spec.ts`'s class-based locators needed no changes since `renderDiagnostics`'s
+own markup/classes are untouched, only its container's parent moved).
+
 

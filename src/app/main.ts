@@ -36,9 +36,18 @@ const root = document.querySelector<HTMLDivElement>("#app");
 if (root) {
   root.classList.add("app-shell");
 
+  // Everything but the footer lives in `<main>`, which grows to fill the
+  // viewport (see `shell.css`) so the footer (theme toggle, diagnostics)
+  // always sits at the very end of the page: pinned to the bottom of the
+  // viewport when the page's content is short, and pushed below the fold
+  // — revealed only by scrolling like any other content — once it isn't.
+  const main = document.createElement("main");
+  main.className = "app-shell__main";
+  root.append(main);
+
   const header = document.createElement("header");
   header.className = "app-shell__header";
-  root.append(header);
+  main.append(header);
 
   const heading = document.createElement("h1");
   heading.className = "app-shell__heading";
@@ -50,18 +59,12 @@ if (root) {
   header.append(modeSelector);
   renderModeSelector(modeSelector, appState);
 
-  // Secondary actions (New Transfer, theme toggle, update prompt,
-  // diagnostics) share one unobtrusive toolbar row so none of them
-  // competes visually with mode selection, the shell's primary decision
-  // (US-068's "secondary actions are unobtrusive" scenario).
+  // New Transfer and the update prompt stay in the header's toolbar row —
+  // both are transfer-relevant actions, unlike the theme toggle and
+  // diagnostics below, which move to the footer.
   const toolbar = document.createElement("div");
   toolbar.className = "app-shell__toolbar";
-  root.append(toolbar);
-
-  const themeController = createThemeController();
-  const themeToggle = document.createElement("div");
-  toolbar.append(themeToggle);
-  renderThemeToggle(themeToggle, themeController);
+  main.append(toolbar);
 
   const newTransferAction = document.createElement("div");
   toolbar.append(newTransferAction);
@@ -71,19 +74,28 @@ if (root) {
   toolbar.append(updateAction);
   renderUpdateAction(updateAction, appState, updateCoordinator);
 
-  const diagnostics = document.createElement("div");
-  toolbar.append(diagnostics);
-  renderDiagnostics(diagnostics);
-
   const senderScreen = document.createElement("section");
   senderScreen.setAttribute("aria-label", "Sender");
-  root.append(senderScreen);
+  main.append(senderScreen);
   renderSenderScreen(senderScreen, appState);
 
   const receiverScreen = document.createElement("section");
   receiverScreen.setAttribute("aria-label", "Receiver");
-  root.append(receiverScreen);
+  main.append(receiverScreen);
   renderReceiverScreen(receiverScreen, appState);
+
+  const footer = document.createElement("footer");
+  footer.className = "app-shell__footer";
+  root.append(footer);
+
+  const themeController = createThemeController();
+  const themeToggle = document.createElement("div");
+  footer.append(themeToggle);
+  renderThemeToggle(themeToggle, themeController);
+
+  const diagnostics = document.createElement("div");
+  footer.append(diagnostics);
+  renderDiagnostics(diagnostics);
 
   const syncSenderVisibility = (
     snapshot: ReturnType<typeof appState.getState>,
