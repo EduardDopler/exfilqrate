@@ -42,6 +42,8 @@
   --color-amber-40: #f0a93a;
   --color-red-40: #f0554d;
   --color-red-60: #d23a32;
+  --color-purple-40: #a374db;
+  --color-purple-60: #7c4dbd;
 
   --font-sans:
     system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -88,6 +90,15 @@
   --color-scrollbar-thumb: light-dark(
     var(--color-gray-40),
     var(--color-gray-60)
+  );
+
+  /* A distinct accent for Calibration only (US-071), deliberately not the
+     app's primary accent — calibration is a separate, diagnostic activity
+     from ordinary sending/receiving and should read as visually distinct
+     wherever it appears, on both the Sender and Receiver screens. */
+  --color-calibration-accent: light-dark(
+    var(--color-purple-60),
+    var(--color-purple-40)
   );
 
   --shadow-elevation-1: 0 1px 2px rgb(0 0 0 / 8%);

@@ -1,6 +1,6 @@
 # US-071: Style Calibration
 
-**Status:** todo
+**Status:** in-review
 
 **Labels:** `user-story`, `epic: design`, `priority: could`, `area: ui`
 **Epic:** EPIC-12
@@ -51,3 +51,47 @@ Feature: Calibration styling
 - System Use Cases: SI-2.
 - Use Cases: UC-08, UC-09.
 - Related: US-045, US-046, US-049.
+
+## Analysis (2026-07-11)
+
+**Approach**: pure CSS (`src/app/styles/calibration.css`) plus one small,
+additive markup change (a visible `<h2>Calibration</h2>` heading in both the
+sender-side and receiver-side calibration panels, which previously only
+carried an `aria-label` — invisible to sighted users, so "reads as distinct"
+had no visual anchor at all before this ticket). Both panels already share
+the exact class `calibration-panel` (an existing, unplanned convenience), so
+one stylesheet styles both sides identically with zero duplication. Added one
+new semantic token, `--color-calibration-accent` (a dedicated purple, not the
+app's primary blue accent), to `tokens.css` — proportionate to the ticket's
+"visually distinct from ordinary send/receive" requirement, which a shared
+accent color can't satisfy on its own.
+
+**Affected files**: `src/app/styles/calibration.css` (new),
+`src/app/styles/tokens.css` (new accent token), `src/app/main.ts` (import),
+`src/app/sender/ui/calibration-panel.ts` and
+`src/app/receiver/ui/calibration-panel.ts` (heading element).
+
+**TDD school**: not applicable (styling/markup-class only). Verified with the
+full Vitest (406) and Playwright (81, unmodified — checked specifically that
+`sender-calibration.spec.ts`/`receiver-calibration*.spec.ts`'s scoped
+`page.getByRole("region", {name: "Calibration"})` locators still resolve;
+they do, since the region's accessible name comes from `aria-label`, not the
+new heading) suites, plus a manual visual check via the dev server.
+
+**Edge cases from the Gherkin**: "reads as distinct" — the dashed border and
+purple accent (heading, button, recommendation border) appear identically on
+both the Sender's training-sequence panel and the Receiver's measurement
+panel. "Guided flow" — Start/Finish buttons get the same prominent button
+treatment as the primary Start transfer button elsewhere, and the "wait at
+least Ns" sweep hint gets its own highlighted, left-bordered box so it reads
+as the flow's key instruction rather than incidental text. "Recommendation is
+prominent" — `.calibration-panel__recommendation` is styled as the single
+largest, boldest, most bordered element in the panel (an error/`ERR_
+NO_RELIABLE_CONFIG` outcome switches the same box to the danger color via its
+existing `data-result` attribute, reusing the pattern already established
+elsewhere in this codebase rather than inventing a new one).
+
+**Open questions**: none blocking. Per the ticket's own framing ("a minimal
+version is acceptable first, with polish later"), this is intentionally not
+a final visual treatment.
+

@@ -1,0 +1,109 @@
+/*
+ * Calibration styling (US-071), shared by the identical `.calibration-panel`
+ * class rendered on both the Sender (training-sequence playback) and
+ * Receiver (measurement) screens. Deliberately visually distinct from
+ * ordinary send/receive — a dashed border and a dedicated accent color
+ * (`--color-calibration-accent`, not the app's primary accent) mark it as
+ * its own diagnostic activity wherever it appears. A minimal, coherent
+ * treatment for now, per the ticket's own framing ("polish later").
+ */
+
+.calibration-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2);
+  padding: var(--size-4);
+  background: var(--color-surface);
+  border: 2px dashed var(--color-calibration-accent);
+  border-radius: var(--radius-lg);
+}
+
+.calibration-panel__heading {
+  margin: 0;
+  font-size: var(--font-size-base);
+  color: var(--color-calibration-accent);
+}
+
+.calibration-panel button {
+  align-self: flex-start;
+  padding: var(--size-2) var(--size-4);
+  border: 1px solid var(--color-calibration-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-calibration-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calibration-panel button:hover:not(:disabled) {
+  background: var(--color-calibration-accent);
+  color: var(--color-accent-contrast);
+}
+
+.calibration-panel__jab-note {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.calibration-panel__frame,
+.calibration-panel__video {
+  inline-size: min(60vw, 14rem);
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+}
+
+.calibration-panel__frame {
+  background: var(--color-white);
+  padding: var(--size-2);
+}
+
+/* The minimum-wait hint is the guided flow's key instruction — give it its
+   own highlighted box rather than plain paragraph text. */
+.calibration-panel__sweep-hint {
+  padding: var(--size-2) var(--size-3);
+  background: var(--color-surface-raised);
+  border-inline-start: 4px solid var(--color-calibration-accent);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+
+.calibration-panel__measurements {
+  margin: 0;
+  padding-inline-start: var(--size-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* The recommendation is the payoff of the whole flow — make it the most
+   prominent element in the panel. */
+.calibration-panel__recommendation {
+  padding: var(--size-3) var(--size-4);
+  background: var(--color-surface-raised);
+  border: 2px solid var(--color-calibration-accent);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  margin: 0;
+}
+
+.calibration-panel__recommendation[data-result] {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.calibration-panel__stored-result {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.calibration-panel__stored-result[data-result] {
+  color: var(--color-danger);
+}
+
+.calibration-panel__alternatives {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
