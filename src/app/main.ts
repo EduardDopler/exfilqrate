@@ -14,6 +14,7 @@ import {
 import { renderThemeToggle } from "./ui/theme-toggle";
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/motion.css";
 import "./styles/shell.css";
 import "./styles/sender.css";
 import "./styles/receiver.css";

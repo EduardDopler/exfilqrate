@@ -1,6 +1,6 @@
 # EPIC-12: Visual Design & Theming
 
-**Status:** todo
+**Status:** in-progress (all children in-review — ready for review)
 
 **Labels:** `epic`, `epic: design`, `priority: should`
 
@@ -82,3 +82,17 @@ the design pass.
 - System Use Cases: SI-3 (delivery/interaction), SI-4 (camera lifecycle).
 - Use Cases: UC-01, UC-05, UC-06, UC-08.
 - Skill: `modern-web-guidance` (consult before HTML/CSS work).
+
+## Progress note (2026-07-11)
+
+All seven children (US-066 through US-072) implemented, one commit each, on
+`epic/12-visual-design-and-theming` (branched off `main`, which already had
+every other epic merged). No cross-epic or same-epic blocks encountered — the
+only dependency chain (US-066 → US-067 → the four screen-styling tickets plus
+US-072) resolved in straight backlog order. 410 unit tests (406 + 4 new theme
+tests), `tsc --noEmit`, prettier, and 84 e2e tests (81 + 3 new
+motion/accessibility tests) all green. Two cross-cutting bugs were found and
+fixed during implementation (both recorded in the relevant tickets' own
+Analysis sections and in repo memory): a `[hidden]`-attribute cascade
+override (US-069) and a dark-mode accent-contrast failure below WCAG AA
+(US-072). Awaiting review; not yet merged into `main`.

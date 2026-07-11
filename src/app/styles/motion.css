@@ -1,0 +1,29 @@
+/*
+ * Cross-cutting motion (US-072). A single, reusable "celebrate" keyframe
+ * for a clear, fun success moment — applied where a screen has one (today,
+ * only the Receiver's verified state; future celebratory moments should
+ * reuse this rather than inventing another animation). Every duration
+ * comes from `tokens.css`, so `prefers-reduced-motion: reduce` already
+ * zeroes them there; the animation itself is additionally scoped to
+ * `prefers-reduced-motion: no-preference` so a user who prefers reduced
+ * motion never has it start playing at all — the success state's meaning
+ * (the checkmark, the success color, the "Verified" text) is conveyed
+ * identically either way, per this ticket's own AC.
+ */
+
+@keyframes celebrate-pop {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+
+  60% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

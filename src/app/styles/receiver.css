@@ -214,6 +214,17 @@
   background: var(--color-surface-raised);
 }
 
+/* A clear, fun success moment (US-072) — a one-shot "pop" on the
+   verification card the moment it becomes prominent. Absent entirely
+   under `prefers-reduced-motion: reduce` (see `motion.css`); the success
+   color, checkmark, and "Verified" text already convey the same meaning
+   with no motion at all, so removing the animation loses nothing. */
+@media (prefers-reduced-motion: no-preference) {
+  .receiver-screen--verified .verification {
+    animation: celebrate-pop var(--duration-slow) var(--easing-standard);
+  }
+}
+
 @media (max-width: 30rem) {
   .receiver-screen__video {
     align-self: center;

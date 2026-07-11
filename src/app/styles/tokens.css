@@ -82,7 +82,13 @@
   --color-text: light-dark(var(--color-gray-95), var(--color-gray-05));
   --color-text-muted: light-dark(var(--color-gray-60), var(--color-gray-40));
   --color-accent: light-dark(var(--color-blue-60), var(--color-blue-40));
-  --color-accent-contrast: var(--color-white);
+  /* Deliberately theme-aware, not a fixed white (US-072 contrast audit):
+     dark mode's lighter accent blue only reaches ~3.2:1 contrast against
+     white text (below the 4.5:1 AA minimum for normal text) but ~5.6:1
+     against this dark text — while light mode's darker accent blue is the
+     reverse (~4.7:1 against white, ~3.8:1 against dark text). Each theme
+     needs its own contrasting text color on the accent background. */
+  --color-accent-contrast: light-dark(var(--color-white), var(--color-gray-95));
   --color-success: light-dark(var(--color-green-60), var(--color-green-40));
   --color-warning: light-dark(var(--color-amber-30), var(--color-amber-40));
   --color-danger: light-dark(var(--color-red-60), var(--color-red-40));
