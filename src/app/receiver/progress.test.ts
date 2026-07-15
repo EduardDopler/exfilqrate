@@ -73,6 +73,68 @@ describe("createProgressEstimator", () => {
     expect(estimate.etaSeconds).toBeCloseTo(9, 5);
   });
 
+  it("ignores a long idle period before progress begins", () => {
+    const clock = fakeClock();
+    const estimator = createProgressEstimator(clock.now);
+
+    // The panel renders and reports 0% while the camera is still being aimed.
+    estimator.update(0);
+    clock.advance(120_000); // two minutes of aiming, no frames yet
+    estimator.update(0);
+
+    // Frames now flow steadily at 0.1 fraction/s.
+    clock.advance(1000);
+    estimator.update(0.1);
+    clock.advance(1000);
+    const estimate = estimator.update(0.2);
+
+    // The ETA reflects the recent 0.1/s rate (remaining 0.8 -> ~8s), not the
+    // two-minute idle period that would otherwise inflate it to minutes.
+    expect(estimate.etaSeconds).toBeCloseTo(8, 5);
+    expect(estimate.warnLongEstimate).toBe(false);
+  });
+
+  it("tracks the current rate over a recent window rather than the session average", () => {
+    const clock = fakeClock();
+    const estimator = createProgressEstimator(clock.now);
+
+    // A slow start: 0.1 over the first 10 seconds (0.01/s).
+    estimator.update(0);
+    clock.advance(10_000);
+    estimator.update(0.1);
+
+    // Then a much faster steady stretch of 0.1/s.
+    for (let i = 0; i < 4; i++) {
+      clock.advance(1000);
+      estimator.update(0.1 + (i + 1) * 0.1);
+    }
+
+    // Latest fraction 0.5 at a recent 0.1/s rate -> remaining 0.5 -> ~5s,
+    // not the ~14s a session-wide average would still be reporting.
+    const estimate = estimator.update(0.5);
+    expect(estimate.etaSeconds).toBeCloseTo(5, 0);
+  });
+
+  it("discards a previous transfer's samples when the fraction drops", () => {
+    const clock = fakeClock();
+    const estimator = createProgressEstimator(clock.now);
+
+    // A slow first transfer.
+    estimator.update(0);
+    clock.advance(10_000);
+    estimator.update(0.5);
+
+    // A new transfer resets progress to 0, then reads quickly at 0.2/s.
+    clock.advance(1000);
+    estimator.update(0);
+    clock.advance(1000);
+    const estimate = estimator.update(0.2);
+
+    // Remaining 0.8 at the new 0.2/s rate -> ~4s, uncontaminated by the
+    // slow first transfer.
+    expect(estimate.etaSeconds).toBeCloseTo(4, 5);
+  });
+
   it("clamps fractions outside [0, 1]", () => {
     const estimator = createProgressEstimator(() => 0);
 

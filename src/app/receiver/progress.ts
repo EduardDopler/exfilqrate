@@ -18,11 +18,26 @@ export interface ProgressEstimate {
 
 const LONG_ESTIMATE_THRESHOLD_SECONDS = 60;
 
+/**
+ * Only progress observed within this many milliseconds of the latest
+ * observation feeds the remaining-time estimate. Anchoring the rate to a
+ * recent window — rather than to the very first observation — keeps a long
+ * warm-up (the panel renders and calls `update(0)` while the camera is still
+ * being aimed, long before the first frame arrives) or a mid-transfer stall
+ * from permanently depressing the rate and inflating the ETA. @see US-033
+ */
+const RATE_WINDOW_MS = 5000;
+
+interface Observation {
+  readonly at: number;
+  readonly fraction: number;
+}
+
 export interface ProgressEstimator {
   /**
    * Records a new `fraction` observation and returns the current estimate.
    * The remaining-time estimate is derived from the *observed* rate of
-   * change between the first and latest observation, unless
+   * change over a recent sliding window (see `RATE_WINDOW_MS`), unless
    * `calibratedRatePerSecond` (fraction of the payload per second) is
    * given, in which case that rate is used instead — the calibration
    * result (EPIC-08), once available, is expected to be more reliable than
@@ -38,16 +53,30 @@ export interface ProgressEstimator {
 export function createProgressEstimator(
   now: () => number = () => Date.now(),
 ): ProgressEstimator {
-  let startedAt: number | undefined;
-  let startFraction = 0;
+  // Recent observations, oldest first. Pruned to a sliding window on each
+  // update so the rate reflects current throughput, not the whole session.
+  const samples: Observation[] = [];
 
   return {
     update(fraction, calibratedRatePerSecond) {
       const clampedFraction = Math.min(1, Math.max(0, fraction));
+      const at = now();
 
-      if (startedAt === undefined) {
-        startedAt = now();
-        startFraction = clampedFraction;
+      // A drop in fraction means a fresh transfer (or a conflict switch, or
+      // a reset) reused this estimator — discard the previous transfer's
+      // samples so its rate never bleeds into the new one.
+      const previous = samples[samples.length - 1];
+      if (previous && clampedFraction < previous.fraction) {
+        samples.length = 0;
+      }
+      samples.push({ at, fraction: clampedFraction });
+
+      // Drop observations that fell out of the window, but always keep the
+      // two most recent so a rate can still be computed when observations
+      // arrive sparsely.
+      const windowStart = at - RATE_WINDOW_MS;
+      while (samples.length > 2 && samples[0]!.at < windowStart) {
+        samples.shift();
       }
 
       if (clampedFraction >= 1) {
@@ -58,12 +87,10 @@ export function createProgressEstimator(
         };
       }
 
+      const oldest = samples[0]!;
       const ratePerSecond =
         calibratedRatePerSecond ??
-        observedRatePerSecond(
-          now() - startedAt,
-          clampedFraction - startFraction,
-        );
+        observedRatePerSecond(at - oldest.at, clampedFraction - oldest.fraction);
 
       let etaSeconds: number | undefined;
       if (ratePerSecond !== undefined && ratePerSecond > 0) {
