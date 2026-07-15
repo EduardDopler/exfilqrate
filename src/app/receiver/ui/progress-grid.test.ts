@@ -15,7 +15,7 @@ describe("computeGridCells", () => {
 
     const cells = computeGridCells(origins);
 
-    expect(cells.map((cell) => cell.char)).toEqual(["○", "◐", "●"]);
+    expect(cells.map((cell) => cell.char)).toEqual(["○", "◆", "●"]);
   });
 
   it("assigns the matching CSS class alongside each glyph", () => {

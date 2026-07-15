@@ -19,10 +19,10 @@ const ORIGIN_CLASS: Record<SymbolOrigin, string> = {
 
 // Distinct glyphs so each symbol's state is visible without relying on
 // color coding (US-036 reevaluation): missing is a hollow circle, direct
-// is a half-filled circle, reconstructed is a filled circle.
+// is a diamond, reconstructed is a filled circle.
 const ORIGIN_CHAR: Record<SymbolOrigin, string> = {
   missing: "\u25CB", // ○
-  direct: "\u25D0", // ◐
+  direct: "\u25C6", // ◆
   reconstructed: "\u25CF", // ●
 };
 

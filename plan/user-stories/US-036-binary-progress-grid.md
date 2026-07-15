@@ -92,14 +92,14 @@ test. The underlying `SymbolOrigin` derivation is already covered by
 Color alone did not survive contact with the unstyled app: with no CSS,
 every cell looked identical (an empty `<span>`), so progress was invisible
 regardless of the underlying class mapping. Added a distinct glyph per
-`SymbolOrigin` — missing `○`, direct `◐`, reconstructed `●` — set as each
+`SymbolOrigin` — missing `○`, direct `◆`, reconstructed `●` — set as each
 cell's `textContent` alongside its existing class, so state is legible
 without relying on color at all.
 
 Extracted the glyph/class mapping into a pure `computeGridCells(origins)`
 function (no DOM), letting it be unit-tested despite this module's
 DOM-heavy rest, per AGENTS.md's Vitest-logic/Playwright-DOM split. New
-`progress-grid.test.ts` covers: the ○/◐/● mapping, the paired CSS classes,
+`progress-grid.test.ts` covers: the ○/◆/● mapping, the paired CSS classes,
 and that cell count equals `origins.length` — confirming the grid's size
 tracks the transfer's source symbol count `k` rather than a fixed constant
 (so it scales with payload size).

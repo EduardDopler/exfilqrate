@@ -328,7 +328,7 @@ section.receiver-screen
 │   [role=img][aria-label="Binary progress grid: …"].progress-grid[hidden
 │   unless a file transfer]
 │   └── span.progress-grid__cell.progress-grid__cell--{missing|direct|
-│       reconstructed} × k  (glyphs ○ / ◐ / ●, not color alone)
+│       reconstructed} × k  (glyphs ○ / ◆ / ●, not color alone)
 ├── div.throughput-panel[hidden?]              (renderThroughput, US-064)
 │                                              "Decoded rate: …"
 ├── div                                       (renderPartialTextPreview, US-035)
