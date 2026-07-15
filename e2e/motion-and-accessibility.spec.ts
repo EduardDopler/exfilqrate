@@ -74,7 +74,7 @@ test.describe("Reduced motion and accessibility", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
 
-    const startButton = page.getByRole("button", { name: "Start transfer" });
+    const startButton = page.getByRole("button", { name: "Start Transfer" });
     const lightColors = await startButton.evaluate((el) => {
       const style = getComputedStyle(el);
       return { color: style.color, background: style.backgroundColor };

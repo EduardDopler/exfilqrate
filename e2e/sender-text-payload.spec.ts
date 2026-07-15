@@ -11,7 +11,7 @@ test.describe("Text payload input", () => {
     const textarea = page.getByLabel("Text to send");
     await expect(textarea).toBeVisible();
 
-    const start = page.getByRole("button", { name: "Start transfer" });
+    const start = page.getByRole("button", { name: "Start Transfer" });
     const status = page.getByRole("status");
 
     // Empty payload is rejected with ERR_EMPTY_PAYLOAD.

@@ -12,13 +12,13 @@ test.describe("Sender offered byte rate", () => {
     await expect(rate).toBeHidden();
 
     await page.getByLabel("Text to send").fill("hello broadcast");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     await expect(rate).toBeVisible();
     await expect(rate).toContainText("Offered rate:");
     await expect(rate).toContainText("not the receiver's confirmed rate");
 
-    await page.getByRole("button", { name: "Stop transfer" }).click();
+    await page.getByRole("button", { name: "Stop Transfer" }).click();
     await expect(rate).toBeHidden();
   });
 });

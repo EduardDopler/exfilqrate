@@ -17,7 +17,7 @@ test.describe("Receiver-may-be-done hint", () => {
     // its ~20% overrun margin) well under a couple of seconds, so the hint
     // appears quickly without slowing down the suite.
     await page.getByLabel("Text to send").fill("hi");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     await expect(hint).toBeVisible({ timeout: 5000 });
     await expect(hint).toContainText(
@@ -31,14 +31,14 @@ test.describe("Receiver-may-be-done hint", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hi");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     const hint = page.getByText("The receiver may be done by now", {
       exact: false,
     });
     await expect(hint).toBeVisible({ timeout: 5000 });
 
-    await page.getByRole("button", { name: "Stop transfer" }).click();
+    await page.getByRole("button", { name: "Stop Transfer" }).click();
     await expect(hint).toBeHidden();
   });
 });

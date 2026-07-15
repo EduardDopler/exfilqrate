@@ -136,22 +136,28 @@ before transmission starts:
 * An approximate transfer duration, clearly marked as approximate because total
   symbols to completion depend on receiver-side fountain overhead.
 * SHA-256 verification status or hash details.
-* The protocol compatibility version.
 * For image files: a thumbnail preview on the sender so the user can confirm the
   selected content.
 * A note that rapid flashing may occur during transmission.
 
 The SHA-256 shown in this summary must be computed lazily (debounced), not
-recomputed on every keystroke.
+recomputed on every keystroke. Because the full 64-character digest is rarely
+needed at a glance, only a short prefix needs to show by default, with a control
+to unfold the full value on request.
+
+The protocol compatibility version is deliberately not repeated in this summary:
+it is fixed for the running application session and is already shown in the
+About/Diagnostics area (see _App and Protocol Versioning_).
 
 The summary must update as the input changes and must be removed, rather than
 showing stale figures, when the input is cleared.
 
-Once "Start transfer" is pressed, the same summary must also show a random
+Once "Start Transfer" is pressed, the same summary must also show a random
 transfer ID for the transfer that is about to begin. The transfer ID matters
 far less than the rest of the summary, so it should be shown de-emphasized
-rather than as a regular field, and it must be cleared if the payload changes
-again before a new transfer starts.
+rather than as a regular field, reserving its space up front so its appearance
+does not shift the rest of the summary, and it must be cleared if the payload
+changes again before a new transfer starts.
 
 NOTE: Earlier revisions of this document specified transfer-ID/protocol-version/
 thumbnail/flashing-note disclosure as a separate "Sender Payload Review" shown

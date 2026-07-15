@@ -14,7 +14,7 @@ test.describe("New Transfer clears screen content", () => {
     const summary = page.getByRole("region", { name: "Payload summary" });
     await expect(summary).toBeVisible();
 
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
     await expect(summary).toContainText(/Transfer ID: \d+/);
 
     await page.getByRole("button", { name: "New Transfer" }).click();
@@ -24,7 +24,7 @@ test.describe("New Transfer clears screen content", () => {
     await expect(textarea).toHaveValue("");
     await expect(summary).toBeHidden();
     await expect(
-      page.getByRole("button", { name: "Start transfer" }),
+      page.getByRole("button", { name: "Start Transfer" }),
     ).toBeVisible();
   });
 
@@ -32,7 +32,7 @@ test.describe("New Transfer clears screen content", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hello broadcast");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     const frame = page.getByAltText("Barcode transmission in progress");
     await expect
@@ -44,7 +44,7 @@ test.describe("New Transfer clears screen content", () => {
     await page.getByRole("button", { name: "Sender" }).click();
     await expect(frame).toBeHidden();
     await expect(
-      page.getByRole("button", { name: "Start transfer" }),
+      page.getByRole("button", { name: "Start Transfer" }),
     ).toBeVisible();
   });
 

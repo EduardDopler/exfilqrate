@@ -13,7 +13,7 @@ test.describe("File payload input", () => {
     await expect(fileInput).toBeVisible();
     await expect(page.getByLabel("Text to send")).toBeHidden();
 
-    const start = page.getByRole("button", { name: "Start transfer" });
+    const start = page.getByRole("button", { name: "Start Transfer" });
     const status = page.getByRole("status");
 
     // Empty selection is rejected with ERR_EMPTY_PAYLOAD.

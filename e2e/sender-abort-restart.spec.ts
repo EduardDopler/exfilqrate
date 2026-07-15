@@ -9,7 +9,7 @@ test.describe("Abort and restart", () => {
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hello broadcast");
 
-    const control = page.getByRole("button", { name: "Start transfer" });
+    const control = page.getByRole("button", { name: "Start Transfer" });
     await control.click();
 
     const summary = page.getByRole("region", { name: "Payload summary" });
@@ -18,12 +18,12 @@ test.describe("Abort and restart", () => {
     const firstId = firstIdText?.match(/Transfer ID: (\d+)/)?.[1];
     expect(firstId).toBeTruthy();
 
-    await page.getByRole("button", { name: "Stop transfer" }).click();
+    await page.getByRole("button", { name: "Stop Transfer" }).click();
     await expect(
-      page.getByRole("button", { name: "Start transfer" }),
+      page.getByRole("button", { name: "Start Transfer" }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
     await expect(summary).toContainText(/Transfer ID: \d+/);
     const secondIdText = await summary.textContent();
     const secondId = secondIdText?.match(/Transfer ID: (\d+)/)?.[1];
@@ -45,8 +45,8 @@ test.describe("Abort and restart", () => {
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hello broadcast");
 
-    await page.getByRole("button", { name: "Start transfer" }).click();
-    await page.getByRole("button", { name: "Stop transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
+    await page.getByRole("button", { name: "Stop Transfer" }).click();
 
     // Lower to the most conservative preset before restarting.
     await page.getByRole("button", { name: "Reliable" }).click();
@@ -54,7 +54,7 @@ test.describe("Abort and restart", () => {
       page.getByRole("button", { name: "Reliable" }),
     ).toHaveAttribute("aria-pressed", "true");
 
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     const frame = page.getByAltText("Barcode transmission in progress");
     await expect

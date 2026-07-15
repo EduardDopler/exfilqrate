@@ -12,10 +12,10 @@ test.describe("Barcode broadcast", () => {
     await expect(frame).toBeHidden();
 
     await page.getByLabel("Text to send").fill("hello broadcast");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
     await expect(frame).toBeVisible();
 
-    await page.getByRole("button", { name: "Stop transfer" }).click();
+    await page.getByRole("button", { name: "Stop Transfer" }).click();
     await expect(frame).toBeHidden();
   });
 
@@ -25,7 +25,7 @@ test.describe("Barcode broadcast", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hello broadcast");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     const frame = page.getByAltText("Barcode transmission in progress");
     await expect
@@ -39,7 +39,7 @@ test.describe("Barcode broadcast", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hello broadcast");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     const frame = page.getByAltText("Barcode transmission in progress");
     await expect
@@ -59,7 +59,7 @@ test.describe("Barcode broadcast", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hello broadcast");
-    const control = page.getByRole("button", { name: "Start transfer" });
+    const control = page.getByRole("button", { name: "Start Transfer" });
     await control.click();
 
     const frame = page.getByAltText("Barcode transmission in progress");
@@ -67,11 +67,11 @@ test.describe("Barcode broadcast", () => {
       .poll(async () => frame.getAttribute("src"), { timeout: 5000 })
       .toMatch(/^data:image\/png/);
 
-    const stopControl = page.getByRole("button", { name: "Stop transfer" });
+    const stopControl = page.getByRole("button", { name: "Stop Transfer" });
     await expect(stopControl).toBeVisible();
     await stopControl.click();
     await expect(
-      page.getByRole("button", { name: "Start transfer" }),
+      page.getByRole("button", { name: "Start Transfer" }),
     ).toBeVisible();
 
     const stoppedSrc = await frame.getAttribute("src");
@@ -99,7 +99,7 @@ test.describe("Barcode broadcast", () => {
     await densityInput.fill("18");
     await densityInput.blur();
 
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     const frame = page.getByAltText("Barcode transmission in progress");
     await expect

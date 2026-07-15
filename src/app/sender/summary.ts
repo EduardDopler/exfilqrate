@@ -6,7 +6,7 @@
 // rather than recomputed on every keystroke; everything else is cheap
 // enough to recompute immediately.
 //
-// This is also the single box shown once "Start transfer" is pressed: what
+// This is also the single box shown once "Start Transfer" is pressed: what
 // was originally a separate preflight review (US-021) showed almost the
 // same facts a second time, so it was folded in here rather than kept as a
 // second box (see US-021's superseding note). `beginTransfer` adds a fresh

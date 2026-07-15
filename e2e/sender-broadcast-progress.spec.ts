@@ -19,7 +19,7 @@ test.describe("Visual sender broadcast progress", () => {
     });
 
     await expect(label).toBeHidden();
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
     await expect(label).toBeVisible();
 
     // The gauge fills in proportion to source symbols shown — value climbs
@@ -55,7 +55,7 @@ test.describe("Visual sender broadcast progress", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByLabel("Text to send").fill("hello broadcast");
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     const gauge = page.locator(".broadcast-progress__systematic");
     await expect
@@ -64,8 +64,8 @@ test.describe("Visual sender broadcast progress", () => {
       })
       .toBeGreaterThan(0);
 
-    await page.getByRole("button", { name: "Stop transfer" }).click();
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Stop Transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
 
     // A fresh transfer starts its gauge back at an empty systematic pass,
     // not wherever the previous transfer left off.

@@ -4,17 +4,28 @@
 // the SHA-256 once the debounce fires. Logic lives in `../summary.ts`; this
 // module is presentation only. @see US-060
 //
-// Also the sole box shown once "Start transfer" is pressed: a fresh
-// transfer ID and the protocol compatibility version appear alongside the
-// same figures, an image thumbnail appears for image files, and a flashing
-// warning note is always shown once a payload is present — folded in here
-// rather than kept as a separate preflight review (US-021's superseding
-// note). The transfer ID is shown as a de-emphasized caption, not a regular
-// field, since it matters far less than the rest of the summary.
+// Also the sole box shown once "Start Transfer" is pressed: a fresh
+// transfer ID appears alongside the same figures (as a de-emphasized
+// caption, not a regular field, since it matters far less than the rest of
+// the summary — its line is always reserved so it never shifts the rest of
+// the box when it appears), an image thumbnail appears for image files,
+// and a flashing warning note is always shown once a payload is present —
+// folded in here rather than kept as a separate preflight review (US-021's
+// superseding note). The protocol version is deliberately NOT repeated here
+// — it is fixed for the whole app session and already shown in the About/
+// Diagnostics area (US-050). The SHA-256 shows only a short prefix by
+// default, with a "…" button to unfold the full digest.
 
 import { isImageMimeType } from "../../core/io";
-import { PROTOCOL_VERSION } from "../../core/protocol";
-import type { LiveSummaryController, LiveSummaryState } from "../summary";
+import type {
+  HashStatus,
+  LiveSummaryController,
+  LiveSummaryState,
+} from "../summary";
+
+/** How many leading hex characters of the SHA-256 to show before the "…"
+ * unfold button reveals the rest. */
+const HASH_PREVIEW_LENGTH = 12;
 
 /**
  * Renders the live payload summary into `container`, replacing any prior
@@ -30,6 +41,12 @@ export function renderLiveSummary(
   container: HTMLElement,
   liveSummary: LiveSummaryController,
 ): void {
+  // Whether the full SHA-256 is currently unfolded — local presentation
+  // state only, reset whenever the underlying summary actually changes (a
+  // new payload, a settled digest, a begun transfer) so a stale expansion
+  // never lingers once the value behind it has changed.
+  let hashExpanded = false;
+
   const render = (state: LiveSummaryState): void => {
     container.replaceChildren();
 
@@ -78,20 +95,10 @@ export function renderLiveSummary(
     // authoritative (it is what actually gets embedded in the header); the
     // live preview's hash above is only ever shown before that.
     const effectiveHashStatus = transfer?.hashStatus ?? hashStatus;
-    addField(
-      fields,
-      "SHA-256",
-      effectiveHashStatus.state === "ready"
-        ? effectiveHashStatus.hash
-        : "Computing…",
-      "A cryptographic fingerprint the receiver checks the reconstructed payload against, to confirm nothing changed in transit.",
-    );
-    addField(
-      fields,
-      "Protocol version",
-      String(PROTOCOL_VERSION),
-      "Must match on both devices for a transfer to be readable.",
-    );
+    addHashField(fields, effectiveHashStatus, hashExpanded, () => {
+      hashExpanded = !hashExpanded;
+      render(liveSummary.getState());
+    });
 
     const flashingNote = document.createElement("p");
     flashingNote.className = "payload-summary__flashing-note";
@@ -99,16 +106,69 @@ export function renderLiveSummary(
       "Warning: rapid flashing may occur during transmission.";
     container.append(flashingNote);
 
-    if (transfer) {
-      const transferIdCaption = document.createElement("p");
-      transferIdCaption.className = "payload-summary__transfer-id";
-      transferIdCaption.textContent = `Transfer ID: ${transfer.id}`;
-      container.append(transferIdCaption);
-    }
+    // Always present (even before a transfer begins) so its reserved line
+    // height never shifts the rest of the box once a transfer starts —
+    // only its content changes.
+    const transferIdCaption = document.createElement("p");
+    transferIdCaption.className = "payload-summary__transfer-id";
+    transferIdCaption.textContent = transfer
+      ? `Transfer ID: ${transfer.id}`
+      : "";
+    container.append(transferIdCaption);
   };
 
   render(liveSummary.getState());
-  liveSummary.subscribe(render);
+  liveSummary.subscribe((state) => {
+    hashExpanded = false;
+    render(state);
+  });
+}
+
+/**
+ * Renders the SHA-256 term/value pair. Shows only a short prefix by
+ * default — the full 64-character digest is rarely needed at a glance and
+ * would otherwise dominate the box's width — with a "…" button that
+ * unfolds the rest on demand. @see US-060
+ */
+function addHashField(
+  list: HTMLDListElement,
+  hashStatus: HashStatus,
+  expanded: boolean,
+  onToggle: () => void,
+): void {
+  const dt = document.createElement("dt");
+  dt.textContent = "SHA-256";
+  dt.title =
+    "A cryptographic fingerprint the receiver checks the reconstructed payload against, to confirm nothing changed in transit.";
+
+  const dd = document.createElement("dd");
+  dd.className = "payload-summary__hash";
+
+  if (hashStatus.state !== "ready") {
+    dd.textContent = "Computing…";
+    list.append(dt, dd);
+    return;
+  }
+
+  const { hash } = hashStatus;
+  const value = document.createElement("span");
+  value.className = "payload-summary__hash-value";
+  value.textContent = expanded ? hash : hash.slice(0, HASH_PREVIEW_LENGTH);
+  dd.append(value, " ");
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "payload-summary__hash-toggle";
+  toggle.textContent = "…";
+  toggle.setAttribute("aria-expanded", String(expanded));
+  toggle.setAttribute(
+    "aria-label",
+    expanded ? "Hide full SHA-256" : "Show full SHA-256",
+  );
+  toggle.addEventListener("click", onToggle);
+  dd.append(toggle);
+
+  list.append(dt, dd);
 }
 
 /**

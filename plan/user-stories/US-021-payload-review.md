@@ -87,8 +87,10 @@ type, SHA-256) a second time, immediately after the first. `sender/review.ts`
 and `sender/ui/review-panel.ts` were removed; their remaining unique content
 (transfer ID, protocol version, image thumbnail, flashing note) was folded
 into `sender/summary.ts`/`sender/ui/summary-panel.ts` instead of kept as a
-separate box. The live summary now also owns a `beginTransfer()` method
-(called when "Start transfer" is pressed) that draws the fresh transfer ID
+separate box (the protocol version was removed again the same day — see
+US-060's "Follow-up polish" note — since it duplicated the About/Diagnostics
+area). The live summary now also owns a `beginTransfer()` method
+(called when "Start Transfer" is pressed) that draws the fresh transfer ID
 (US-044) and starts an independent SHA-256 digest of the exact payload about
 to be sent — kept separate from the live preview's own debounced digest so
 the broadcast can never start from a hash that does not match its bytes.

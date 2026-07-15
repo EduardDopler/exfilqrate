@@ -309,7 +309,28 @@
   font-size: var(--font-size-sm);
 }
 
+.payload-summary__hash {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-2);
+}
+
+.payload-summary__hash-toggle {
+  padding: 0 var(--size-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font: inherit;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
 .payload-summary__transfer-id {
+  /* Always present, even before its content is set (a fresh transfer's ID
+     appears here once Start is pressed) — reserving one line's height up
+     front means that appearance never shifts the rest of the box. */
+  min-block-size: 1lh;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -365,12 +386,14 @@
 }
 
 /* Once streaming, de-emphasize (never hide) the earlier, now-secondary
-   steps so the QR element above reads as the dominant focus. */
+   steps so the QR element above reads as the dominant focus. Opacity only
+   — changing font-size here as well used to reflow these cards to a
+   slightly smaller height, shifting the whole page the moment streaming
+   started. */
 .sender-screen--streaming .payload-input,
 .sender-screen--streaming .sender-screen__summary,
 .sender-screen--streaming .settings-panel {
   opacity: 0.6;
-  font-size: var(--font-size-sm);
 }
 
 @media (max-width: 30rem) {

@@ -140,12 +140,59 @@ for a single merged box. `sender/review.ts`/`sender/ui/review-panel.ts`
 (US-021) were removed; this module (`sender/summary.ts`) now also owns what
 they provided — a `beginTransfer(previousTransferId?)` method that draws a
 fresh transfer ID (US-044) and starts its own, independently-computed
-SHA-256 digest once "Start transfer" is pressed, kept separate from this
+SHA-256 digest once "Start Transfer" is pressed, kept separate from this
 module's own debounced preview digest so a broadcast can never start from a
 hash that does not match the bytes actually sent. `sender/ui/summary-panel.ts`
-now also renders the protocol version, an image thumbnail (US-028), a
-flashing-warning note (US-029) — all shown as soon as the summary appears,
-not gated on Start — and a de-emphasized transfer-ID caption once a
-transfer has begun. `sender/ui/screen.ts` no longer creates a separate
-review controller at all. See US-021's own superseding note for the other
+now also renders an image thumbnail (US-028) and a flashing-warning note
+(US-029) — both shown as soon as the summary appears, not gated on Start —
+and a de-emphasized transfer-ID caption once a transfer has begun.
+`sender/ui/screen.ts` no longer creates a separate review controller at
+all. See US-021's own superseding note for the other
 side of this merge.
+
+### Follow-up polish (2026-07-15, same day)
+
+Four small fixes after the merge above, all user-requested:
+
+1. **Dropped the protocol version from this box entirely** (it was briefly
+   folded in by the merge above) — it is fixed for the whole running
+   session and already shown in the About/Diagnostics area (US-050), so
+   repeating it here was itself redundant.
+2. **Fixed a layout shift when "Start Transfer" is pressed.** Two causes:
+   (a) `.sender-screen--streaming`'s de-emphasis rule reduced `font-size` in
+   addition to `opacity`, which reflowed the payload input/settings cards to
+   a slightly smaller height — dropped the `font-size` change, keeping only
+   `opacity`. (b) the transfer-ID caption only entered the DOM once a
+   transfer began — now always rendered (with empty text until then) and
+   given `min-block-size: 1lh` so its line is reserved up front and never
+   shifts anything when its text appears.
+3. **SHA-256 is now collapsed by default** to a 12-character prefix plus a
+   "…" button (`payload-summary__hash-toggle`, `aria-expanded`/
+   `aria-label="Show full SHA-256"`/`"Hide full SHA-256"`) that unfolds the
+   full 64-character digest on click — local presentation state
+   (`hashExpanded`) inside `summary-panel.ts`'s closure, reset whenever the
+   underlying summary state actually changes so a stale expansion never
+   survives past the value it was showing.
+4. **Capitalized the Start/Stop Transfer button text** ("Start transfer" →
+   "Start Transfer", "Stop transfer" → "Stop Transfer") in `screen.ts` and
+   every e2e spec referencing it by accessible name.
+
+**Real regression found and fixed while re-running the full e2e suite for
+the above**: `e2e/sender-broadcast.spec.ts`'s "stops rendering once the
+sender presses Stop" started failing consistently (not flaky — reproduced
+on every run). Root cause was a latent bug from the merge itself (not from
+items 1-4 above, just newly exposed by their timing): `screen.ts`'s
+`beginBroadcastOnceHashed` subscribed to `liveSummary` and called
+`onReady()` whenever `transfer.hashStatus.state === "ready"`, but never
+unsubscribed itself after firing. The live preview's own debounced digest
+(a separate, unrelated computation, scheduled back when the payload was
+typed) can settle *after* the broadcast has already started — even after
+it has been stopped — and since `update()` deliberately preserves an
+already-begun `transfer` across that preview settling (so a begun transfer
+survives an in-flight preview digest), that later, unrelated notify also
+satisfied `transfer.hashStatus.state === "ready"` and silently restarted
+the broadcast. Fixed by making `beginBroadcastOnceHashed` a true one-shot:
+it now unsubscribes itself the instant it fires, so no later notify —
+whatever triggers it — can ever call `onReady()` a second time for the
+same `startTransfer()` call. Verified stable over 3 repeated runs after
+the fix (previously failed 100% of runs, `--workers=1` and default both).

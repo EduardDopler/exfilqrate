@@ -88,7 +88,7 @@ interval, redundancy target, derived (read-only) chunk size.
 |`LiveSummaryController` (`sender/summary.ts`)
 |A live, debounced payload summary shown as soon as text/file input changes;
 also owns the transfer ID and independently-hashed digest once "Start
-transfer" is pressed (`beginTransfer`) — there is no separate preflight
+Transfer" is pressed (`beginTransfer`) — there is no separate preflight
 review controller, since it duplicated almost all of this state.
 |`"empty"` \| summary-with-hash-computing \| summary-with-hash-ready, each
 optionally carrying a `transfer: {id, hashStatus}` once begun.
@@ -250,14 +250,19 @@ section.sender-screen
 │   │                                          shown as soon as selected)
 │   ├── dl                                    (Characters/File name, Size, Type,
 │   │                                          Estimated source symbols,
-│   │                                          Estimated duration, SHA-256,
-│   │                                          Protocol version)
+│   │                                          Estimated duration, SHA-256 as
+│   │                                          span.payload-summary__hash-value
+│   │                                          (short prefix) + button.payload-
+│   │                                          summary__hash-toggle "…" that
+│   │                                          unfolds the full digest)
 │   ├── p.payload-summary__flashing-note       "Warning: rapid flashing…"
-│   └── p.payload-summary__transfer-id[hidden until Start] "Transfer ID: …"
-│                                              (de-emphasized caption, US-021)
+│   └── p.payload-summary__transfer-id         "Transfer ID: …" (always present,
+│                                              reserving its line so it never
+│                                              shifts the box; empty until
+│                                              Start; de-emphasized, US-021)
 ├── div                                       (renderSettingsPanel → .settings-panel)
 │   └── .settings-panel                      (see Settings Panel below)
-├── button.sender-screen__start               "Start transfer" / "Stop transfer"
+├── button.sender-screen__start               "Start Transfer" / "Stop Transfer"
 ├── p.sender-screen__status[role=status][aria-live=polite][data-result]
 ├── div.broadcast-view                        (createBroadcastView, US-024)
 │   ├── img.broadcast-view__frame[hidden?][alt="Barcode transmission in progress"]

@@ -25,16 +25,37 @@ test.describe("Live payload summary", () => {
     // rather than staying "Computing…" forever.
     await expect(summary).not.toContainText("Computing…", { timeout: 5000 });
 
-    // The same box also carries the protocol version and the flashing
-    // warning note, both shown as soon as a payload is present rather than
-    // waiting for a separate preflight step (US-021's superseding note).
-    await expect(summary).toContainText(/Protocol version\d+/);
+    // The flashing warning note is shown as soon as a payload is present,
+    // rather than waiting for a separate preflight step (US-021's
+    // superseding note). The protocol version is deliberately NOT repeated
+    // here — it is already shown in the About/Diagnostics area (US-050).
     await expect(summary).toContainText(
       "Warning: rapid flashing may occur during transmission.",
     );
   });
 
-  test("shows a transfer ID once Start transfer is pressed", async ({
+  test("shows only a short SHA-256 prefix, unfolding the full digest on request", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sender" }).click();
+
+    const summary = page.getByRole("region", { name: "Payload summary" });
+    await page.getByLabel("Text to send").fill("café ☕ second line");
+    await expect(summary).not.toContainText("Computing…", { timeout: 5000 });
+
+    const hashValue = summary.locator(".payload-summary__hash-value");
+    const fullHashPattern = /^[0-9a-f]{64}$/;
+    await expect(hashValue).not.toHaveText(fullHashPattern);
+
+    await page.getByRole("button", { name: "Show full SHA-256" }).click();
+    await expect(hashValue).toHaveText(fullHashPattern);
+    await expect(
+      page.getByRole("button", { name: "Hide full SHA-256" }),
+    ).toBeVisible();
+  });
+
+  test("shows a transfer ID once Start Transfer is pressed", async ({
     page,
   }) => {
     await page.goto("/");
@@ -44,7 +65,7 @@ test.describe("Live payload summary", () => {
     await page.getByLabel("Text to send").fill("hello");
     await expect(summary).not.toContainText("Transfer ID");
 
-    await page.getByRole("button", { name: "Start transfer" }).click();
+    await page.getByRole("button", { name: "Start Transfer" }).click();
     await expect(summary).toContainText(/Transfer ID: \d+/);
   });
 

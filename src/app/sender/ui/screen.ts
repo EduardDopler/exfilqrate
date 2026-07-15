@@ -68,7 +68,7 @@ export function renderSenderScreen(
   const startButton = document.createElement("button");
   startButton.type = "button";
   startButton.className = "sender-screen__start";
-  startButton.textContent = "Start transfer";
+  startButton.textContent = "Start Transfer";
   startButton.addEventListener("click", () => {
     if (broadcastView.isStreaming()) {
       stopTransfer();
@@ -95,7 +95,7 @@ export function renderSenderScreen(
 
   function stopTransfer(): void {
     broadcastView.stop();
-    startButton.textContent = "Start transfer";
+    startButton.textContent = "Start Transfer";
     // While streaming, the QR element becomes the dominant, easy-to-scan
     // focus (US-069) — this modifier class lets CSS de-emphasize (not
     // hide) payload input and settings rather than the reverse, without
@@ -132,7 +132,7 @@ export function renderSenderScreen(
           transferId,
           hash: state.transfer.hashStatus.hash,
         });
-        startButton.textContent = "Stop transfer";
+        startButton.textContent = "Stop Transfer";
         container.classList.add("sender-screen--streaming");
       });
     } catch (error) {
@@ -178,20 +178,28 @@ function beginBroadcastOnceHashed(
   liveSummary: ReturnType<typeof createLiveSummary>,
   onReady: () => void,
 ): () => void {
-  const state = liveSummary.getState();
-  if (
-    state.status === "ready" &&
-    state.transfer?.hashStatus.state === "ready"
-  ) {
+  const isReady = (state: ReturnType<typeof liveSummary.getState>): boolean =>
+    state.status === "ready" && state.transfer?.hashStatus.state === "ready";
+
+  if (isReady(liveSummary.getState())) {
     onReady();
     return () => {};
   }
-  return liveSummary.subscribe((current) => {
-    if (
-      current.status === "ready" &&
-      current.transfer?.hashStatus.state === "ready"
-    ) {
+
+  // A one-shot wait: once the hash is ready and `onReady` has fired,
+  // unsubscribe immediately. Without this, the live preview's own
+  // (unrelated) debounced digest can still settle later — e.g. after the
+  // broadcast has already started or even been stopped — and its notify
+  // would otherwise be seen here too, since a begun transfer's `transfer`
+  // field is deliberately preserved across preview updates; without
+  // unsubscribing, that stray notify would satisfy `isReady` again and
+  // incorrectly restart the broadcast.
+  let unsubscribe: () => void = () => {};
+  unsubscribe = liveSummary.subscribe((current) => {
+    if (isReady(current)) {
+      unsubscribe();
       onReady();
     }
   });
+  return unsubscribe;
 }
