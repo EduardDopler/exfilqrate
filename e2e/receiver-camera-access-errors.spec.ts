@@ -5,9 +5,17 @@ test.describe("Receiver camera access — errors", () => {
   test("shows ERR_CAMERA_ACCESS_DENIED with recovery instructions when denied", async ({
     page,
   }) => {
-    // No camera permission is granted in this context, and headless
-    // Chromium auto-denies getUserMedia without a fake-UI flag, so the
-    // request rejects with a real NotAllowedError — no stubbing needed.
+    // Headless Chromium auto-denies getUserMedia with a real NotAllowedError
+    // when no permission decision has been made, but headed Chromium instead
+    // shows a real (never-answered) permission prompt and hangs forever —
+    // so stub the rejection explicitly to stay deterministic in both modes.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: () =>
+          Promise.reject(new DOMException("denied", "NotAllowedError")),
+      });
+    });
+
     await page.goto("/");
     await page.getByRole("button", { name: "Receiver" }).click();
 
