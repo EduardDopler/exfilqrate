@@ -368,8 +368,12 @@
   accent-color: var(--color-accent);
 }
 
+/* Column, not row: the lap count text's width otherwise shares the row with
+   the gauge, so the gauge's rendered width kept changing as the lap number
+   grew digits (e.g. "Repair lap 1" vs "Repair lap 12"). */
 .broadcast-progress__repair {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: var(--size-2);
   font-size: var(--font-size-sm);
