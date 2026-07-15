@@ -128,7 +128,13 @@ export function renderLiveSummary(
  * Renders the SHA-256 term/value pair. Shows only a short prefix by
  * default — the full 64-character digest is rarely needed at a glance and
  * would otherwise dominate the box's width — with a "…" button that
- * unfolds the rest on demand. @see US-060
+ * unfolds the rest on demand. The value and button are plain inline
+ * siblings (a text span, a space, then the button), deliberately not laid
+ * out with `display: flex` in CSS: a flex row keeps the button as its own
+ * item beside the whole value, which looks wrong once the expanded
+ * 64-character hash wraps onto a second line — plain inline flow instead
+ * lets the button wrap naturally right after the last character, like any
+ * other word. @see US-060
  */
 function addHashField(
   list: HTMLDListElement,

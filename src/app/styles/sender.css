@@ -309,12 +309,6 @@
   font-size: var(--font-size-sm);
 }
 
-.payload-summary__hash {
-  display: flex;
-  align-items: baseline;
-  gap: var(--size-2);
-}
-
 .payload-summary__hash-toggle {
   /* No border/padding/background: a bordered "chip" button here is taller
      than a plain text line, so switching from "Computing…" (no button) to
