@@ -25,7 +25,7 @@ describe("createSenderSettings", () => {
     });
   });
 
-  it.each(["Reliable", "Balanced", "Fast", "Maximum"] as const)(
+  it.each(["Reliable", "Balanced", "Fast", "Aggressive"] as const)(
     "applies the %s preset's full concrete parameter tuple",
     (preset) => {
       const settings = createSenderSettings();
@@ -66,7 +66,7 @@ describe("createSenderSettings", () => {
     const settings = createSenderSettings();
     settings.selectPreset("Reliable");
 
-    settings.setField("frameRate", 3);
+    settings.setField("frameRate", 7);
     expect(settings.getState().preset).toBe("Custom");
 
     settings.setField("frameRate", PRESET_PARAMETERS.Reliable.frameRate);
@@ -103,7 +103,7 @@ describe("createSenderSettings", () => {
 // US-023: reject a density/ECC combination that cannot carry a header at all.
 describe("density/ECC validation", () => {
   it("rejects a density level too low for the current ECC level, leaving state unchanged", () => {
-    const settings = createSenderSettings(); // Balanced: densityLevel 25, ecc "Q"
+    const settings = createSenderSettings(); // Balanced: densityLevel 17, ecc "Q"
     const before = settings.getState();
 
     expect(() => settings.setField("densityLevel", 1)).toThrow(
@@ -185,13 +185,13 @@ describe("derived chunk size", () => {
 
   it("matches a preset's transmitted symbol size exactly", () => {
     const settings = createSenderSettings();
-    settings.selectPreset("Maximum");
+    settings.selectPreset("Aggressive");
 
     const state = settings.getState();
     expect(state.chunkSize).toBe(
       deriveChunkSize(
-        PRESET_PARAMETERS.Maximum.densityLevel,
-        PRESET_PARAMETERS.Maximum.eccLevel,
+        PRESET_PARAMETERS.Aggressive.densityLevel,
+        PRESET_PARAMETERS.Aggressive.eccLevel,
       ),
     );
   });

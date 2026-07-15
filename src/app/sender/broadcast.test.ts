@@ -221,7 +221,7 @@ describe("chunk size follows a manually lowered density level", () => {
   // stream keeps fitting and streaming real data after such a change.
   const lowered: SenderSettingsParameters = {
     ...PRESET_PARAMETERS.Balanced,
-    densityLevel: 18, // lowered manually from Balanced's 25
+    densityLevel: 14, // lowered manually from Balanced's 17
   };
 
   it("derives a smaller symbol size than the original preset's density level", () => {

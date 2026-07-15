@@ -19,7 +19,7 @@ export type CalibrationEccLevel = "L" | "M" | "Q" | "H";
  * identical union rather than a cross-layer import (see `EccLevel`, defined
  * independently in `core/protocol`, `core/codec/qr`, and `sender/settings`). */
 export type CalibrationRecommendedPresetLabel =
-  "Reliable" | "Balanced" | "Fast" | "Maximum" | "Custom";
+  "Reliable" | "Balanced" | "Fast" | "Aggressive" | "Custom";
 
 /**
  * The one JSON object ever written to `localStorage`, matching SI-2's
@@ -75,7 +75,7 @@ const PRESET_LABELS: readonly CalibrationRecommendedPresetLabel[] = [
   "Reliable",
   "Balanced",
   "Fast",
-  "Maximum",
+  "Aggressive",
   "Custom",
 ];
 

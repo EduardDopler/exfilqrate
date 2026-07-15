@@ -15,7 +15,7 @@ import {
 /** QR error-correction levels, from lowest to highest recovery. */
 export type EccLevel = "L" | "M" | "Q" | "H";
 
-export type PresetName = "Reliable" | "Balanced" | "Fast" | "Maximum";
+export type PresetName = "Reliable" | "Balanced" | "Fast" | "Aggressive";
 
 /** `Custom` is not selectable directly — it results from a manual deviation. */
 export type SelectableSettingsName = PresetName | "Custom";
@@ -46,51 +46,60 @@ export interface SenderSettings extends SenderSettingsParameters {
 }
 
 /**
- * Provisional preset → parameter mapping from US-003's spike. Values are
- * placeholders pending calibration (EPIC-08); only this table needs updating
- * if they are later corrected.
+ * Preset → parameter mapping. Retuned against real-device measurement
+ * (EPIC-08 calibration on the reference hardware): the Fast preset is the
+ * empirically-verified reliable ceiling (fps 5, ECC M, QR version 20) that
+ * still reads back at ~100% success, and Aggressive pushes just slightly
+ * beyond it for stronger devices/conditions. Only this table needs updating
+ * if the values are later recalibrated.
  *
  * No `chunkSize` field here (US-057) — it is derived from `densityLevel`/
  * `eccLevel` by `deriveChunkSize`, so a preset's declared density/ECC always
- * yields exactly the numbers this table used to hard-code (Reliable 152,
- * Balanced 521, Fast 1286, Maximum 2201): the largest source-symbol size a
- * degree-1 (systematic) data frame can carry at that density/ECC, measured
- * against the QR code's *optical* capacity — the raw byte-mode capacity
- * reduced by the ~33% Base64 transport encoding the receiver's
- * camera-scanning library requires (US-031), then minus the frame envelope.
+ * yields exactly the numbers this table used to hard-code (Reliable 131,
+ * Balanced 260, Fast 485, Aggressive 569): the largest source-symbol size a
+ * data frame can carry at that density/ECC, measured against the QR code's
+ * *optical* capacity — the raw byte-mode capacity reduced by the ~33% Base64
+ * transport encoding the receiver's camera-scanning library requires
+ * (US-031), then minus the frame envelope.
+ *
+ * `redundancyTarget` only feeds the theoretical preflight ETA and the
+ * "receiver may be done" hint timing (`estimate.ts`) — it does not change the
+ * endless live stream — so it *ascends* with the preset's aggressiveness: a
+ * riskier preset realistically needs more repair overhead before the
+ * receiver is likely done, so its hint should appear later.
  */
 export const PRESET_PARAMETERS: Record<PresetName, SenderSettingsParameters> = {
   Reliable: {
     barcodeFormat: "QR",
-    frameRate: 2,
+    frameRate: 3,
     eccLevel: "H",
-    densityLevel: 15,
+    densityLevel: 14,
     headerRepeatInterval: 5,
-    redundancyTarget: 0.5,
+    redundancyTarget: 0.25,
   },
   Balanced: {
     barcodeFormat: "QR",
-    frameRate: 5,
+    frameRate: 4,
     eccLevel: "Q",
-    densityLevel: 25,
+    densityLevel: 17,
     headerRepeatInterval: 10,
-    redundancyTarget: 0.25,
+    redundancyTarget: 0.4,
   },
   Fast: {
     barcodeFormat: "QR",
-    frameRate: 10,
-    eccLevel: "L",
-    densityLevel: 30,
-    headerRepeatInterval: 20,
-    redundancyTarget: 0.15,
+    frameRate: 5,
+    eccLevel: "M",
+    densityLevel: 20,
+    headerRepeatInterval: 10,
+    redundancyTarget: 0.6,
   },
-  Maximum: {
+  Aggressive: {
     barcodeFormat: "QR",
-    frameRate: 15,
-    eccLevel: "L",
-    densityLevel: 40,
-    headerRepeatInterval: 30,
-    redundancyTarget: 0.1,
+    frameRate: 7,
+    eccLevel: "M",
+    densityLevel: 22,
+    headerRepeatInterval: 15,
+    redundancyTarget: 0.75,
   },
 };
 

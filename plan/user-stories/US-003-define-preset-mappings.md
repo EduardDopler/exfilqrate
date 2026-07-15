@@ -10,7 +10,7 @@
 ## Story
 
 As the **project team**, I want concrete QR capacities, frame rates, and ECC
-mappings for the Reliable, Balanced, Fast, and Maximum presets, so that the
+mappings for the Reliable, Balanced, Fast, and Aggressive presets, so that the
 sender settings UI can be built on real values instead of placeholders.
 
 ## Context
@@ -27,7 +27,7 @@ Feature: Preset parameter mapping
   Scenario: Each preset maps to concrete parameters
     Given the QR encoder capacities and codec symbol sizes are known
     When the four presets are defined
-    Then Reliable, Balanced, Fast, and Maximum each map to a QR version/density,
+    Then Reliable, Balanced, Fast, and Aggressive each map to a QR version/density,
       an ECC level, a frame rate, a header interval, and a symbol/chunk size
     And each mapping records the conditions it targets
 ```
@@ -49,7 +49,7 @@ fountain codec (`luby-transform`) and US-002 fixed the QR codec (`qrcode`
 encoder, `qr-scanner` decoder) and captured the `qrcode` byte-mode capacity
 ceiling at version 40. This ticket picks a concrete QR version, ECC level,
 frame rate, header interval, and source-symbol (chunk) size for each of the
-four PRD presets (Reliable, Balanced, Fast, Maximum), each targeting a
+four PRD presets (Reliable, Balanced, Fast, Aggressive), each targeting a
 different operating condition, per the _Sender Settings_ and _Required
 Technical Discovery_ sections of the PRD.
 
@@ -97,6 +97,15 @@ libraries follow the QR standard rather than defining their own capacities.
   the chosen QR version/ECC pairs do not need to change.
 
 **Provisional preset mapping:**
+
+> **Superseded (2026-07-15).** The provisional spike values below — including
+> the old *Maximum* preset (renamed *Aggressive*) — were retuned against
+> real-device measurement on the reference hardware. The spike values assumed
+> best-case optics and misread badly above ~5 fps / ECC M / QR version 20 on
+> the reference device. The current authoritative table (Reliable v14/H,
+> Balanced v17/Q, Fast v20/M, Aggressive v22/M) lives in ADR 5
+> (`arc42/09_architecture_decisions.adoc`, 2026-07-15 finding) and the sender
+> settings module. The historical spike table below is kept for provenance.
 
 NOTE: The chunk sizes below were revised for `US-031` against *optical*
 capacity — the raw QR byte-mode capacity reduced by the ~33% Base64 transport

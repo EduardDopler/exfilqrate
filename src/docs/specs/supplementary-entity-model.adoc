@@ -108,7 +108,7 @@ manually; any deviation from a preset becomes `Custom`.
 |===
 | Attribute | Type | Notes
 
-| preset | enum {Reliable, Balanced, Fast, Maximum, Custom} | Default Balanced;
+| preset | enum {Reliable, Balanced, Fast, Aggressive, Custom} | Default Balanced;
   becomes Custom on any manual deviation.
 | barcodeFormat | enum {QR, JAB} | QR is the only enabled format in v1; JAB is
   visible but disabled.

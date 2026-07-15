@@ -32,15 +32,15 @@ const PRESET_NAMES: readonly PresetName[] = [
   "Reliable",
   "Balanced",
   "Fast",
-  "Maximum",
+  "Aggressive",
 ];
 
 const ECC_LEVELS: readonly EccLevel[] = ["L", "M", "Q", "H"];
 
 /** Extra frame rates (fps) swept independently of any preset, at Balanced's
  * density/ECC, so the frame-rate axis is exercised on its own. Chosen to
- * avoid duplicating a rate any preset already uses (2/5/10/15). */
-const EXTRA_FRAME_RATES: readonly number[] = [3, 8];
+ * avoid duplicating a rate any preset already uses (3/4/5/6). */
+const EXTRA_FRAME_RATES: readonly number[] = [8, 12];
 
 /**
  * Builds the fixed, deterministic calibration sweep: all four presets

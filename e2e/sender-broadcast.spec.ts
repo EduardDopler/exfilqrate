@@ -47,7 +47,7 @@ test.describe("Barcode broadcast", () => {
       .toMatch(/^data:image\/png/);
     const first = await frame.getAttribute("src");
 
-    // The default (Balanced) preset renders at 5 fps; header/data frames
+    // The default (Balanced) preset renders at 4 fps; header/data frames
     // differ, so within a couple of frame intervals the image must change —
     // proof the loop is still streaming, not a one-shot render.
     await expect

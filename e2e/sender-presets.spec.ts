@@ -21,12 +21,12 @@ test.describe("Sender presets", () => {
     await expect(manualToggle).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("marks Maximum as demanding", async ({ page }) => {
+  test("marks Aggressive as demanding", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
 
-    const maximum = page.getByRole("button", { name: /Maximum/ });
-    await expect(maximum).toContainText("demanding");
+    const aggressive = page.getByRole("button", { name: /Aggressive/ });
+    await expect(aggressive).toContainText("demanding");
   });
 
   test("selects a preset and marks it as the active choice", async ({

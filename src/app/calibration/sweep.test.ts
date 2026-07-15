@@ -13,7 +13,7 @@ describe("buildCalibrationSweep", () => {
     const presetNames = sweep
       .map((config) => config.presetName)
       .filter((name): name is NonNullable<typeof name> => name !== null);
-    expect(presetNames).toEqual(["Reliable", "Balanced", "Fast", "Maximum"]);
+    expect(presetNames).toEqual(["Reliable", "Balanced", "Fast", "Aggressive"]);
   });
 
   it("only ever sweeps QR (no barcodeFormat field lets anything else in)", () => {

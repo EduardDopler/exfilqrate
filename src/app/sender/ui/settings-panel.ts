@@ -1,6 +1,6 @@
 // Sender settings panel presentation (see arc42 05_building_block_view.adoc —
 // Sender Experience; 04_solution_strategy.adoc — Presets and Manual Control
-// Hierarchy). Shows presets first, with Maximum marked demanding, and a
+// Hierarchy). Shows presets first, with Aggressive marked demanding, and a
 // "Manual" toggle that reveals manual/advanced settings (US-023). Logic lives
 // in `../settings.ts`; this module is presentation only. @see US-022, US-023
 
@@ -12,12 +12,17 @@ import {
 } from "../settings";
 import { logDisplayedError } from "../../ui/error-log";
 
-const PRESET_NAMES: PresetName[] = ["Reliable", "Balanced", "Fast", "Maximum"];
+const PRESET_NAMES: PresetName[] = [
+  "Reliable",
+  "Balanced",
+  "Fast",
+  "Aggressive",
+];
 const ECC_LEVELS: EccLevel[] = ["L", "M", "Q", "H"];
 
 /**
  * Renders the settings panel into `container`: preset buttons first, with
- * Maximum marked demanding, and a Manual toggle that reveals manual basic
+ * Aggressive marked demanding, and a Manual toggle that reveals manual basic
  * settings (barcode format, frame rate) plus an Advanced toggle for ECC
  * level, density, header interval, redundancy target, and a derived,
  * read-only chunk size (US-057).
@@ -38,7 +43,7 @@ export function renderSettingsPanel(
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = preset;
-    if (preset === "Maximum") {
+    if (preset === "Aggressive") {
       const badge = document.createElement("span");
       badge.className = "settings-panel__demanding-badge";
       badge.textContent = " (demanding)";

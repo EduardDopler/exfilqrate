@@ -56,8 +56,8 @@ test.describe("Calibration training sequence", () => {
 
     const status = calibration.locator(".calibration-panel__status");
     // A full lap of the fixed sweep takes only a few seconds (the fastest
-    // presets run at up to 15 fps); wait for it to wrap around to "Lap 2"
-    // rather than stopping on its own after one pass.
+    // configurations run at up to 12 fps); wait for it to wrap around to
+    // "Lap 2" rather than stopping on its own after one pass.
     await expect(status).toContainText(/^Lap 2 /, { timeout: 15000 });
 
     await calibration

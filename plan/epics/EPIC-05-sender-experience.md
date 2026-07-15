@@ -20,7 +20,7 @@ stream, with clear review and control.
 - Text mode (UTF-8, no normalization) and File mode (exact bytes + metadata).
 - Preflight review screen with type, size, hash, transfer ID, protocol version,
   and image thumbnail.
-- Preset settings (Reliable, Balanced, Fast, Maximum) plus manual/advanced.
+- Preset settings (Reliable, Balanced, Fast, Aggressive) plus manual/advanced.
 - Transmission start/stop, continuous streaming, and abort/restart with a new
   transfer ID.
 - Sender-side "receiver may be done" message and flashing warning.

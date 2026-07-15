@@ -61,7 +61,7 @@ The application's only persistent storage trace is calibration test results. In 
 
 To provide intuitive execution for basic operators while preserving low-level optimization controls for complex situations, exfilqrate models settings as a hierarchical configuration:
 
-* *Presets (Default):* Offers standard pre-tuned profiles (*Reliable*, *Balanced*, *Fast*, and *Maximum*), mapping directly to established mathematical combinations of QR ECC levels, symbol densities, and frame rates.
+* *Presets (Default):* Offers standard pre-tuned profiles (*Reliable*, *Balanced*, *Fast*, and *Aggressive*), mapping directly to established mathematical combinations of QR ECC levels, symbol densities, and frame rates.
 * *Manual Basic:* Hides complexity, only exposing barcode format and frame rate overrides.
 * *Manual Advanced:* A deeper toggle exposing header iteration counts, density thresholds, and ECC margins, plus a derived, read-only fountain block chunk size that follows automatically from density and ECC (US-057).
 * Any manual adjustment instantly shifts the preset state to *Custom*, preventing diagnostic confusion.

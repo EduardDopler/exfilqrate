@@ -14,7 +14,7 @@ configuration without understanding QR internals.
 
 ## Context
 
-The settings UI shows presets first: Reliable, Balanced, Fast, Maximum. Manual
+The settings UI shows presets first: Reliable, Balanced, Fast, Aggressive. Manual
 settings are hidden until requested.
 
 ## Acceptance Criteria
@@ -25,12 +25,12 @@ Feature: Sender presets
   Scenario: Presets shown first
     Given the sender settings UI
     When it opens
-    Then Reliable, Balanced, Fast, and Maximum presets are shown first
+    Then Reliable, Balanced, Fast, and Aggressive presets are shown first
     And manual settings are hidden until I choose Manual
 
-  Scenario: Maximum is marked demanding
+  Scenario: Aggressive is marked demanding
     Given the preset list
-    When I view Maximum
+    When I view Aggressive
     Then it is clearly marked as demanding
 
   Scenario: Preset applies concrete parameters
@@ -55,7 +55,7 @@ It holds a `SenderSettings` snapshot (per `supplementary-entity-model.adoc`:
 `headerRepeatInterval`, `redundancyTarget`, `chunkSize`), defaulting to
 `Balanced` per the entity model's "Default Balanced" note.
 `PRESET_PARAMETERS` is a literal table transcribing US-003's provisional
-mapping (Reliable/Balanced/Fast/Maximum → QR version/density, ECC level, frame
+mapping (Reliable/Balanced/Fast/Aggressive → QR version/density, ECC level, frame
 rate, header interval, chunk size, redundancy target). `selectPreset(name)`
 applies a preset's full parameter tuple atomically. `setField(key, value)`
 (added now so US-023 can build directly on it) applies one manual change and
@@ -71,11 +71,11 @@ implementation shared by both entry points.
 - `src/app/sender/settings.test.ts` (new) — Vitest logic tests.
 - `src/app/sender/ui/settings-panel.ts` (new) — renders the four preset
   buttons first, a "Manual" toggle that reveals/hides the manual panel
-  (populated by US-023), and marks Maximum as demanding.
+  (populated by US-023), and marks Aggressive as demanding.
 - `src/app/sender/ui/screen.ts` — mounts the settings panel above the start
   control.
 - `e2e/sender-presets.spec.ts` (new) — Playwright test for "presets shown
-  first, manual hidden until chosen" and "Maximum marked demanding" (DOM
+  first, manual hidden until chosen" and "Aggressive marked demanding" (DOM
   presentation); the parameter-mapping scenario is unit-tested since it is
   pure data, not DOM behavior.
 
@@ -86,8 +86,8 @@ collaborators to mock.
 **Edge cases from the Gherkin:**
 
 - Presets shown first, manual hidden until requested — DOM/e2e assertion.
-- Maximum clearly marked demanding — DOM/e2e assertion (a visible "demanding"
-  label/badge on the Maximum button).
+- Aggressive clearly marked demanding — DOM/e2e assertion (a visible "demanding"
+  label/badge on the Aggressive button).
 - Preset applies the full concrete tuple — unit test asserts every field
   from `PRESET_PARAMETERS` lands in the coordinator's state after
   `selectPreset`.

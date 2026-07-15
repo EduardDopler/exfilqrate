@@ -21,7 +21,7 @@ library choices and concrete preset values instead of placeholders.
 - Select or build the fountain-style erasure codec (permissive, no copyleft).
 - Select the QR encoder and decoder libraries.
 - Define initial QR capacities, frame rates, and ECC mappings for the Reliable,
-  Balanced, Fast, and Maximum presets.
+  Balanced, Fast, and Aggressive presets.
 - Evaluate license, browser, offline-PWA, and performance risk.
 - Publish a short decision record naming choices, rejected alternatives, and
   remaining risks.

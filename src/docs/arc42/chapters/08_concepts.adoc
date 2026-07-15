@@ -50,7 +50,7 @@ class FilePayload {
 }
 
 class SenderSettings {
-  + preset : enum {Reliable, Balanced, Fast, Maximum, Custom}
+  + preset : enum {Reliable, Balanced, Fast, Aggressive, Custom}
   + barcodeFormat : enum {QR, JAB}
   + frameRate : number
   + eccLevel : string

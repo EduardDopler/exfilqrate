@@ -165,7 +165,7 @@ Required presets:
 * Reliable: conservative configuration for difficult conditions.
 * Balanced: default recommendation for unknown conditions.
 * Fast: favors throughput under good lighting and camera conditions.
-* Maximum: highest supported QR settings, clearly marked as demanding.
+* Aggressive: pushes past the reliable ceiling for strong devices, clearly marked as demanding (misreads are expected when conditions fall short).
 
 The PRD defines preset intent only. Exact QR capacities, frame rates, and ECC
 mappings must be set after QR library selection and calibration testing, then
@@ -541,7 +541,7 @@ The spike must decide:
 * Whether to adopt or build the fountain-code implementation.
 * Which QR encoder and decoder libraries to use.
 * The initial QR capacities, frame rates, and ECC mappings for Reliable,
-  Balanced, Fast, and Maximum presets.
+  Balanced, Fast, and Aggressive presets.
 
 The spike must evaluate:
 

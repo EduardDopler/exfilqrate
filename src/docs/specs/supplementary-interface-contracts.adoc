@@ -249,7 +249,7 @@ interface StoredCalibrationResult {
   measuredDecodeRate: number;
   estimatedThroughput: number;
   /** Preset name when the recommendation matches a preset. */
-  recommendedPreset?: "reliable" | "balanced" | "fast" | "maximum";
+  recommendedPreset?: "reliable" | "balanced" | "fast" | "aggressive";
   /** Explicit settings tuple when no preset matches. */
   recommendedSettings?: HeaderSenderSettings;
 }
