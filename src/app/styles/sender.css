@@ -316,13 +316,17 @@
 }
 
 .payload-summary__hash-toggle {
-  padding: 0 var(--size-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
-  color: var(--color-text-muted);
+  /* No border/padding/background: a bordered "chip" button here is taller
+     than a plain text line, so switching from "Computing…" (no button) to
+     the resolved hash (with this button) shifted the row's height. Styled
+     as inline text instead, matching the surrounding line exactly. */
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
   font: inherit;
-  line-height: 1.4;
+  line-height: inherit;
+  text-decoration: underline;
   cursor: pointer;
 }
 
