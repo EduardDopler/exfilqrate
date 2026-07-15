@@ -79,6 +79,28 @@ that the hash eventually resolves, rather than mocking those collaborators.
 This matches the established pattern for every other factory-style
 controller in this codebase (`core/state`, `core/pwa`, `sender/settings`).
 
+## Superseding note (2026-07-15)
+
+The user observed that this preflight review and US-060's live payload
+summary showed almost identical facts (size, characters/file name, MIME
+type, SHA-256) a second time, immediately after the first. `sender/review.ts`
+and `sender/ui/review-panel.ts` were removed; their remaining unique content
+(transfer ID, protocol version, image thumbnail, flashing note) was folded
+into `sender/summary.ts`/`sender/ui/summary-panel.ts` instead of kept as a
+separate box. The live summary now also owns a `beginTransfer()` method
+(called when "Start transfer" is pressed) that draws the fresh transfer ID
+(US-044) and starts an independent SHA-256 digest of the exact payload about
+to be sent — kept separate from the live preview's own debounced digest so
+the broadcast can never start from a hash that does not match its bytes.
+The transfer ID is now shown as a de-emphasized caption rather than a
+regular field, since it matters far less than the rest of the summary (the
+user's own assessment). See US-060's own superseding note for the other
+side of this merge. `e2e/sender-payload-review.spec.ts` was removed; its
+scenarios now live in `e2e/sender-live-payload-summary.spec.ts` and
+`e2e/sender-payload-change-resets-transfer.spec.ts` (renamed from
+`sender-payload-change-resets-review.spec.ts`, US-063). PRD's separate
+_Sender Payload Review_ section was merged into _Sender Payload Feedback_.
+
 **Edge cases from the Gherkin:** file payloads with no MIME type/name (already
 modeled as `null` by US-020) render as literal "unknown" rather than a blank
 field, so the review never silently omits a row. The SHA-256 field shows an

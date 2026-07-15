@@ -86,13 +86,12 @@ interval, redundancy target, derived (read-only) chunk size.
 (JAB) are rejections, not states.
 
 |`LiveSummaryController` (`sender/summary.ts`)
-|A live, debounced payload summary shown as soon as text/file input changes.
-|`"empty"` \| summary-with-hash-computing \| summary-with-hash-ready.
-
-|`PayloadReviewController` (`sender/review.ts`)
-|The preflight review once "Start transfer" is pressed: transfer ID, protocol
-version, hash status.
-|`hashStatus: {state:"computing"}` \| `{state:"ready", hash}`.
+|A live, debounced payload summary shown as soon as text/file input changes;
+also owns the transfer ID and independently-hashed digest once "Start
+transfer" is pressed (`beginTransfer`) — there is no separate preflight
+review controller, since it duplicated almost all of this state.
+|`"empty"` \| summary-with-hash-computing \| summary-with-hash-ready, each
+optionally carrying a `transfer: {id, hashStatus}` once begun.
 
 |`BroadcastView` (`sender/ui/broadcast-view.ts`)
 |The timed QR-frame render loop, the broadcast progress gauge, the offered
@@ -170,11 +169,11 @@ summary hiding its `role="region"` while empty). Hidden panels use the native
 === Class-name and ARIA conventions already in use
 
 * BEM-flavored class names scoped per component: `sender-screen__status`,
-  `payload-review__thumbnail`, `progress-grid__cell--reconstructed`, etc. A
+  `payload-summary__thumbnail`, `progress-grid__cell--reconstructed`, etc. A
   styling pass should keep using `block__element--modifier` for any new
   classes so the convention stays consistent.
 * Landmark/labeling: every substantial panel sets
-  `role="region" aria-label="…"` (Payload review, Payload summary, Transfer
+  `role="region" aria-label="…"` (Payload summary, Transfer
   detection, Transfer progress, Transfer verification, Delivery, Aiming
   guidance, Protocol compatibility (as `role="alert"`), Competing transfer (as
   `role="alertdialog"`)).
@@ -245,22 +244,21 @@ section.sender-screen
 │   │   └── textarea.payload-input__text[aria-label="Text to send"]
 │   └── label.payload-input__file-label[hidden?]
 │       └── input.payload-input__file[type=file][aria-label="File to send"]
-├── div.sender-screen__summary               (renderLiveSummary, US-060)
+├── div.sender-screen__summary               (renderLiveSummary, US-060/US-021)
 │   [role=region aria-label="Payload summary"][hidden while empty]
-│   └── dl                                   (Characters/File name, Size, Type,
-│                                              Estimated source symbols,
-│                                              Estimated duration, SHA-256)
+│   ├── img.payload-summary__thumbnail        (image payloads only, US-028;
+│   │                                          shown as soon as selected)
+│   ├── dl                                    (Characters/File name, Size, Type,
+│   │                                          Estimated source symbols,
+│   │                                          Estimated duration, SHA-256,
+│   │                                          Protocol version)
+│   ├── p.payload-summary__flashing-note       "Warning: rapid flashing…"
+│   └── p.payload-summary__transfer-id[hidden until Start] "Transfer ID: …"
+│                                              (de-emphasized caption, US-021)
 ├── div                                       (renderSettingsPanel → .settings-panel)
 │   └── .settings-panel                      (see Settings Panel below)
 ├── button.sender-screen__start               "Start transfer" / "Stop transfer"
 ├── p.sender-screen__status[role=status][aria-live=polite][data-result]
-├── div.sender-screen__review                 (renderPayloadReview, US-021)
-│   [role=region aria-label="Payload review"] (only once a transfer starts)
-│   ├── img.payload-review__thumbnail         (image payloads only, US-028)
-│   ├── dl.payload-review__fields             (Payload type, Characters/File
-│   │                                          name, Size, Type, SHA-256,
-│   │                                          Transfer ID, Protocol version)
-│   └── p.payload-review__flashing-note        "Warning: rapid flashing…"
 ├── div.broadcast-view                        (createBroadcastView, US-024)
 │   ├── img.broadcast-view__frame[hidden?][alt="Barcode transmission in progress"]
 │   ├── div.broadcast-progress[role=group]    (US-061)

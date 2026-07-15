@@ -24,6 +24,28 @@ test.describe("Live payload summary", () => {
     // The digest settles to a real value shortly after typing stops,
     // rather than staying "Computing…" forever.
     await expect(summary).not.toContainText("Computing…", { timeout: 5000 });
+
+    // The same box also carries the protocol version and the flashing
+    // warning note, both shown as soon as a payload is present rather than
+    // waiting for a separate preflight step (US-021's superseding note).
+    await expect(summary).toContainText(/Protocol version\d+/);
+    await expect(summary).toContainText(
+      "Warning: rapid flashing may occur during transmission.",
+    );
+  });
+
+  test("shows a transfer ID once Start transfer is pressed", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Sender" }).click();
+
+    const summary = page.getByRole("region", { name: "Payload summary" });
+    await page.getByLabel("Text to send").fill("hello");
+    await expect(summary).not.toContainText("Transfer ID");
+
+    await page.getByRole("button", { name: "Start transfer" }).click();
+    await expect(summary).toContainText(/Transfer ID: \d+/);
   });
 
   test("shows a live summary with file name and MIME type on file selection", async ({

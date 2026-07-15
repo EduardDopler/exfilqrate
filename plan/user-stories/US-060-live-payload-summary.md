@@ -131,3 +131,21 @@ Gherkin scenario here required a live announcement anyway.
 (the PRD says only "shortly after typing stops") — chosen and documented in
 `summary.ts`, the same "PRD deliberately underspecifies this" situation as
 US-026's duration-estimate formula.
+
+## Superseding note (2026-07-15)
+
+The user pointed out that this live summary and US-021's preflight review
+showed almost the same facts twice, one right after the other, and asked
+for a single merged box. `sender/review.ts`/`sender/ui/review-panel.ts`
+(US-021) were removed; this module (`sender/summary.ts`) now also owns what
+they provided — a `beginTransfer(previousTransferId?)` method that draws a
+fresh transfer ID (US-044) and starts its own, independently-computed
+SHA-256 digest once "Start transfer" is pressed, kept separate from this
+module's own debounced preview digest so a broadcast can never start from a
+hash that does not match the bytes actually sent. `sender/ui/summary-panel.ts`
+now also renders the protocol version, an image thumbnail (US-028), a
+flashing-warning note (US-029) — all shown as soon as the summary appears,
+not gated on Start — and a de-emphasized transfer-ID caption once a
+transfer has begun. `sender/ui/screen.ts` no longer creates a separate
+review controller at all. See US-021's own superseding note for the other
+side of this merge.

@@ -62,7 +62,7 @@ The technical context describes the technical boundaries of exfilqrate inside th
 LAYOUT_WITH_LEGEND()
 
 System_Boundary(sender_boundary, "Sender Device (Browser Sandbox)") {
-    Container(sender_ui, "Sender UI Client", "Vanilla JS / TypeScript", "Presents entry panel, presets, preflight payload review, and displays high-speed barcode loop.")
+    Container(sender_ui, "Sender UI Client", "Vanilla JS / TypeScript", "Presents entry panel, presets, a live payload summary, and displays high-speed barcode loop.")
     Container(erasure_enc, "Erasure Encoder module", "TypeScript / Core Logic", "Hashes payload with SHA-256, splits chunk sizes, and creates fountain-encoded source & repair symbols.")
     Container(qr_gen, "QR Code Generator", "JS Library", "Encodes symbols into binary physical QR matrices on the fly.")
 }

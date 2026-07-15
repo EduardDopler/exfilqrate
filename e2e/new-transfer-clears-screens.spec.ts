@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // US-062: New Transfer clears the Sender and Receiver screens.
 test.describe("New Transfer clears screen content", () => {
-  test("clears the sender's payload, summary, and review on New Transfer", async ({
+  test("clears the sender's payload and summary on New Transfer", async ({
     page,
   }) => {
     await page.goto("/");
@@ -15,8 +15,7 @@ test.describe("New Transfer clears screen content", () => {
     await expect(summary).toBeVisible();
 
     await page.getByRole("button", { name: "Start transfer" }).click();
-    const review = page.getByRole("region", { name: "Payload review" });
-    await expect(review).toBeVisible();
+    await expect(summary).toContainText(/Transfer ID: \d+/);
 
     await page.getByRole("button", { name: "New Transfer" }).click();
 
@@ -24,7 +23,6 @@ test.describe("New Transfer clears screen content", () => {
     await page.getByRole("button", { name: "Sender" }).click();
     await expect(textarea).toHaveValue("");
     await expect(summary).toBeHidden();
-    await expect(review).toBeHidden();
     await expect(
       page.getByRole("button", { name: "Start transfer" }),
     ).toBeVisible();

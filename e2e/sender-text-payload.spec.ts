@@ -19,13 +19,13 @@ test.describe("Text payload input", () => {
     await expect(status).toContainText("ERR_EMPTY_PAYLOAD");
 
     // Entering text lets the payload be prepared, byte-exact, and shown in
-    // the preflight review (US-021).
+    // the payload summary (US-060/US-021).
     const text = "café ☕ second line";
     await textarea.fill(text);
     await start.click();
     const byteSize = new TextEncoder().encode(text).byteLength;
-    const review = page.getByRole("region", { name: "Payload review" });
-    await expect(review).toContainText(`${byteSize} bytes`);
+    const summary = page.getByRole("region", { name: "Payload summary" });
+    await expect(summary).toContainText(`${byteSize} bytes`);
     await expect(status).not.toContainText("ERR_EMPTY_PAYLOAD");
   });
 

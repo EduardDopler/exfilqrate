@@ -12,10 +12,10 @@ test.describe("Abort and restart", () => {
     const control = page.getByRole("button", { name: "Start transfer" });
     await control.click();
 
-    const review = page.getByRole("region", { name: "Payload review" });
-    await expect(review).toContainText(/Transfer ID\d+/);
-    const firstIdText = await review.textContent();
-    const firstId = firstIdText?.match(/Transfer ID(\d+)/)?.[1];
+    const summary = page.getByRole("region", { name: "Payload summary" });
+    await expect(summary).toContainText(/Transfer ID: \d+/);
+    const firstIdText = await summary.textContent();
+    const firstId = firstIdText?.match(/Transfer ID: (\d+)/)?.[1];
     expect(firstId).toBeTruthy();
 
     await page.getByRole("button", { name: "Stop transfer" }).click();
@@ -24,9 +24,9 @@ test.describe("Abort and restart", () => {
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Start transfer" }).click();
-    await expect(review).toContainText(/Transfer ID\d+/);
-    const secondIdText = await review.textContent();
-    const secondId = secondIdText?.match(/Transfer ID(\d+)/)?.[1];
+    await expect(summary).toContainText(/Transfer ID: \d+/);
+    const secondIdText = await summary.textContent();
+    const secondId = secondIdText?.match(/Transfer ID: (\d+)/)?.[1];
 
     expect(secondId).toBeTruthy();
     expect(secondId).not.toBe(firstId);

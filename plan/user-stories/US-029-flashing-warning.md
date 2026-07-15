@@ -53,6 +53,14 @@ test that already exists and already passes.
 existing e2e suite (all 32 tests green) rather than writing new tests, since
 the behavior was already fully tested under US-021.
 
+### Superseding note (2026-07-15)
+
+`sender-payload-review.spec.ts` was removed (US-021's superseding note); the
+flashing note now renders unconditionally in `sender/ui/summary-panel.ts`
+as soon as a payload is present, covered by
+`e2e/sender-live-payload-summary.spec.ts`. This ticket's requirement is
+unchanged — only shown earlier (before Start, not only after).
+
 **Edge cases from the Gherkin:** None beyond what US-021 already covers — the
 note appears for both text and file payloads, unconditionally.
 

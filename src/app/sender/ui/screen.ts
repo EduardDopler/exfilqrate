@@ -1,11 +1,10 @@
 // Sender screen presentation (see arc42 05_building_block_view.adoc — Sender
-// Experience). Composes payload input, settings, review, and the start/stop
-// control into the screen shown while Sender mode is active. Logic lives in
-// `../` and `../../core`; this module wires those pieces to the DOM. @see
-// US-019 onward
+// Experience). Composes payload input, settings, the live payload summary,
+// and the start/stop control into the screen shown while Sender mode is
+// active. Logic lives in `../` and `../../core`; this module wires those
+// pieces to the DOM. @see US-019 onward
 
 import { ERR_EMPTY_PAYLOAD, EmptyPayloadError, type Payload } from "../payload";
-import { createPayloadReview, type PayloadReviewController } from "../review";
 import { createSenderSettings } from "../settings";
 import { createLiveSummary } from "../summary";
 import type { AppState } from "../../core/state";
@@ -13,19 +12,19 @@ import { logDisplayedError } from "../../ui/error-log";
 import { createBroadcastView } from "./broadcast-view";
 import { createCalibrationPanel } from "./calibration-panel";
 import { createPayloadInput } from "./payload-input";
-import { renderPayloadReview } from "./review-panel";
 import { renderSettingsPanel } from "./settings-panel";
 import { renderLiveSummary } from "./summary-panel";
 
 /**
  * Renders the sender screen into `container`. The start control reads the
  * current payload, surfaces `ERR_EMPTY_PAYLOAD` when nothing has been
- * entered, shows the preflight review (US-021), and once the payload's
- * SHA-256 is ready, begins streaming the interleaved barcode frames
- * (US-024). Pressing the control again while streaming stops (aborts) the
- * loop; starting again afterwards always draws a new, distinct transfer ID
- * (US-025). Choosing New Transfer (`appState.reset()`) clears the payload,
- * review, and broadcast back to a fresh, ready-to-start state (US-062).
+ * entered, draws a fresh transfer ID and begins hashing the payload
+ * (US-021), and once that hash is ready, begins streaming the interleaved
+ * barcode frames (US-024). Pressing the control again while streaming
+ * stops (aborts) the loop; starting again afterwards always draws a new,
+ * distinct transfer ID (US-025). Choosing New Transfer (`appState.reset()`)
+ * clears the payload, summary, and broadcast back to a fresh,
+ * ready-to-start state (US-062).
  * @see US-019
  */
 export function renderSenderScreen(
@@ -46,13 +45,6 @@ export function renderSenderScreen(
     onChange: (payload) => {
       currentPayload = payload;
       liveSummary.update(payload);
-      // A payload change after a Stop must not leave the previous
-      // payload's review/hash/transfer ID on screen, contradicting what is
-      // now entered (US-063). A change while still streaming is left
-      // alone — Stop is the explicit, deliberate way to end a broadcast.
-      if (reviewShown && !broadcastView.isStreaming()) {
-        clearReview();
-      }
     },
   });
   container.append(payloadInput.element, summaryContainer);
@@ -70,9 +62,6 @@ export function renderSenderScreen(
   status.className = "sender-screen__status";
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-
-  const reviewContainer = document.createElement("div");
-  reviewContainer.className = "sender-screen__review";
 
   const broadcastView = createBroadcastView();
 
@@ -93,20 +82,15 @@ export function renderSenderScreen(
   container.append(
     startButton,
     status,
-    reviewContainer,
     broadcastView.element,
     calibrationPanel.element,
   );
 
-  let unsubscribeReview: (() => void) | undefined;
-  /** Whether the preflight review is currently showing content — tracked
-   * separately from the DOM so a payload change can tell "nothing to
-   * clear yet" apart from "a stale review from before" (US-063). */
-  let reviewShown = false;
+  let unsubscribeBeginBroadcast: (() => void) | undefined;
   /** The most recently issued transfer ID, so a restart (US-025) is
    * guaranteed to draw a genuinely distinct one rather than an
    * overwhelmingly-likely-distinct one. `undefined` until a transfer has
-   * been reviewed at least once. */
+   * been started at least once. */
   let previousTransferId: number | undefined;
 
   function stopTransfer(): void {
@@ -119,41 +103,34 @@ export function renderSenderScreen(
     container.classList.remove("sender-screen--streaming");
   }
 
-  /** Clears the preflight review region and cancels any pending
-   * "begin broadcast once hashed" wait, without touching the payload input
-   * or broadcast — shared by the empty-payload path (US-021), a payload
-   * change after Stop (US-063), and a full screen reset (US-062). */
-  function clearReview(): void {
-    unsubscribeReview?.();
-    unsubscribeReview = undefined;
-    reviewContainer.replaceChildren();
-    reviewContainer.removeAttribute("role");
-    reviewContainer.removeAttribute("aria-label");
-    reviewShown = false;
-  }
-
   async function startTransfer(): Promise<void> {
     try {
       const payload = await payloadInput.readPayload();
       status.dataset["result"] = "ok";
       status.textContent = "";
 
-      const review = createPayloadReview(payload, previousTransferId);
-      previousTransferId = review.getState().transferId;
-      renderPayloadReview(reviewContainer, review);
-      reviewShown = true;
+      // Ensure the summary reflects exactly this payload before drawing a
+      // transfer ID and hashing it — covers the rare case where Start is
+      // pressed before the (asynchronous, file-read) live summary has
+      // caught up with the latest selection.
+      liveSummary.update(payload);
+      const transferId = liveSummary.beginTransfer(previousTransferId);
+      previousTransferId = transferId;
 
-      unsubscribeReview?.();
-      unsubscribeReview = beginBroadcastOnceHashed(review, () => {
-        const hashStatus = review.getState().hashStatus;
-        if (hashStatus.state !== "ready") {
+      unsubscribeBeginBroadcast?.();
+      unsubscribeBeginBroadcast = beginBroadcastOnceHashed(liveSummary, () => {
+        const state = liveSummary.getState();
+        if (
+          state.status !== "ready" ||
+          state.transfer?.hashStatus.state !== "ready"
+        ) {
           return;
         }
         broadcastView.start({
           payload,
           settings: settings.getState(),
-          transferId: review.getState().transferId,
-          hash: hashStatus.hash,
+          transferId,
+          hash: state.transfer.hashStatus.hash,
         });
         startButton.textContent = "Stop transfer";
         container.classList.add("sender-screen--streaming");
@@ -163,7 +140,6 @@ export function renderSenderScreen(
         status.dataset["result"] = ERR_EMPTY_PAYLOAD;
         status.textContent = `Cannot start: ${ERR_EMPTY_PAYLOAD}. Enter text or select a file first.`;
         logDisplayedError(status.textContent);
-        clearReview();
         return;
       }
       throw error;
@@ -171,17 +147,15 @@ export function renderSenderScreen(
   }
 
   /**
-   * Clears the payload input, live summary, preflight review, and
-   * broadcast back to a fresh, ready-to-start state — the sender
-   * counterpart of choosing New Transfer (`appState.reset()`). A restart
-   * after this is a brand-new session, not a Stop-then-restart (US-025), so
-   * `previousTransferId` is cleared too rather than carried over. @see
-   * US-062
+   * Clears the payload input, live summary, and broadcast back to a fresh,
+   * ready-to-start state — the sender counterpart of choosing New Transfer
+   * (`appState.reset()`). A restart after this is a brand-new session, not
+   * a Stop-then-restart (US-025), so `previousTransferId` is cleared too
+   * rather than carried over. @see US-062
    */
   function resetScreen(): void {
     stopTransfer();
     payloadInput.clear();
-    clearReview();
     previousTransferId = undefined;
     status.textContent = "";
     delete status.dataset["result"];
@@ -195,20 +169,28 @@ export function renderSenderScreen(
 }
 
 /**
- * Waits for the review's SHA-256 to resolve (US-041), then runs `onReady`
- * once. Runs immediately when the hash is already resolved. Returns an
- * unsubscribe function so a later review can cancel a stale wait.
+ * Waits for a begun transfer's own hash to resolve (US-041), then runs
+ * `onReady` once. Runs immediately when the hash is already resolved.
+ * Returns an unsubscribe function so a later transfer can cancel a stale
+ * wait.
  */
 function beginBroadcastOnceHashed(
-  review: PayloadReviewController,
+  liveSummary: ReturnType<typeof createLiveSummary>,
   onReady: () => void,
 ): () => void {
-  if (review.getState().hashStatus.state === "ready") {
+  const state = liveSummary.getState();
+  if (
+    state.status === "ready" &&
+    state.transfer?.hashStatus.state === "ready"
+  ) {
     onReady();
     return () => {};
   }
-  return review.subscribe((state) => {
-    if (state.hashStatus.state === "ready") {
+  return liveSummary.subscribe((current) => {
+    if (
+      current.status === "ready" &&
+      current.transfer?.hashStatus.state === "ready"
+    ) {
       onReady();
     }
   });

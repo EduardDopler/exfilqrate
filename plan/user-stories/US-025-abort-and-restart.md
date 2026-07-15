@@ -63,6 +63,15 @@ level (this is inherently a multi-step DOM interaction, so Playwright is the
 right layer per AGENTS.md, on top of the Vitest-level ID-distinctness
 guarantee already covered by `review.test.ts`).
 
+### Superseding note (2026-07-15)
+
+`sender/review.ts` was removed (US-021's superseding note) and its
+`previousTransferId`-accepting method moved to `sender/summary.ts`'s
+`beginTransfer(previousTransferId?)`. `sender/ui/screen.ts` still tracks
+`previousTransferId` across Stop/Start exactly as described above; only the
+controller it is passed into changed. The distinctness guarantee itself
+(`generateTransferId`, US-044) is untouched.
+
 **TDD school:** Chicago for the `review.ts` addition (real `generateTransferId`,
 asserting the resulting IDs actually differ). Playwright for the full
 Stop→adjust→Start restart flow, since it is fundamentally about DOM state

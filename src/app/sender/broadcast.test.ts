@@ -30,7 +30,7 @@ const fields = {
 };
 
 describe("createFrameStream", () => {
-  it("yields the header frame first, carrying the review's transfer ID and hash", () => {
+  it("yields the header frame first, carrying the started transfer's ID and hash", () => {
     const stream = createFrameStream(fields);
 
     const first = stream.next().value;

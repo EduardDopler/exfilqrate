@@ -23,12 +23,12 @@ import {
   type SenderSettingsParameters,
 } from "./settings";
 
-/** Everything the broadcast needs to build frames: the reviewed payload, the
- * chosen settings, and the values already established during review
- * (US-021) — the fresh transfer ID (US-044) and the payload's SHA-256
- * (US-041). Reusing those review-time values (rather than drawing a new
- * transfer ID here) keeps the ID the sender saw during review identical to
- * the one that streams. */
+/** Everything the broadcast needs to build frames: the payload, the chosen
+ * settings, and the values already established when the transfer began
+ * (`sender/summary.ts`'s `beginTransfer`) — the fresh transfer ID (US-044)
+ * and the payload's SHA-256 (US-041). Reusing those values (rather than
+ * drawing a new transfer ID here) keeps the ID the sender saw before
+ * starting identical to the one that streams. */
 export interface BroadcastFields {
   readonly payload: Payload;
   readonly settings: SenderSettingsParameters;

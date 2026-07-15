@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 // US-028: Preview an image thumbnail on preflight.
 test.describe("Image thumbnail on preflight", () => {
-  test("shows a thumbnail preview for an image file", async ({ page }) => {
+  test("shows a thumbnail preview as soon as an image file is selected", async ({
+    page,
+  }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
     await page.getByRole("button", { name: "File" }).click();
@@ -17,10 +19,9 @@ test.describe("Image thumbnail on preflight", () => {
       mimeType: "image/png",
       buffer: png,
     });
-    await page.getByRole("button", { name: "Start transfer" }).click();
 
-    const review = page.getByRole("region", { name: "Payload review" });
-    const thumbnail = review.getByAltText("Preview of the selected image");
+    const summary = page.getByRole("region", { name: "Payload summary" });
+    const thumbnail = summary.getByAltText("Preview of the selected image");
     await expect(thumbnail).toBeVisible();
     await expect(thumbnail).toHaveJSProperty("naturalWidth", 1);
   });
@@ -38,12 +39,11 @@ test.describe("Image thumbnail on preflight", () => {
       mimeType: "application/octet-stream",
       buffer: bytes,
     });
-    await page.getByRole("button", { name: "Start transfer" }).click();
 
-    const review = page.getByRole("region", { name: "Payload review" });
+    const summary = page.getByRole("region", { name: "Payload summary" });
     await expect(
-      review.getByAltText("Preview of the selected image"),
+      summary.getByAltText("Preview of the selected image"),
     ).toHaveCount(0);
-    await expect(review).toContainText("File namenotes.bin");
+    await expect(summary).toContainText("File namenotes.bin");
   });
 });

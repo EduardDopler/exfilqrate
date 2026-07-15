@@ -1,13 +1,21 @@
 // Live payload summary with a debounced SHA-256 (see PRD "Sender Payload
 // Feedback"). Surfaces the payload's key facts as soon as text is entered
 // or a file is selected -- before Start is pressed -- reusing the same
-// chunk-size derivation the preflight review uses after Start (US-057) and
-// the theoretical duration estimate (US-026). The SHA-256 is the one
-// expensive part, so it is debounced rather than recomputed on every
-// keystroke; everything else is cheap enough to recompute immediately.
-// @see US-060
-
+// chunk-size derivation used for the theoretical duration estimate
+// (US-026). The SHA-256 is the one expensive part, so it is debounced
+// rather than recomputed on every keystroke; everything else is cheap
+// enough to recompute immediately.
+//
+// This is also the single box shown once "Start transfer" is pressed: what
+// was originally a separate preflight review (US-021) showed almost the
+// same facts a second time, so it was folded in here rather than kept as a
+// second box (see US-021's superseding note). `beginTransfer` adds a fresh
+// transfer ID and its own independently-computed hash (not reused from the
+// live preview above, to avoid ever sending bytes that do not match the
+// preview's debounced digest) once transmission actually starts. @see
+// US-060, US-021
 import { hashPayload } from "../core/io";
+import { generateTransferId } from "../core/state";
 import type { Payload } from "./payload";
 import { estimateTransferSeconds } from "./estimate";
 import { sourceSymbolCount, type SenderSettingsParameters } from "./settings";
@@ -43,12 +51,25 @@ export type PayloadSummary =
       readonly estimatedDurationSeconds: number;
     };
 
+/** A transfer begun for the currently-summarized payload (US-021, US-044):
+ * a fresh transfer ID and its own hash, computed independently of the live
+ * preview's debounced digest above so the broadcast never starts before
+ * its exact bytes have actually been hashed. Cleared by the next `update()`
+ * (e.g. editing the payload after Stop, US-063) so a stale transfer is
+ * never shown alongside newly-entered content. */
+export interface PayloadTransfer {
+  readonly id: number;
+  readonly hashStatus: HashStatus;
+}
+
 export type LiveSummaryState =
   | { readonly status: "empty" }
   | {
       readonly status: "ready";
+      readonly payload: Payload;
       readonly summary: PayloadSummary;
       readonly hashStatus: HashStatus;
+      readonly transfer?: PayloadTransfer;
     };
 
 export type LiveSummaryListener = (state: LiveSummaryState) => void;
@@ -121,6 +142,16 @@ export interface LiveSummaryController {
    * @see US-060
    */
   update(payload: Payload | undefined): void;
+  /**
+   * Draws a fresh transfer ID for the currently-summarized payload
+   * (US-044) — guaranteed distinct from `previousTransferId` when given, so
+   * a restart after Stop (US-025) is never mistaken for the transfer
+   * before it — and starts hashing that payload independently of the live
+   * preview's own debounced digest (US-021/US-041). Only valid to call
+   * while a payload is present (`status === "ready"`); throws otherwise.
+   * @see US-021, US-025, US-044
+   */
+  beginTransfer(previousTransferId?: number): number;
 }
 
 /**
@@ -171,7 +202,12 @@ export function createLiveSummary(
       }
 
       const summary = computePayloadSummary(payload, getSettings());
-      state = { status: "ready", summary, hashStatus: { state: "computing" } };
+      state = {
+        status: "ready",
+        payload,
+        summary,
+        hashStatus: { state: "computing" },
+      };
       notify();
 
       cancelPending = scheduler(() => {
@@ -179,14 +215,48 @@ export function createLiveSummary(
           if (currentGeneration !== generation) {
             return; // Superseded by a later `update()` — discard.
           }
+          // A transfer may have already begun (US-021) while this preview
+          // digest was still in flight — preserve it rather than dropping
+          // it, since only a later `update()` (a new payload) should ever
+          // clear it.
+          const transfer =
+            state.status === "ready" ? state.transfer : undefined;
           state = {
             status: "ready",
+            payload,
             summary,
             hashStatus: { state: "ready", hash },
+            transfer,
           };
           notify();
         });
       }, debounceMs);
+    },
+    beginTransfer(previousTransferId) {
+      if (state.status !== "ready") {
+        throw new Error("Cannot begin a transfer without a payload.");
+      }
+      const { payload } = state;
+      const transferId = generateTransferId(previousTransferId);
+      state = {
+        ...state,
+        transfer: { id: transferId, hashStatus: { state: "computing" } },
+      };
+      notify();
+
+      void hashPayload(payload.bytes).then((hash) => {
+        // Guard against a stale digest resolving after a later `update()`/
+        // `beginTransfer()` superseded this one.
+        if (state.status === "ready" && state.transfer?.id === transferId) {
+          state = {
+            ...state,
+            transfer: { id: transferId, hashStatus: { state: "ready", hash } },
+          };
+          notify();
+        }
+      });
+
+      return transferId;
     },
   };
 }

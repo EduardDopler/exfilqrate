@@ -3,7 +3,17 @@
 // as text is entered or a file is selected, updating live and settling to
 // the SHA-256 once the debounce fires. Logic lives in `../summary.ts`; this
 // module is presentation only. @see US-060
+//
+// Also the sole box shown once "Start transfer" is pressed: a fresh
+// transfer ID and the protocol compatibility version appear alongside the
+// same figures, an image thumbnail appears for image files, and a flashing
+// warning note is always shown once a payload is present — folded in here
+// rather than kept as a separate preflight review (US-021's superseding
+// note). The transfer ID is shown as a de-emphasized caption, not a regular
+// field, since it matters far less than the rest of the summary.
 
+import { isImageMimeType } from "../../core/io";
+import { PROTOCOL_VERSION } from "../../core/protocol";
 import type { LiveSummaryController, LiveSummaryState } from "../summary";
 
 /**
@@ -12,9 +22,9 @@ import type { LiveSummaryController, LiveSummaryState } from "../summary";
  * scenario). Deliberately NOT a `role="status"` live region: the sender
  * screen already has one (its start/stop status message), and a second
  * unscoped live region would make `getByRole("status")` ambiguous for any
- * caller — a `role="region"` labelled landmark (the same pattern
- * `review-panel.ts` uses) needs no such live announcement here anyway,
- * since the summary is visibly inline as the user types. @see US-060
+ * caller — a `role="region"` labelled landmark needs no such live
+ * announcement here anyway, since the summary is visibly inline as the
+ * user types. @see US-060
  */
 export function renderLiveSummary(
   container: HTMLElement,
@@ -34,10 +44,15 @@ export function renderLiveSummary(
     container.setAttribute("role", "region");
     container.setAttribute("aria-label", "Payload summary");
 
+    const { payload, summary, hashStatus, transfer } = state;
+
+    if (payload.type === "file" && isImageMimeType(payload.mimeType)) {
+      container.append(renderThumbnail(payload.bytes, payload.mimeType));
+    }
+
     const fields = document.createElement("dl");
     container.append(fields);
 
-    const { summary, hashStatus } = state;
     if (summary.kind === "text") {
       addField(fields, "Characters", String(summary.characterCount));
     } else {
@@ -59,16 +74,66 @@ export function renderLiveSummary(
       `~${Math.ceil(summary.estimatedDurationSeconds)} s`,
       "A theoretical estimate based on the current settings, not a measured receiver speed.",
     );
+    // Once a transfer has begun, its own independently-computed hash is
+    // authoritative (it is what actually gets embedded in the header); the
+    // live preview's hash above is only ever shown before that.
+    const effectiveHashStatus = transfer?.hashStatus ?? hashStatus;
     addField(
       fields,
       "SHA-256",
-      hashStatus.state === "ready" ? hashStatus.hash : "Computing…",
-      "A cryptographic fingerprint the receiver checks the reconstructed payload against.",
+      effectiveHashStatus.state === "ready"
+        ? effectiveHashStatus.hash
+        : "Computing…",
+      "A cryptographic fingerprint the receiver checks the reconstructed payload against, to confirm nothing changed in transit.",
     );
+    addField(
+      fields,
+      "Protocol version",
+      String(PROTOCOL_VERSION),
+      "Must match on both devices for a transfer to be readable.",
+    );
+
+    const flashingNote = document.createElement("p");
+    flashingNote.className = "payload-summary__flashing-note";
+    flashingNote.textContent =
+      "Warning: rapid flashing may occur during transmission.";
+    container.append(flashingNote);
+
+    if (transfer) {
+      const transferIdCaption = document.createElement("p");
+      transferIdCaption.className = "payload-summary__transfer-id";
+      transferIdCaption.textContent = `Transfer ID: ${transfer.id}`;
+      container.append(transferIdCaption);
+    }
   };
 
   render(liveSummary.getState());
   liveSummary.subscribe(render);
+}
+
+/**
+ * Builds an `<img>` thumbnail from the selected image file's exact bytes, via
+ * a short-lived object URL that is revoked as soon as the image has loaded
+ * (the bytes are already decoded into the image by then, so the URL is no
+ * longer needed). @see US-028
+ */
+function renderThumbnail(
+  bytes: Uint8Array,
+  mimeType: string | null,
+): HTMLImageElement {
+  const thumbnail = document.createElement("img");
+  thumbnail.className = "payload-summary__thumbnail";
+  thumbnail.alt = "Preview of the selected image";
+
+  const url = URL.createObjectURL(
+    new Blob([bytes.slice()], { type: mimeType ?? undefined }),
+  );
+  thumbnail.addEventListener("load", () => URL.revokeObjectURL(url), {
+    once: true,
+  });
+  thumbnail.src = url;
+
+  return thumbnail;
 }
 
 /**

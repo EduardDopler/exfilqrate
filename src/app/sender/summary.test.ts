@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTextPayload, type FilePayload } from "./payload";
 import { deriveChunkSize, type SenderSettingsParameters } from "./settings";
 import { estimateTransferSeconds } from "./estimate";
+import { hashPayload } from "../core/io";
 import {
   computePayloadSummary,
   createLiveSummary,
@@ -209,6 +210,117 @@ describe("createLiveSummary", () => {
     liveSummary.update(createTextPayload("hi"));
 
     expect(listener).toHaveBeenCalledWith(liveSummary.getState());
+  });
+});
+
+// @see US-021, US-025, US-044
+describe("beginTransfer", () => {
+  it("throws when there is no payload to begin a transfer for", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+
+    expect(() => liveSummary.beginTransfer()).toThrow();
+  });
+
+  it("draws a fresh transfer ID and starts a computing hash status", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+    liveSummary.update(createTextPayload("hello"));
+
+    const transferId = liveSummary.beginTransfer();
+
+    expect(Number.isInteger(transferId)).toBe(true);
+    expect(transferId).toBeGreaterThanOrEqual(1);
+    expect(transferId).toBeLessThanOrEqual(4294967295);
+
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.transfer).toEqual({
+      id: transferId,
+      hashStatus: { state: "computing" },
+    });
+  });
+
+  it("resolves the transfer's hash to the payload's SHA-256 digest, independently of the live preview's debounce", async () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+    const payload = createTextPayload("hello");
+    const expectedHash = await hashPayload(payload.bytes);
+    liveSummary.update(payload);
+
+    // The live preview's own debounced digest never fires in this test
+    // (`fake.runPending()` is not called) — the transfer's hash must still
+    // resolve on its own.
+    liveSummary.beginTransfer();
+
+    await waitUntilSettled(() => {
+      const state = liveSummary.getState();
+      return (
+        state.status === "ready" && state.transfer?.hashStatus.state === "ready"
+      );
+    });
+
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.transfer?.hashStatus).toEqual({
+      state: "ready",
+      hash: expectedHash,
+    });
+  });
+
+  it("draws a different transfer ID for each call", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+    liveSummary.update(createTextPayload("hello"));
+
+    const first = liveSummary.beginTransfer();
+    const second = liveSummary.beginTransfer();
+
+    // Astronomically unlikely to collide by chance; a real collision would
+    // indicate the ID generator (US-044) is not actually being invoked
+    // fresh.
+    expect(first).not.toBe(second);
+  });
+
+  it("guarantees a different transfer ID from a given previous one on restart", () => {
+    // US-025: aborting and restarting must issue a genuinely distinct ID,
+    // not just a statistically-likely-different one.
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+    liveSummary.update(createTextPayload("hello"));
+    const first = liveSummary.beginTransfer();
+
+    const second = liveSummary.beginTransfer(first);
+
+    expect(second).not.toBe(first);
+  });
+
+  it("clears the transfer once the payload is updated again", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+    liveSummary.update(createTextPayload("first payload"));
+    liveSummary.beginTransfer();
+
+    liveSummary.update(createTextPayload("a different, longer payload"));
+
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.transfer).toBeUndefined();
   });
 });
 

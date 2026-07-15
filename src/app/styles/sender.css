@@ -102,22 +102,19 @@
   color: var(--color-text-muted);
 }
 
-.sender-screen__summary dl,
-.payload-review__fields {
+.sender-screen__summary dl {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: var(--size-1) var(--size-3);
   margin: 0;
 }
 
-.sender-screen__summary dt,
-.payload-review__fields dt {
+.sender-screen__summary dt {
   font-weight: 600;
   color: var(--color-text);
 }
 
-.sender-screen__summary dd,
-.payload-review__fields dd {
+.sender-screen__summary dd {
   /* A SHA-256 hash (or any other long, unbroken technical value) would
      otherwise force this grid column wider than its 1fr share, overflowing
      the card — `min-width: 0` lets the grid item actually shrink below its
@@ -300,22 +297,20 @@
   font-weight: 600;
 }
 
-.sender-screen__review {
-  padding: var(--size-3) var(--size-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.payload-review__thumbnail {
+.payload-summary__thumbnail {
   max-inline-size: 6rem;
   max-block-size: 6rem;
   border-radius: var(--radius-sm);
   margin-block-end: var(--size-2);
 }
 
-.payload-review__flashing-note {
+.payload-summary__flashing-note {
   color: var(--color-warning);
+  font-size: var(--font-size-sm);
+}
+
+.payload-summary__transfer-id {
+  color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 

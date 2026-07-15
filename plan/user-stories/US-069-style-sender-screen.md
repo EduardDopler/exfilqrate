@@ -65,8 +65,10 @@ supporting information remains visible" as a real state distinction rather
 than a coincidence of scroll position; (2) optional `title` tooltips on a
 handful of already-rendered `<dt>` terms (SHA-256, Transfer ID, Protocol
 version, Estimated source symbols, Estimated duration) in `review-panel.ts`
-and `summary-panel.ts`, explaining what each technical figure means, without
-removing any of them from view.
+and `summary-panel.ts` (`review-panel.ts` was later removed — see US-021's
+2026-07-15 superseding note; its tooltips moved to `summary-panel.ts`),
+explaining what each technical figure means, without removing any of them
+from view.
 
 **Deliberate interpretation of the "extra detail on request" AC**: the
 Gherkin says supplementary figures should be "available via a tooltip...

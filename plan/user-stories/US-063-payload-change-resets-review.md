@@ -94,3 +94,20 @@ stopped transfer's (reusing US-025's existing distinctness guarantee — no
 new ID logic needed here).
 
 **Open questions.** None.
+
+### Superseding note (2026-07-15)
+
+US-021's separate preflight review was folded into US-060's live summary
+(see both tickets' superseding notes), which changed this ticket's
+mechanism but not its outcome. There is no longer a separate review region
+to show/hide — the one summary box stays visible and simply recomputes its
+figures on every payload change (US-060's existing behavior). What used to
+be `clearReview()`/`reviewShown` is now just: `sender/summary.ts`'s
+`update()` always rebuilds its state from scratch, which naturally drops
+the previous `transfer` (ID + hash) the moment the payload changes for any
+reason — no separate flag or explicit clearing call needed. The distinct-
+transfer-ID-on-restart guarantee (this ticket's third scenario) is
+unchanged. Renamed `e2e/sender-payload-change-resets-review.spec.ts` to
+`e2e/sender-payload-change-resets-transfer.spec.ts` to match (asserts the
+de-emphasized transfer-ID caption disappears/reappears rather than a whole
+region hiding).

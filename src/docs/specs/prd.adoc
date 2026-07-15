@@ -123,25 +123,11 @@ a covert tool, a managed compliance product, or an audit system.
   during save or download.
 * A transfer contains exactly one payload: either one text payload or one file.
 
-=== Sender Payload Review
-
-Before transmission starts, the sender must show:
-
-* Payload type.
-* For text: character count and byte size.
-* For files: file name, byte size, and MIME type when available.
-* SHA-256 verification status or hash details.
-* A random transfer ID.
-* The protocol compatibility version.
-* For image files: a thumbnail preview on the sender so the user can confirm the
-  selected content.
-* A note that rapid flashing may occur during transmission.
-
 === Sender Payload Feedback
 
-As soon as the sender enters text or selects a file, and before the preflight
-review, the app should show a live payload summary so the sender can confirm the
-content and gauge the transfer size:
+As soon as the sender enters text or selects a file, the app must show a live
+payload summary so the sender can confirm the content and gauge the transfer
+before transmission starts:
 
 * Character count for text, or file name for files.
 * Byte size, and MIME type when available.
@@ -149,12 +135,28 @@ content and gauge the transfer size:
   active density and ECC level.
 * An approximate transfer duration, clearly marked as approximate because total
   symbols to completion depend on receiver-side fountain overhead.
+* SHA-256 verification status or hash details.
+* The protocol compatibility version.
+* For image files: a thumbnail preview on the sender so the user can confirm the
+  selected content.
+* A note that rapid flashing may occur during transmission.
 
-The SHA-256 shown in this live summary must be computed lazily (debounced), not
+The SHA-256 shown in this summary must be computed lazily (debounced), not
 recomputed on every keystroke.
 
 The summary must update as the input changes and must be removed, rather than
 showing stale figures, when the input is cleared.
+
+Once "Start transfer" is pressed, the same summary must also show a random
+transfer ID for the transfer that is about to begin. The transfer ID matters
+far less than the rest of the summary, so it should be shown de-emphasized
+rather than as a regular field, and it must be cleared if the payload changes
+again before a new transfer starts.
+
+NOTE: Earlier revisions of this document specified transfer-ID/protocol-version/
+thumbnail/flashing-note disclosure as a separate "Sender Payload Review" shown
+only after pressing Start. That separate step was removed because nearly all of
+its content duplicated the live summary above; see US-021's superseding note.
 
 === Sender Settings
 

@@ -57,6 +57,14 @@ thumbnail ahead of the metadata `<dl>` for file payloads whose MIME type is
 an image. New `e2e/sender-image-thumbnail.spec.ts` covering both Gherkin
 scenarios.
 
+### Superseding note (2026-07-15)
+
+`review-panel.ts` was removed (US-021's superseding note); the thumbnail
+now renders in `sender/ui/summary-panel.ts` instead, and — since that panel
+appears as soon as a file is selected, not only once Start is pressed — the
+thumbnail is now visible earlier than before too. `isImageMimeType` itself
+is untouched.
+
 **TDD school:** Chicago for the predicate (plain input/output, no
 collaborators). The thumbnail's actual rendering is DOM/`Blob`/object-URL
 behavior, so it is covered only by Playwright, per AGENTS.md's Vitest
