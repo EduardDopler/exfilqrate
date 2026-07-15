@@ -90,7 +90,10 @@ export function createProgressEstimator(
       const oldest = samples[0]!;
       const ratePerSecond =
         calibratedRatePerSecond ??
-        observedRatePerSecond(at - oldest.at, clampedFraction - oldest.fraction);
+        observedRatePerSecond(
+          at - oldest.at,
+          clampedFraction - oldest.fraction,
+        );
 
       let etaSeconds: number | undefined;
       if (ratePerSecond !== undefined && ratePerSecond > 0) {
