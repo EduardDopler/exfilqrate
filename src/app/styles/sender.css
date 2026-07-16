@@ -409,4 +409,14 @@
     align-self: stretch;
     text-align: center;
   }
+
+  /* The two-column `dt`/`dd` grid used everywhere else on wider viewports
+     squeezes the value column too narrow once the card itself is this
+     narrow -- long values (file names, byte sizes, the SHA-256) end up
+     wrapping across several lines even though the label column barely
+     needs any width at all. Falling back to the browser's own stacked
+     dt/dd flow here gives every value the card's near-full width instead. */
+  .sender-screen__summary dl {
+    display: block;
+  }
 }
