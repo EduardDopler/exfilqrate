@@ -269,6 +269,32 @@
   cursor: not-allowed;
 }
 
+.settings-panel__ecc-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.settings-panel__ecc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2);
+}
+
+.settings-panel__ecc button {
+  padding: var(--size-2) var(--size-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.settings-panel__ecc button[aria-pressed="true"] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
 .settings-panel__jab-description {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);

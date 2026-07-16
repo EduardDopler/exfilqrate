@@ -302,9 +302,11 @@ Settings Panel (`.settings-panel`, nested inside the Sender screen):
     │   │   └── span.settings-panel__jab-description  (JAB explanation, always
     │   │       present for screen readers, not just on hover)
     │   └── p.settings-panel__format-status[role=alert]
-    └── (Advanced section, further down the same file: ECC level, density
-        level, header interval, redundancy target, derived read-only chunk
-        size `<output>`, and its own
+    └── (Advanced section, further down the same file: span.settings-panel__ecc-label
+        "ECC level" + div.settings-panel__ecc[role=group][aria-label="ECC level"]
+        (button[aria-pressed] × 4 "L" / "M" / "Q" / "H", pill-styled like the
+        presets above), density level, header interval, redundancy target,
+        derived read-only chunk size `<output>`, and its own
         p.settings-panel__density-status[role=alert] for
         `ERR_DENSITY_TOO_LOW`)
 ----

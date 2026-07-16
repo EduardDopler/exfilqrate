@@ -212,18 +212,25 @@ function renderAdvancedSettings(
     advancedToggle.setAttribute("aria-expanded", String(!fieldset.hidden));
   });
 
-  const eccLabel = document.createElement("label");
+  const eccLabel = document.createElement("span");
+  eccLabel.className = "settings-panel__ecc-label";
   eccLabel.textContent = "ECC level";
-  const eccSelect = document.createElement("select");
-  eccSelect.setAttribute("aria-label", "ECC level");
-  for (const level of ECC_LEVELS) {
-    const option = document.createElement("option");
-    option.value = level;
-    option.textContent = level;
-    eccSelect.append(option);
-  }
-  eccLabel.append(eccSelect);
   fieldset.append(eccLabel);
+
+  const eccGroup = document.createElement("div");
+  eccGroup.className = "settings-panel__ecc";
+  eccGroup.setAttribute("role", "group");
+  eccGroup.setAttribute("aria-label", "ECC level");
+  fieldset.append(eccGroup);
+
+  const eccButtons = new Map<EccLevel, HTMLButtonElement>();
+  for (const level of ECC_LEVELS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = level;
+    eccButtons.set(level, button);
+    eccGroup.append(button);
+  }
 
   const densityLabel = document.createElement("label");
   densityLabel.textContent = "Density level (QR version)";
@@ -240,20 +247,21 @@ function renderAdvancedSettings(
   densityStatus.setAttribute("role", "alert");
   fieldset.append(densityStatus);
 
-  eccSelect.addEventListener("change", () => {
-    try {
-      settings.setField("eccLevel", eccSelect.value as EccLevel);
-      densityStatus.textContent = "";
-    } catch (error) {
-      if (error instanceof DensityTooLowError) {
-        densityStatus.textContent = `${error.code}: ${error.message}`;
-        logDisplayedError(densityStatus.textContent);
-        eccSelect.value = settings.getState().eccLevel;
-        return;
+  for (const [level, button] of eccButtons) {
+    button.addEventListener("click", () => {
+      try {
+        settings.setField("eccLevel", level);
+        densityStatus.textContent = "";
+      } catch (error) {
+        if (error instanceof DensityTooLowError) {
+          densityStatus.textContent = `${error.code}: ${error.message}`;
+          logDisplayedError(densityStatus.textContent);
+          return;
+        }
+        throw error;
       }
-      throw error;
-    }
-  });
+    });
+  }
 
   densityInput.addEventListener("change", () => {
     const value = Number(densityInput.value);
@@ -321,7 +329,9 @@ function renderAdvancedSettings(
 
   const render = (): void => {
     const state = settings.getState();
-    eccSelect.value = state.eccLevel;
+    for (const [level, button] of eccButtons) {
+      button.setAttribute("aria-pressed", String(level === state.eccLevel));
+    }
     densityInput.value = String(state.densityLevel);
     headerIntervalInput.value = String(state.headerRepeatInterval);
     redundancyInput.value = String(state.redundancyTarget);
