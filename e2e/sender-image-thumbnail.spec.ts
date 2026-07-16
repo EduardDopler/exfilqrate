@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// US-028: Preview an image thumbnail on preflight.
+// US-028: Preview an image thumbnail next to the file picker.
 test.describe("Image thumbnail on preflight", () => {
   test("shows a thumbnail preview as soon as an image file is selected", async ({
     page,
@@ -20,8 +20,7 @@ test.describe("Image thumbnail on preflight", () => {
       buffer: png,
     });
 
-    const summary = page.getByRole("region", { name: "Payload summary" });
-    const thumbnail = summary.getByAltText("Preview of the selected image");
+    const thumbnail = page.getByAltText("Preview of the selected image");
     await expect(thumbnail).toBeVisible();
     await expect(thumbnail).toHaveJSProperty("naturalWidth", 1);
   });
@@ -40,10 +39,11 @@ test.describe("Image thumbnail on preflight", () => {
       buffer: bytes,
     });
 
-    const summary = page.getByRole("region", { name: "Payload summary" });
     await expect(
-      summary.getByAltText("Preview of the selected image"),
-    ).toHaveCount(0);
+      page.getByAltText("Preview of the selected image"),
+    ).toBeHidden();
+
+    const summary = page.getByRole("region", { name: "Payload summary" });
     await expect(summary).toContainText("File namenotes.bin");
   });
 });

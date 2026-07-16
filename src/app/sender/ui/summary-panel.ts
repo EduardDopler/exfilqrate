@@ -8,15 +8,18 @@
 // transfer ID appears alongside the same figures (as a de-emphasized
 // caption, not a regular field, since it matters far less than the rest of
 // the summary — its line is always reserved so it never shifts the rest of
-// the box when it appears), an image thumbnail appears for image files,
-// and a flashing warning note is always shown once a payload is present —
-// folded in here rather than kept as a separate preflight review (US-021's
-// superseding note). The protocol version is deliberately NOT repeated here
-// — it is fixed for the whole app session and already shown in the About/
-// Diagnostics area (US-050). The SHA-256 shows only a short prefix by
-// default, with a "…" button to unfold the full digest.
+// the box when it appears), and a flashing warning note is always shown
+// once a payload is present — folded in here rather than kept as a
+// separate preflight review (US-021's superseding note). The image
+// thumbnail lives in `payload-input.ts` instead, next to the file picker
+// (US-028) — keeping it out of this card leaves all its space for the
+// actual figures below, which the thumbnail was crowding. The protocol
+// version is deliberately NOT repeated here — it is fixed for the whole
+// app session and already shown in the About/Diagnostics area (US-050).
+// The SHA-256 shows only a short prefix by default, with a "…" button to
+// unfold the full digest.
 
-import { formatByteSize, isImageMimeType } from "../../core/io";
+import { formatByteSize } from "../../core/io";
 import type {
   HashStatus,
   LiveSummaryController,
@@ -61,11 +64,7 @@ export function renderLiveSummary(
     container.setAttribute("role", "region");
     container.setAttribute("aria-label", "Payload summary");
 
-    const { payload, summary, hashStatus, transfer } = state;
-
-    if (payload.type === "file" && isImageMimeType(payload.mimeType)) {
-      container.append(renderThumbnail(payload.bytes, payload.mimeType));
-    }
+    const { summary, hashStatus, transfer } = state;
 
     const fields = document.createElement("dl");
     container.append(fields);
@@ -175,31 +174,6 @@ function addHashField(
   dd.append(toggle);
 
   list.append(dt, dd);
-}
-
-/**
- * Builds an `<img>` thumbnail from the selected image file's exact bytes, via
- * a short-lived object URL that is revoked as soon as the image has loaded
- * (the bytes are already decoded into the image by then, so the URL is no
- * longer needed). @see US-028
- */
-function renderThumbnail(
-  bytes: Uint8Array,
-  mimeType: string | null,
-): HTMLImageElement {
-  const thumbnail = document.createElement("img");
-  thumbnail.className = "payload-summary__thumbnail";
-  thumbnail.alt = "Preview of the selected image";
-
-  const url = URL.createObjectURL(
-    new Blob([bytes.slice()], { type: mimeType ?? undefined }),
-  );
-  thumbnail.addEventListener("load", () => URL.revokeObjectURL(url), {
-    once: true,
-  });
-  thumbnail.src = url;
-
-  return thumbnail;
 }
 
 /**

@@ -169,7 +169,7 @@ summary hiding its `role="region"` while empty). Hidden panels use the native
 === Class-name and ARIA conventions already in use
 
 * BEM-flavored class names scoped per component: `sender-screen__status`,
-  `payload-summary__thumbnail`, `progress-grid__cell--reconstructed`, etc. A
+  `payload-input__thumbnail`, `progress-grid__cell--reconstructed`, etc. A
   styling pass should keep using `block__element--modifier` for any new
   classes so the convention stays consistent.
 * Landmark/labeling: every substantial panel sets
@@ -243,11 +243,13 @@ section.sender-screen
 │   ├── label.payload-input__text-label[hidden?]
 │   │   └── textarea.payload-input__text[aria-label="Text to send"]
 │   └── label.payload-input__file-label[hidden?]
-│       └── input.payload-input__file[type=file][aria-label="File to send"]
+│       └── div.payload-input__file-row
+│           ├── input.payload-input__file[type=file][aria-label="File to send"]
+│           └── img.payload-input__thumbnail[hidden?]  (image files only, US-028;
+│                                                        shown next to the picker
+│                                                        as soon as selected)
 ├── div.sender-screen__summary               (renderLiveSummary, US-060/US-021)
 │   [role=region aria-label="Payload summary"][hidden while empty]
-│   ├── img.payload-summary__thumbnail        (image payloads only, US-028;
-│   │                                          shown as soon as selected)
 │   ├── dl                                    (Characters/File name, Size, Type,
 │   │                                          Estimated source symbols,
 │   │                                          Estimated duration, SHA-256 as

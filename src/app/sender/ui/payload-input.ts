@@ -1,8 +1,13 @@
 // Sender payload input presentation (see arc42 05_building_block_view.adoc —
 // Sender Experience). Renders the Text/File payload input and reads the current
-// entry into an exact-bytes payload. Logic lives in `../payload.ts`; this module
-// is presentation only. @see US-019, US-020
+// entry into an exact-bytes payload. Also shows a small image thumbnail next
+// to the file picker as soon as an image file is selected (US-028) — this
+// row has idle space regardless of viewport width, and unlike the summary
+// card below (`summary-panel.ts`), it only ever redraws on a real
+// file-selection change, never on an unrelated settings change. Logic lives
+// in `../payload.ts`; this module is presentation only. @see US-019, US-020
 
+import { isImageMimeType } from "../../core/io";
 import { createFilePayload, createTextPayload, type Payload } from "../payload";
 
 type PayloadKind = "text" | "file";
@@ -80,9 +85,38 @@ export function createPayloadInput(
   fileInput.type = "file";
   fileInput.className = "payload-input__file";
   fileInput.setAttribute("aria-label", "File to send");
+
+  const fileThumbnail = document.createElement("img");
+  fileThumbnail.className = "payload-input__thumbnail";
+  fileThumbnail.alt = "Preview of the selected image";
+  fileThumbnail.hidden = true;
+
+  const fileRow = document.createElement("div");
+  fileRow.className = "payload-input__file-row";
   // Exactly one payload per transfer: no multi-file or folder selection.
-  fileLabel.append(fileInput);
+  fileRow.append(fileInput, fileThumbnail);
+  fileLabel.append(fileRow);
   element.append(fileLabel);
+
+  /**
+   * Shows or hides the thumbnail preview for `file`, building a fresh
+   * object URL only for image files and revoking it once the image has
+   * finished loading (the bytes are already decoded into it by then, so
+   * the URL is no longer needed). @see US-028
+   */
+  const updateThumbnail = (file: File | null): void => {
+    if (!file || !isImageMimeType(file.type)) {
+      fileThumbnail.hidden = true;
+      fileThumbnail.removeAttribute("src");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    fileThumbnail.addEventListener("load", () => URL.revokeObjectURL(url), {
+      once: true,
+    });
+    fileThumbnail.src = url;
+    fileThumbnail.hidden = false;
+  };
 
   const syncVisibility = (): void => {
     label.hidden = kind !== "text";
@@ -135,7 +169,10 @@ export function createPayloadInput(
   syncVisibility();
 
   textarea.addEventListener("input", notifyChange);
-  fileInput.addEventListener("change", notifyChange);
+  fileInput.addEventListener("change", () => {
+    updateThumbnail(fileInput.files?.item(0) ?? null);
+    notifyChange();
+  });
 
   return {
     element,
@@ -148,6 +185,7 @@ export function createPayloadInput(
     clear() {
       textarea.value = "";
       fileInput.value = "";
+      updateThumbnail(null);
       notifyChange();
     },
   };
