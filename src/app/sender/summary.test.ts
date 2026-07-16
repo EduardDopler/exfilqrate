@@ -211,6 +211,86 @@ describe("createLiveSummary", () => {
 
     expect(listener).toHaveBeenCalledWith(liveSummary.getState());
   });
+
+  it("re-updating the exact same payload (e.g. a settings change) refreshes the summary without touching an already-settled hash", async () => {
+    const fake = createFakeScheduler();
+    let currentSettings = settings;
+    const liveSummary = createLiveSummary(() => currentSettings, {
+      scheduler: fake.scheduler,
+    });
+
+    const payload = createTextPayload("hello");
+    liveSummary.update(payload);
+    fake.runPending();
+    await waitUntilSettled(() => {
+      const current = liveSummary.getState();
+      return current.status === "ready" && current.hashStatus.state === "ready";
+    });
+    const settledState = liveSummary.getState();
+    if (settledState.status !== "ready") throw new Error("expected ready");
+    const settledHash = settledState.hashStatus;
+
+    // Simulate a preset switch: the settings change, but the same payload
+    // object is re-summarized (as `screen.ts` does).
+    currentSettings = { ...settings, densityLevel: settings.densityLevel + 5 };
+    liveSummary.update(payload);
+
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    // The hash is untouched -- no new schedule/cancel was issued.
+    expect(state.hashStatus).toEqual(settledHash);
+    expect(fake.scheduleCount).toBe(1);
+    expect(fake.cancelCount).toBe(0);
+    // But the settings-derived summary field was refreshed against the new
+    // settings, not left stale from before the change.
+    expect(state.summary).toEqual(
+      computePayloadSummary(payload, currentSettings),
+    );
+  });
+
+  it("re-updating a still-computing hash for the same payload leaves the pending digest running instead of restarting it", () => {
+    const fake = createFakeScheduler();
+    let currentSettings = settings;
+    const liveSummary = createLiveSummary(() => currentSettings, {
+      scheduler: fake.scheduler,
+    });
+
+    const payload = createTextPayload("hello");
+    liveSummary.update(payload);
+    expect(fake.scheduleCount).toBe(1);
+
+    currentSettings = { ...settings, densityLevel: settings.densityLevel + 5 };
+    liveSummary.update(payload);
+
+    // Still only the original schedule -- the in-flight digest was left
+    // alone rather than cancelled and restarted.
+    expect(fake.scheduleCount).toBe(1);
+    expect(fake.cancelCount).toBe(0);
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.hashStatus).toEqual({ state: "computing" });
+  });
+
+  it("a genuinely new payload still (re)starts the hash even if a previous update is pending", () => {
+    const fake = createFakeScheduler();
+    const liveSummary = createLiveSummary(() => settings, {
+      scheduler: fake.scheduler,
+    });
+
+    liveSummary.update(createTextPayload("hello"));
+    expect(fake.scheduleCount).toBe(1);
+
+    liveSummary.update(createTextPayload("goodbye"));
+
+    expect(fake.scheduleCount).toBe(2);
+    expect(fake.cancelCount).toBe(1);
+    const state = liveSummary.getState();
+    expect(state.status).toBe("ready");
+    if (state.status !== "ready") throw new Error("expected ready");
+    expect(state.hashStatus).toEqual({ state: "computing" });
+  });
 });
 
 // @see US-021, US-025, US-044

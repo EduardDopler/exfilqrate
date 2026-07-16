@@ -135,10 +135,18 @@ export interface LiveSummaryController {
   getState(): LiveSummaryState;
   subscribe(listener: LiveSummaryListener): () => void;
   /**
-   * Recomputes the summary for `payload` and (re)starts the debounced
-   * SHA-256 timer, cancelling any previous still-pending digest so rapid
-   * changes never queue up multiple hashes. Pass `undefined` for an empty
+   * Recomputes the summary for `payload`. Pass `undefined` for an empty
    * input, clearing the summary rather than leaving a stale one showing.
+   *
+   * When `payload` is the exact same object already summarized (e.g. a
+   * settings change such as switching presets, which re-summarizes the
+   * unchanged current payload — see `screen.ts`), only the settings-derived
+   * fields (estimated source symbols, duration) are recomputed; the SHA-256
+   * is a pure function of the payload's bytes, so an already-ready or
+   * still-in-flight digest is left untouched rather than restarted. A
+   * genuinely different payload (re)starts the debounced SHA-256 timer,
+   * cancelling any previous still-pending digest so rapid changes never
+   * queue up multiple hashes.
    * @see US-060
    */
   update(payload: Payload | undefined): void;
@@ -190,16 +198,33 @@ export function createLiveSummary(
       return () => listeners.delete(listener);
     },
     update(payload) {
-      cancelPending?.();
-      cancelPending = undefined;
-      generation += 1;
-      const currentGeneration = generation;
-
       if (!payload) {
+        cancelPending?.();
+        cancelPending = undefined;
+        generation += 1;
         state = { status: "empty" };
         notify();
         return;
       }
+
+      if (state.status === "ready" && state.payload === payload) {
+        // Same payload, only settings changed (e.g. a different preset) --
+        // the SHA-256 is unaffected, so leave any pending/settled digest
+        // alone and just refresh the settings-derived fields. Recomputing
+        // the hash here would be wasted work and would flicker an
+        // already-settled digest back to "Computing…" for no reason.
+        state = {
+          ...state,
+          summary: computePayloadSummary(payload, getSettings()),
+        };
+        notify();
+        return;
+      }
+
+      cancelPending?.();
+      cancelPending = undefined;
+      generation += 1;
+      const currentGeneration = generation;
 
       const summary = computePayloadSummary(payload, getSettings());
       state = {
