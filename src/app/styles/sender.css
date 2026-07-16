@@ -415,6 +415,16 @@
   text-align: center;
 }
 
+/* The 3-2-1 "get ready" caption shown beneath the countdown bitmap. Slightly
+   more prominent than the muted throughput/hint captions so it reads as an
+   active call to attention, not incidental detail. */
+.broadcast-view__countdown {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: center;
+}
+
 /* Once streaming, de-emphasize (never hide) the earlier, now-secondary
    steps so the QR element above reads as the dominant focus. Opacity only
    — changing font-size here as well used to reflow these cards to a

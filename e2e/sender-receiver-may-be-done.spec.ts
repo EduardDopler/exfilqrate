@@ -14,12 +14,13 @@ test.describe("Receiver-may-be-done hint", () => {
     await expect(hint).toBeHidden();
 
     // A tiny payload keeps the Balanced preset's theoretical estimate (and
-    // its ~20% overrun margin) well under a couple of seconds, so the hint
-    // appears quickly without slowing down the suite.
+    // its ~20% overrun margin) well under a couple of seconds. The timeout
+    // allows for the 3-second 3-2-1 countdown that now precedes the real
+    // stream (the estimate is measured from the real stream's start).
     await page.getByLabel("Text to send").fill("hi");
     await page.getByRole("button", { name: "Start Transfer" }).click();
 
-    await expect(hint).toBeVisible({ timeout: 5000 });
+    await expect(hint).toBeVisible({ timeout: 8000 });
     await expect(hint).toContainText(
       "only the receiver can confirm a transfer completed successfully",
     );
@@ -36,7 +37,7 @@ test.describe("Receiver-may-be-done hint", () => {
     const hint = page.getByText("The receiver may be done by now", {
       exact: false,
     });
-    await expect(hint).toBeVisible({ timeout: 5000 });
+    await expect(hint).toBeVisible({ timeout: 8000 });
 
     await page.getByRole("button", { name: "Stop Transfer" }).click();
     await expect(hint).toBeHidden();

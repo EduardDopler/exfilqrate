@@ -1,17 +1,25 @@
 // Sender barcode broadcast presentation (see arc42 05_building_block_view.adoc
-// — Sender Experience). Runs the timed rendering loop that pulls frames from
-// `../broadcast.ts`, renders each as a QR code (`core/codec/qr`), and paints
-// it into an `<img>` element. The loop is paced by `setInterval` at the
-// selected frame rate, but the actual DOM swap happens inside
+// — Sender Experience). On start it first plays a short 3-2-1 "get ready"
+// countdown (`../countdown.ts`) rendered as QR-styled bitmaps in the same box
+// and size as the real frames, then runs the timed rendering loop that pulls
+// frames from `../broadcast.ts`, renders each as a QR code (`core/codec/qr`),
+// and paints it into an `<img>` element. The loop is paced by `setInterval`
+// at the selected frame rate, but the actual DOM swap happens inside
 // `requestAnimationFrame` so it lands on a safe repaint boundary rather than
 // mid-frame (US-024's "render timing" scenario). Logic lives in
 // `../broadcast.ts`; this module is presentation only. @see US-024
 
-import { renderQrFrame } from "../../core/codec/qr";
+import { renderModuleMatrix, renderQrFrame } from "../../core/codec/qr";
 import { createLogger } from "../../core/log";
 import { serializeDataFrame, serializeHeaderFrame } from "../../core/protocol";
 import { createBroadcastProgressTracker } from "../broadcast-progress";
 import { createFrameStream, type BroadcastFields } from "../broadcast";
+import {
+  COUNTDOWN_SEQUENCE,
+  COUNTDOWN_STEP_MS,
+  computeCountdownModules,
+  type CountdownDigit,
+} from "../countdown";
 import {
   createReceiverMayBeDoneTracker,
   estimateTransferSeconds,
@@ -25,12 +33,13 @@ const logger = createLogger("encode");
 
 export interface BroadcastView {
   readonly element: HTMLElement;
-  /** Starts (or restarts) the loop for `fields`, replacing any prior stream. */
+  /** Starts (or restarts) the transfer for `fields`, replacing any prior
+   * stream: first the 3-2-1 countdown, then the endless frame loop. */
   start(fields: BroadcastFields): void;
-  /** Stops the loop; no further frames render. Safe to call when already
-   * stopped. */
+  /** Stops the transfer; cancels any in-progress countdown and halts the
+   * frame loop. Safe to call when already stopped. */
   stop(): void;
-  /** Whether the loop is currently emitting frames. */
+  /** Whether a transfer is currently active (counting down or streaming). */
   isStreaming(): boolean;
 }
 
@@ -50,6 +59,20 @@ export function createBroadcastView(): BroadcastView {
   // rather than show a broken-image icon (empty `src`) with its alt text
   // visible while no transfer is running.
   image.hidden = true;
+
+  // "Get ready" countdown caption (US-024): a short 3-2-1 pre-roll plays in
+  // the QR box before the real stream begins, so the sender has a moment to
+  // bring the code into view and the receiver can aim and focus before
+  // frame 1. The numerals themselves show as QR-styled bitmaps in `image`
+  // above; this caption both reassures sighted users the code is not frozen
+  // and, via `aria-live`, announces each step to screen readers (the
+  // numeral bitmaps carry no accessible text of their own). Deliberately
+  // NOT `role="status"`: the sender screen already has status regions, and
+  // adding another would make an unscoped `getByRole("status")` ambiguous.
+  const countdown = document.createElement("p");
+  countdown.className = "broadcast-view__countdown";
+  countdown.setAttribute("aria-live", "polite");
+  countdown.hidden = true;
 
   // Unobtrusive "receiver may be done" hint (US-026): hidden until the
   // theoretical preflight estimate, plus its ~20% overrun margin, has
@@ -76,15 +99,18 @@ export function createBroadcastView(): BroadcastView {
   throughput.className = "broadcast-view__throughput";
   throughput.hidden = true;
 
-  element.append(image, progressView.element, throughput, hint);
+  element.append(image, countdown, progressView.element, throughput, hint);
 
   let streaming = false;
   let timerId: ReturnType<typeof setInterval> | undefined;
+  let countdownTimerId: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
 
   function stop(): void {
     streaming = false;
     image.hidden = true;
+    countdown.hidden = true;
+    countdown.textContent = "";
     hint.hidden = true;
     progressView.element.hidden = true;
     throughput.hidden = true;
@@ -92,6 +118,10 @@ export function createBroadcastView(): BroadcastView {
     if (timerId !== undefined) {
       clearInterval(timerId);
       timerId = undefined;
+    }
+    if (countdownTimerId !== undefined) {
+      clearTimeout(countdownTimerId);
+      countdownTimerId = undefined;
     }
   }
 
@@ -101,6 +131,49 @@ export function createBroadcastView(): BroadcastView {
     const currentGeneration = generation;
     streaming = true;
     image.hidden = false;
+
+    // Play the 3-2-1 "get ready" pre-roll first, then begin the real stream.
+    // Each step swaps in a QR-styled countdown bitmap and announces itself;
+    // `stop()` (including a restart, which calls `stop()` first) cancels any
+    // pending step. Once the countdown finishes, `beginBroadcast` reveals
+    // the progress/throughput/hint machinery and starts the frame loop.
+    playCountdown(currentGeneration, 0, () => {
+      beginBroadcast(fields, currentGeneration);
+    });
+  }
+
+  function playCountdown(
+    gen: number,
+    index: number,
+    onComplete: () => void,
+  ): void {
+    if (gen !== generation) {
+      return;
+    }
+    if (index >= COUNTDOWN_SEQUENCE.length) {
+      countdown.hidden = true;
+      countdown.textContent = "";
+      onComplete();
+      return;
+    }
+
+    const digit = COUNTDOWN_SEQUENCE[index] as CountdownDigit;
+    image.src = countdownFrame(digit);
+    countdown.hidden = false;
+    countdown.textContent = `Get ready — starting in ${digit}…`;
+
+    countdownTimerId = setTimeout(() => {
+      playCountdown(gen, index + 1, onComplete);
+    }, COUNTDOWN_STEP_MS);
+  }
+
+  function beginBroadcast(
+    fields: BroadcastFields,
+    currentGeneration: number,
+  ): void {
+    if (currentGeneration !== generation) {
+      return;
+    }
     progressView.element.hidden = false;
     throughput.hidden = false;
     throughput.textContent = `Offered rate: ~${formatByteRate(offeredByteRate(fields.settings))} (not the receiver's confirmed rate)`;
@@ -174,6 +247,20 @@ export function createBroadcastView(): BroadcastView {
     stop,
     isStreaming: () => streaming,
   };
+}
+
+/** Memoized countdown bitmaps: the three digits never change, so each is
+ * rasterized once and reused across every transfer. @see US-024 */
+const countdownFrames = new Map<CountdownDigit, string>();
+
+function countdownFrame(digit: CountdownDigit): string {
+  const cached = countdownFrames.get(digit);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const dataUrl = renderModuleMatrix(computeCountdownModules(digit));
+  countdownFrames.set(digit, dataUrl);
+  return dataUrl;
 }
 
 /** Formats a byte-per-second rate for display, e.g. `"1.2 KB/s"`. @see

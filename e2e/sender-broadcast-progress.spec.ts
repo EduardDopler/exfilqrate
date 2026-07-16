@@ -60,7 +60,7 @@ test.describe("Visual sender broadcast progress", () => {
     const gauge = page.locator(".broadcast-progress__systematic");
     await expect
       .poll(async () => Number(await gauge.getAttribute("value")), {
-        timeout: 5000,
+        timeout: 8000,
       })
       .toBeGreaterThan(0);
 

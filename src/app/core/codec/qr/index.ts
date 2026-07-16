@@ -123,6 +123,69 @@ export function renderQrText(
   });
 }
 
+/** Quiet-zone margin, in modules, drawn around a rasterized module matrix —
+ * matches `qrcode`'s own default so a countdown bitmap sits in the broadcast
+ * box with the same framing as the real QR frames rendered beside it. */
+const MODULE_MATRIX_MARGIN = 4;
+
+/**
+ * Rasterizes an arbitrary dark/light module matrix to a black-on-white PNG
+ * data URL, sized and quiet-zoned to match `renderQrFrame`'s output so the
+ * result drops into the same `<img>` at the same scale. Unlike
+ * `renderQrFrame`, this encodes no data and runs no QR generator — it simply
+ * paints the given modules, so it can render QR-styled graphics (the
+ * sender's 3-2-1 "get ready" countdown, `sender/countdown.ts`) that look
+ * like a QR code but are not scannable. Touches the DOM (canvas), so it is
+ * exercised by Playwright, not Vitest. @see US-024
+ */
+export function renderModuleMatrix(
+  modules: readonly (readonly boolean[])[],
+  options?: { readonly pixelSize?: number },
+): string {
+  const size = modules.length;
+  const pixelSize = options?.pixelSize ?? QR_RENDER_PIXEL_SIZE;
+  const totalModules = size + MODULE_MATRIX_MARGIN * 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = pixelSize;
+  canvas.height = pixelSize;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return "";
+  }
+
+  const scale = pixelSize / totalModules;
+  const at = (module: number): number => Math.round(module * scale);
+
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, pixelSize, pixelSize);
+  context.fillStyle = "#000000";
+
+  for (let row = 0; row < size; row++) {
+    const moduleRow = modules[row];
+    if (!moduleRow) {
+      continue;
+    }
+    for (let col = 0; col < size; col++) {
+      if (!moduleRow[col]) {
+        continue;
+      }
+      const x = at(col + MODULE_MATRIX_MARGIN);
+      const y = at(row + MODULE_MATRIX_MARGIN);
+      // Draw each module edge-to-edge with the next so no seams appear
+      // between adjacent dark modules at any pixel size.
+      context.fillRect(
+        x,
+        y,
+        at(col + MODULE_MATRIX_MARGIN + 1) - x,
+        at(row + MODULE_MATRIX_MARGIN + 1) - y,
+      );
+    }
+  }
+
+  return canvas.toDataURL("image/png");
+}
+
 /**
  * Reverses `renderQrFrame`'s Base64 transport encoding on a string decoded
  * by `qr-scanner`. Returns `undefined` rather than throwing when `text` is
