@@ -46,7 +46,7 @@ export function toStorageRecord(
     eccLevel: measurement.configuration.eccLevel,
     symbolDensity: measurement.configuration.densityLevel,
     measuredDecodeRate: measurement.measuredDecodeRate,
-    estimatedThroughputBps: measurement.estimatedThroughputBps,
+    estimatedThroughputBps: measurement.theoreticalThroughputBps,
     recommendedPreset,
     ...(options.deviceLabel !== undefined
       ? { deviceLabel: options.deviceLabel }

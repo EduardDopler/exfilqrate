@@ -17,7 +17,7 @@ describe("toStorageRecord", () => {
     framesExpected: 3,
     framesDecoded: 3,
     measuredDecodeRate: 1,
-    estimatedThroughputBps: 1000,
+    theoreticalThroughputBps: 1000,
   };
 
   it("maps a preset recommendation to a record naming the preset", () => {

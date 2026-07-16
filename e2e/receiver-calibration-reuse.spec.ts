@@ -9,8 +9,9 @@ test.describe("Reuse the last calibration result", () => {
     await page.getByRole("button", { name: "Receiver" }).click();
 
     const stored = page.locator(".calibration-panel__stored-result");
-    await expect(stored).toHaveAttribute("data-result", "ERR_NO_CALIBRATION");
-    await expect(stored).toContainText("Run a sweep above");
+    await expect(stored).not.toHaveAttribute("data-result", /.+/);
+    await expect(stored).toContainText("Calibration is optional");
+    await expect(stored).toContainText("run a sweep above");
   });
 
   test("shows the stored recommendation, its timestamp, and protocol version when valid", async ({
@@ -39,7 +40,7 @@ test.describe("Reuse the last calibration result", () => {
     await expect(stored).not.toHaveAttribute("data-result", /.+/);
     await expect(stored).toContainText("Balanced preset");
     await expect(stored).toContainText("protocol v1");
-    await expect(stored).toContainText("97% decode rate");
+    await expect(stored).toContainText("97% success");
   });
 
   test("treats a stored result as expired when the protocol version differs", async ({

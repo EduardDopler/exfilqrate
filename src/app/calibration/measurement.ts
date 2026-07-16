@@ -40,12 +40,14 @@ export interface ConfigurationMeasurement {
   readonly configuration: CalibrationConfiguration;
   readonly framesExpected: number;
   readonly framesDecoded: number;
-  /** Correct-decode rate, in `[0, 1]`. */
+  /** Correct-decode rate (success percentage), in `[0, 1]`. */
   readonly measuredDecodeRate: number;
-  /** Effective goodput this configuration would sustain at its measured
-   * reliability: `maxOpticalPayloadCapacity(density, ecc) * frameRate *
-   * measuredDecodeRate`, in bytes per second. */
-  readonly estimatedThroughputBps: number;
+  /** Theoretical maximum goodput this configuration could sustain if every
+   * frame decoded: `maxOpticalPayloadCapacity(density, ecc) * frameRate`, in
+   * bytes per second. Independent of the measured decode rate — it is the
+   * ceiling the configuration is capable of, used to rank the reliable
+   * configurations by how fast they could actually transfer. */
+  readonly theoreticalThroughputBps: number;
 }
 
 export type CalibrationRecommendation =
@@ -64,8 +66,9 @@ export type CalibrationRecommendation =
 
 export interface CalibrationOutcome {
   readonly recommendation: CalibrationRecommendation;
-  /** Every swept configuration, sorted by descending estimated throughput —
-   * the optional detailed table of alternatives (UC-08 BR-003). */
+  /** Every swept configuration, sorted by descending theoretical maximum
+   * transfer rate — the optional detailed table of alternatives (UC-08
+   * BR-003). */
   readonly alternatives: readonly ConfigurationMeasurement[];
 }
 
@@ -107,15 +110,15 @@ function computeMeasurement(
     configuration.densityLevel,
     configuration.eccLevel,
   );
-  const estimatedThroughputBps = Math.round(
-    capacity * configuration.frameRate * measuredDecodeRate,
+  const theoreticalThroughputBps = Math.round(
+    capacity * configuration.frameRate,
   );
   return {
     configuration,
     framesExpected: FRAMES_PER_CONFIGURATION,
     framesDecoded,
     measuredDecodeRate,
-    estimatedThroughputBps,
+    theoreticalThroughputBps,
   };
 }
 
@@ -123,7 +126,7 @@ function computeOutcome(
   measurements: readonly ConfigurationMeasurement[],
 ): CalibrationOutcome {
   const alternatives = [...measurements].sort(
-    (a, b) => b.estimatedThroughputBps - a.estimatedThroughputBps,
+    (a, b) => b.theoreticalThroughputBps - a.theoreticalThroughputBps,
   );
 
   const reliable = alternatives.filter(
@@ -134,6 +137,10 @@ function computeOutcome(
     return { recommendation: { kind: "none-reliable" }, alternatives };
   }
 
+  // Alternatives are already ordered by descending theoretical transfer
+  // rate, so the first reliable one is the most-reliable-yet-fastest
+  // recommendation (UC-08): the highest transfer rate among the
+  // configurations that met the reliability threshold.
   const best = reliable[0] as ConfigurationMeasurement;
   const recommendation: CalibrationRecommendation =
     best.configuration.presetName !== null

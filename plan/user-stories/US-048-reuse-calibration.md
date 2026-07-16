@@ -36,14 +36,15 @@ Feature: Reuse calibration
   Scenario: No stored result
     Given no stored result exists
     When I open Settings or Calibration
-    Then ERR_NO_CALIBRATION is handled by suggesting a calibration run
+    Then an informational note suggests running a calibration sweep, treating
+      the absence as the normal optional state rather than an error
 ```
 
 ## References
 
 - PRD: _Calibration Storage_.
 - Use Case: UC-09.
-- System Use Cases: SI-2, `ERR_CALIBRATION_EXPIRED`, `ERR_NO_CALIBRATION`.
+- System Use Cases: SI-2, `ERR_CALIBRATION_EXPIRED`.
 
 ## Analysis (2026-07-09 16:00)
 
@@ -72,8 +73,9 @@ at mount (and refreshed immediately after a new sweep's write, US-047, since
 that sweep instantly becomes the new "last" result) — showing timestamp,
 device label if present, protocol version, and the recommended preset or
 explicit tuple when valid; `ERR_CALIBRATION_EXPIRED` guidance to re-run when
-expired; `ERR_NO_CALIBRATION` guidance to run a first sweep when none
-exists. UC-09 says "Settings *or* Calibration" (either satisfies it) — kept
+expired; and an informational "calibration is optional" note prompting a
+first sweep when none exists. UC-09 says "Settings *or* Calibration" (either
+satisfies it) — kept
 to one surface (Calibration) rather than duplicating the same display logic
 into `sender/ui/settings-panel.ts` with no new behavior, per KISS.
 

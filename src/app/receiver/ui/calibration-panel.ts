@@ -63,8 +63,7 @@ function formatStoredResult(currentProtocolVersion: number): {
   const outcome = readCalibrationResult(currentProtocolVersion);
   if (outcome.status === "none") {
     return {
-      text: "ERR_NO_CALIBRATION: No stored calibration result yet. Run a sweep above to get a recommendation.",
-      result: "ERR_NO_CALIBRATION",
+      text: "Calibration is optional. No result is stored yet — run a sweep above for a recommendation.",
     };
   }
   if (outcome.status === "expired") {
@@ -86,7 +85,7 @@ function describeStoredRecord(record: CalibrationStorageRecord): string {
   return (
     `Last calibration (${when}${device}, protocol v${record.v}): ` +
     `recommends ${settings} ` +
-    `(measured ${formatPercent(record.measuredDecodeRate)} decode rate, ~${record.estimatedThroughputBps} B/s).`
+    `(measured ${formatPercent(record.measuredDecodeRate)} success, up to ~${record.estimatedThroughputBps} B/s).`
   );
 }
 
@@ -209,7 +208,7 @@ export function renderCalibrationPanel(
     measurementsList.replaceChildren();
     for (const measurement of state.measurements) {
       const item = document.createElement("li");
-      item.textContent = `${describeConfiguration(measurement.configuration)}: ${measurement.framesDecoded}/${measurement.framesExpected} frames (${formatPercent(measurement.measuredDecodeRate)})`;
+      item.textContent = `${describeConfiguration(measurement.configuration)}: ${measurement.framesDecoded}/${measurement.framesExpected} frames (${formatPercent(measurement.measuredDecodeRate)} success), max ~${measurement.theoreticalThroughputBps} B/s`;
       measurementsList.append(item);
     }
   };
@@ -232,14 +231,14 @@ export function renderCalibrationPanel(
       recommendation.removeAttribute("data-result");
       recommendation.textContent =
         state.outcome.recommendation.kind === "preset"
-          ? `Recommended: ${state.outcome.recommendation.presetName} preset (measured ${formatPercent(measurement.measuredDecodeRate)} decode rate, ~${measurement.estimatedThroughputBps} B/s).`
-          : `Recommended settings: density ${measurement.configuration.densityLevel}, ECC ${measurement.configuration.eccLevel}, ${measurement.configuration.frameRate} fps (measured ${formatPercent(measurement.measuredDecodeRate)} decode rate, ~${measurement.estimatedThroughputBps} B/s). This does not match a named preset.`;
+          ? `Recommended: ${state.outcome.recommendation.presetName} preset (measured ${formatPercent(measurement.measuredDecodeRate)} success, up to ~${measurement.theoreticalThroughputBps} B/s).`
+          : `Recommended settings: density ${measurement.configuration.densityLevel}, ECC ${measurement.configuration.eccLevel}, ${measurement.configuration.frameRate} fps (measured ${formatPercent(measurement.measuredDecodeRate)} success, up to ~${measurement.theoreticalThroughputBps} B/s). This does not match a named preset.`;
     }
 
     alternativesList.replaceChildren();
     for (const alternative of state.outcome.alternatives) {
       const item = document.createElement("li");
-      item.textContent = `${describeConfiguration(alternative.configuration)}: ${formatPercent(alternative.measuredDecodeRate)} decode rate, ~${alternative.estimatedThroughputBps} B/s`;
+      item.textContent = `${describeConfiguration(alternative.configuration)}: ${formatPercent(alternative.measuredDecodeRate)} success, max ~${alternative.theoreticalThroughputBps} B/s`;
       alternativesList.append(item);
     }
     alternativesDetails.hidden = false;

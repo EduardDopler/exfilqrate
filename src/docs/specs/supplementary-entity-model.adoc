@@ -244,8 +244,8 @@ A sweep across presets, frame rates, and ECC levels on a sender/receiver pair.
 | frameRate | number (fps) |
 | eccLevel | enum |
 | densityLevel | enum \| number |
-| measuredDecodeRate | number | Correct-decode rate.
-| estimatedThroughput | number | Effective goodput.
+| measuredDecodeRate | number | Correct-decode (success) rate.
+| estimatedThroughput | number | Theoretical maximum goodput (capacity × frame rate).
 |===
 
 === CalibrationResult

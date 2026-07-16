@@ -26,6 +26,12 @@ test.describe("Calibration training sequence", () => {
       .getByRole("button", { name: "Play calibration sequence" })
       .click();
 
+    // A 3-2-1 "get ready" countdown plays first, matching the real
+    // broadcast's pre-roll, before the training sequence begins.
+    await expect(
+      calibration.locator(".calibration-panel__countdown"),
+    ).toContainText("Get ready");
+
     const frame = calibration.getByAltText("Calibration barcode");
     await expect
       .poll(async () => frame.getAttribute("src"), { timeout: 5000 })
@@ -35,6 +41,7 @@ test.describe("Calibration training sequence", () => {
       calibration.locator(".calibration-panel__status"),
     ).toContainText(
       /Lap \d+ — configuration \d+\/\d+, frame \d+\/\d+ — density \d+, ECC [LMQH], \d+ fps/,
+      { timeout: 10000 },
     );
 
     await calibration
@@ -46,6 +53,9 @@ test.describe("Calibration training sequence", () => {
   test("loops the sequence indefinitely instead of stopping, so a late-joining receiver still sees every configuration", async ({
     page,
   }) => {
+    // A full lap now takes roughly 20s (the slowest custom configuration
+    // runs at 1 fps), so give this test extra headroom over the default.
+    test.setTimeout(60000);
     await page.goto("/");
     await page.getByRole("button", { name: "Sender" }).click();
 
@@ -55,10 +65,10 @@ test.describe("Calibration training sequence", () => {
       .click();
 
     const status = calibration.locator(".calibration-panel__status");
-    // A full lap of the fixed sweep takes only a few seconds (the fastest
-    // configurations run at up to 12 fps); wait for it to wrap around to
+    // A full lap of the fixed sweep takes roughly 20s (the slowest custom
+    // configuration runs at just 1 fps); wait for it to wrap around to
     // "Lap 2" rather than stopping on its own after one pass.
-    await expect(status).toContainText(/^Lap 2 /, { timeout: 15000 });
+    await expect(status).toContainText(/^Lap 2 /, { timeout: 30000 });
 
     await calibration
       .getByRole("button", { name: "Stop calibration sequence" })

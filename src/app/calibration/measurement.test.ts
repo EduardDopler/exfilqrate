@@ -106,9 +106,9 @@ describe("createCalibrationRun", () => {
     expect(outcome).not.toBeNull();
     expect(outcome?.recommendation.kind).not.toBe("none-reliable");
     expect(outcome?.alternatives).toHaveLength(sweep.length);
-    // Alternatives are sorted by descending throughput.
+    // Alternatives are sorted by descending theoretical transfer rate.
     const throughputs =
-      outcome?.alternatives.map((m) => m.estimatedThroughputBps) ?? [];
+      outcome?.alternatives.map((m) => m.theoreticalThroughputBps) ?? [];
     expect([...throughputs].sort((a, b) => b - a)).toEqual(throughputs);
   });
 

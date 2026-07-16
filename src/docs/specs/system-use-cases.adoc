@@ -69,9 +69,6 @@ Because there is no network transport, the system reports outcomes as internal r
 | `ERR_CAMERA_NOT_FOUND`
 | No camera hardware is available.
 
-| `ERR_NO_CALIBRATION`
-| No stored calibration result exists.
-
 | `ERR_CALIBRATION_EXPIRED`
 | A stored result's protocol version no longer matches.
 

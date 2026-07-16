@@ -70,6 +70,16 @@
   image-rendering: pixelated;
 }
 
+/* The 3-2-1 "get ready" caption shown beneath the countdown bitmap, matching
+   the real broadcast's pre-roll caption (`.broadcast-view__countdown`). */
+.calibration-panel__countdown {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: center;
+  margin: 0;
+}
+
 /* The minimum-wait hint is the guided flow's key instruction — give it its
    own highlighted box rather than plain paragraph text. */
 .calibration-panel__sweep-hint {

@@ -35,20 +35,38 @@ const PRESET_NAMES: readonly PresetName[] = [
   "Aggressive",
 ];
 
-const ECC_LEVELS: readonly EccLevel[] = ["L", "M", "Q", "H"];
-
-/** Extra frame rates (fps) swept independently of any preset, at Balanced's
- * density/ECC, so the frame-rate axis is exercised on its own. Chosen to
- * avoid duplicating a rate any preset already uses (3/4/5/6). */
-const EXTRA_FRAME_RATES: readonly number[] = [8, 12];
+/**
+ * Custom (non-preset) configurations swept alongside the four presets.
+ *
+ * These deliberately vary all three axes — symbol density, ECC level, and
+ * frame rate — *together*, spanning a broad range rather than moving one
+ * axis at a time. A receiver may read a high frame rate well on its own but
+ * not in combination with a high symbol density, or read a dense code well
+ * only at a low frame rate; sweeping one axis in isolation (as the earlier
+ * design did, holding Balanced's density/ECC fixed) never exposes those
+ * interactions. The set covers the low/medium/high corners of the space so
+ * calibration can find the fastest combination a given device and lighting
+ * can actually sustain. @see US-045
+ */
+const CUSTOM_CONFIGURATIONS: readonly Omit<
+  CalibrationConfiguration,
+  "presetName"
+>[] = [
+  { densityLevel: 12, eccLevel: "L", frameRate: 1 },
+  { densityLevel: 12, eccLevel: "L", frameRate: 6 },
+  { densityLevel: 17, eccLevel: "Q", frameRate: 2 },
+  { densityLevel: 17, eccLevel: "Q", frameRate: 6 },
+  { densityLevel: 20, eccLevel: "M", frameRate: 2 },
+  { densityLevel: 20, eccLevel: "Q", frameRate: 2 },
+  { densityLevel: 20, eccLevel: "Q", frameRate: 7 },
+];
 
 /**
  * Builds the fixed, deterministic calibration sweep: all four presets
- * as-is, plus ECC-level variants and frame-rate variants at Balanced's
- * other dimension held fixed (US-045's "sweep coverage" scenario). Both the
- * sender (which plays this sequence) and the receiver (which measures it,
- * US-046) call this same pure function, so they agree on configuration
- * identity by index alone.
+ * as-is, plus a broad set of custom density/ECC/frame-rate combinations
+ * (US-045's "sweep coverage" scenario). Both the sender (which plays this
+ * sequence) and the receiver (which measures it, US-046) call this same
+ * pure function, so they agree on configuration identity by index alone.
  */
 export function buildCalibrationSweep(): readonly CalibrationConfiguration[] {
   const presetConfigs: CalibrationConfiguration[] = PRESET_NAMES.map(
@@ -63,32 +81,17 @@ export function buildCalibrationSweep(): readonly CalibrationConfiguration[] {
     },
   );
 
-  const balanced = PRESET_PARAMETERS.Balanced;
-
-  const eccVariants: CalibrationConfiguration[] = ECC_LEVELS.filter(
-    (eccLevel) => eccLevel !== balanced.eccLevel,
-  ).map((eccLevel) => ({
-    presetName: null,
-    densityLevel: balanced.densityLevel,
-    eccLevel,
-    frameRate: balanced.frameRate,
-  }));
-
-  const frameRateVariants: CalibrationConfiguration[] = EXTRA_FRAME_RATES.map(
-    (frameRate) => ({
-      presetName: null,
-      densityLevel: balanced.densityLevel,
-      eccLevel: balanced.eccLevel,
-      frameRate,
-    }),
+  const customConfigs: CalibrationConfiguration[] = CUSTOM_CONFIGURATIONS.map(
+    (config) => ({ presetName: null, ...config }),
   );
 
-  return [...presetConfigs, ...eccVariants, ...frameRateVariants];
+  return [...presetConfigs, ...customConfigs];
 }
 
-/** Frames sent per swept configuration — enough to distinguish "read none"
- * from "read some" from "read all" without a long fixed sweep. */
-export const FRAMES_PER_CONFIGURATION = 3;
+/** Frames sent per swept configuration — enough to measure a stable
+ * success rate ("read all" vs. "read most" vs. "read few") without a long
+ * fixed sweep. */
+export const FRAMES_PER_CONFIGURATION = 5;
 
 /**
  * Expands a sweep into the flat, ordered `TrainingFrame` sequence the

@@ -15,8 +15,14 @@
 // lap sees every configuration, no matter when it joined.
 
 import { encodeTrainingFrame } from "../../core/calibration/training-frame";
-import { renderQrText } from "../../core/codec/qr";
+import { renderModuleMatrix, renderQrText } from "../../core/codec/qr";
 import { buildTrainingSequence } from "../../calibration/sweep";
+import {
+  COUNTDOWN_SEQUENCE,
+  COUNTDOWN_STEP_MS,
+  computeCountdownModules,
+  type CountdownDigit,
+} from "../countdown";
 
 export interface CalibrationPanel {
   readonly element: HTMLElement;
@@ -79,20 +85,38 @@ export function createCalibrationPanel(): CalibrationPanel {
   image.alt = "Calibration barcode";
   image.hidden = true;
 
-  element.append(heading, jabNote, button, status, image);
+  // "Get ready" countdown caption, matching the real broadcast's pre-roll
+  // (`broadcast-view.ts`): the same 3-2-1 QR-styled bitmaps play in `image`
+  // before the training sequence starts, so the receiver can aim and focus
+  // first. `aria-live` announces each step to screen readers (the numeral
+  // bitmaps carry no accessible text). Deliberately NOT `role="status"`,
+  // for the same reason as `status` above.
+  const countdown = document.createElement("p");
+  countdown.className = "calibration-panel__countdown";
+  countdown.setAttribute("aria-live", "polite");
+  countdown.hidden = true;
+
+  element.append(heading, jabNote, button, status, image, countdown);
 
   let running = false;
   let timerId: ReturnType<typeof setInterval> | undefined;
+  let countdownTimerId: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
 
   function stop(): void {
     running = false;
     image.hidden = true;
     status.textContent = "";
+    countdown.hidden = true;
+    countdown.textContent = "";
     button.textContent = "Play calibration sequence";
     if (timerId !== undefined) {
       clearInterval(timerId);
       timerId = undefined;
+    }
+    if (countdownTimerId !== undefined) {
+      clearTimeout(countdownTimerId);
+      countdownTimerId = undefined;
     }
   }
 
@@ -104,6 +128,43 @@ export function createCalibrationPanel(): CalibrationPanel {
     image.hidden = false;
     button.textContent = "Stop calibration sequence";
 
+    // Play the 3-2-1 "get ready" pre-roll once before the first lap, then
+    // begin the looping training sequence. `stop()` (including a restart,
+    // which calls `stop()` first) cancels any pending countdown step.
+    playCountdown(currentGeneration, 0, () => {
+      beginSequence(currentGeneration);
+    });
+  }
+
+  function playCountdown(
+    gen: number,
+    index: number,
+    onComplete: () => void,
+  ): void {
+    if (gen !== generation) {
+      return;
+    }
+    if (index >= COUNTDOWN_SEQUENCE.length) {
+      countdown.hidden = true;
+      countdown.textContent = "";
+      onComplete();
+      return;
+    }
+
+    const digit = COUNTDOWN_SEQUENCE[index] as CountdownDigit;
+    image.src = countdownFrame(digit);
+    countdown.hidden = false;
+    countdown.textContent = `Get ready — starting in ${digit}…`;
+
+    countdownTimerId = setTimeout(() => {
+      playCountdown(gen, index + 1, onComplete);
+    }, COUNTDOWN_STEP_MS);
+  }
+
+  function beginSequence(currentGeneration: number): void {
+    if (currentGeneration !== generation) {
+      return;
+    }
     const sequence = buildTrainingSequence();
     const configCount = new Set(sequence.map((frame) => frame.configIndex))
       .size;
@@ -172,4 +233,18 @@ export function createCalibrationPanel(): CalibrationPanel {
     stop,
     isRunning: () => running,
   };
+}
+
+/** Memoized countdown bitmaps: the three digits never change, so each is
+ * rasterized once and reused. Mirrors `broadcast-view.ts`. @see US-024 */
+const countdownFrames = new Map<CountdownDigit, string>();
+
+function countdownFrame(digit: CountdownDigit): string {
+  const cached = countdownFrames.get(digit);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const dataUrl = renderModuleMatrix(computeCountdownModules(digit));
+  countdownFrames.set(digit, dataUrl);
+  return dataUrl;
 }

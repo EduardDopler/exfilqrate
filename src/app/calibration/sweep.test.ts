@@ -23,23 +23,28 @@ describe("buildCalibrationSweep", () => {
     expect(sweep.every((c) => typeof c.densityLevel === "number")).toBe(true);
   });
 
-  it("adds ECC-level variants at Balanced's density/frame rate", () => {
+  it("adds custom configurations spanning a broad range of all three axes", () => {
     const sweep = buildCalibrationSweep();
-    const eccVariants = sweep.filter((c) => c.presetName === null);
-    const eccLevelsSwept = new Set(eccVariants.map((c) => c.eccLevel));
-    // Balanced itself is "Q"; the variants cover the other three.
-    expect(eccLevelsSwept).toEqual(new Set(["L", "M", "H", "Q"]));
+    const custom = sweep.filter((c) => c.presetName === null);
+    // The custom set deliberately varies density, ECC, and frame rate
+    // together rather than one axis at a time.
+    expect(custom).toEqual([
+      { presetName: null, densityLevel: 12, eccLevel: "L", frameRate: 1 },
+      { presetName: null, densityLevel: 12, eccLevel: "L", frameRate: 6 },
+      { presetName: null, densityLevel: 17, eccLevel: "Q", frameRate: 2 },
+      { presetName: null, densityLevel: 17, eccLevel: "Q", frameRate: 6 },
+      { presetName: null, densityLevel: 20, eccLevel: "M", frameRate: 2 },
+      { presetName: null, densityLevel: 20, eccLevel: "Q", frameRate: 2 },
+      { presetName: null, densityLevel: 20, eccLevel: "Q", frameRate: 7 },
+    ]);
   });
 
-  it("adds frame-rate variants distinct from every preset's own rate", () => {
+  it("spans multiple densities, ECC levels, and frame rates across the custom set", () => {
     const sweep = buildCalibrationSweep();
-    const presetRates = new Set(
-      sweep.filter((c) => c.presetName !== null).map((c) => c.frameRate),
-    );
-    const variantRates = sweep
-      .filter((c) => c.presetName === null && !presetRates.has(c.frameRate))
-      .map((c) => c.frameRate);
-    expect(variantRates.length).toBeGreaterThan(0);
+    const custom = sweep.filter((c) => c.presetName === null);
+    expect(new Set(custom.map((c) => c.densityLevel)).size).toBeGreaterThan(1);
+    expect(new Set(custom.map((c) => c.eccLevel)).size).toBeGreaterThan(1);
+    expect(new Set(custom.map((c) => c.frameRate)).size).toBeGreaterThan(1);
   });
 
   it("is deterministic across calls", () => {
