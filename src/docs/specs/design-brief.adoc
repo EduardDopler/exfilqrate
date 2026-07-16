@@ -291,7 +291,7 @@ Settings Panel (`.settings-panel`, nested inside the Sender screen):
 .settings-panel
 ├── div.settings-panel__presets
 │   └── button[aria-pressed] × 4  "Reliable" / "Balanced" / "Fast" /
-│       "Aggressive" (+ span.settings-panel__demanding-badge " (demanding)")
+│       "Aggressive"
 ├── button[aria-expanded]         "Manual"
 └── div.settings-panel__manual[hidden?]
     ├── fieldset.settings-panel__manual-basic

@@ -173,7 +173,7 @@ Required presets:
 * Reliable: conservative configuration for difficult conditions.
 * Balanced: default recommendation for unknown conditions.
 * Fast: favors throughput under good lighting and camera conditions.
-* Aggressive: pushes past the reliable ceiling for strong devices, clearly marked as demanding (misreads are expected when conditions fall short).
+* Aggressive: pushes past the reliable ceiling for strong devices (misreads are expected when conditions fall short).
 
 The PRD defines preset intent only. Exact QR capacities, frame rates, and ECC
 mappings must be set after QR library selection and calibration testing, then

@@ -159,11 +159,6 @@
   color: var(--color-accent-contrast);
 }
 
-.settings-panel__demanding-badge {
-  color: var(--color-warning);
-  font-size: var(--font-size-sm);
-}
-
 .settings-panel__toggle {
   margin-block-start: var(--size-2);
   padding: var(--size-2) var(--size-3);

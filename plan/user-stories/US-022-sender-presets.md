@@ -28,11 +28,6 @@ Feature: Sender presets
     Then Reliable, Balanced, Fast, and Aggressive presets are shown first
     And manual settings are hidden until I choose Manual
 
-  Scenario: Aggressive is marked demanding
-    Given the preset list
-    When I view Aggressive
-    Then it is clearly marked as demanding
-
   Scenario: Preset applies concrete parameters
     Given I select a preset
     When it applies
@@ -70,14 +65,14 @@ implementation shared by both entry points.
   `PRESET_PARAMETERS`, `createSenderSettings()`.
 - `src/app/sender/settings.test.ts` (new) — Vitest logic tests.
 - `src/app/sender/ui/settings-panel.ts` (new) — renders the four preset
-  buttons first, a "Manual" toggle that reveals/hides the manual panel
-  (populated by US-023), and marks Aggressive as demanding.
+  buttons first, and a "Manual" toggle that reveals/hides the manual panel
+  (populated by US-023).
 - `src/app/sender/ui/screen.ts` — mounts the settings panel above the start
   control.
 - `e2e/sender-presets.spec.ts` (new) — Playwright test for "presets shown
-  first, manual hidden until chosen" and "Aggressive marked demanding" (DOM
-  presentation); the parameter-mapping scenario is unit-tested since it is
-  pure data, not DOM behavior.
+  first, manual hidden until chosen" (DOM presentation); the
+  parameter-mapping scenario is unit-tested since it is pure data, not DOM
+  behavior.
 
 **TDD school — Chicago (classicist)**, consistent with US-019/US-020: the
 settings coordinator is state + pure derivation with no external
@@ -86,8 +81,6 @@ collaborators to mock.
 **Edge cases from the Gherkin:**
 
 - Presets shown first, manual hidden until requested — DOM/e2e assertion.
-- Aggressive clearly marked demanding — DOM/e2e assertion (a visible "demanding"
-  label/badge on the Aggressive button).
 - Preset applies the full concrete tuple — unit test asserts every field
   from `PRESET_PARAMETERS` lands in the coordinator's state after
   `selectPreset`.
