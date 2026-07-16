@@ -16,7 +16,7 @@
 // Diagnostics area (US-050). The SHA-256 shows only a short prefix by
 // default, with a "…" button to unfold the full digest.
 
-import { isImageMimeType } from "../../core/io";
+import { formatByteSize, isImageMimeType } from "../../core/io";
 import type {
   HashStatus,
   LiveSummaryController,
@@ -75,7 +75,7 @@ export function renderLiveSummary(
     } else {
       addField(fields, "File name", summary.fileName ?? "unknown");
     }
-    addField(fields, "Size", `${summary.byteSize} bytes`);
+    addField(fields, "Size", formatByteSize(summary.byteSize));
     if (summary.kind === "file") {
       addField(fields, "Type", summary.mimeType ?? "unknown");
     }

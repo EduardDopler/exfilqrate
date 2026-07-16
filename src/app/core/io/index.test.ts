@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashPayload, isImageMimeType } from "./index.js";
+import { formatByteSize, hashPayload, isImageMimeType } from "./index.js";
 
 // @see US-041
 describe("hashPayload", () => {
@@ -66,5 +66,50 @@ describe("isImageMimeType", () => {
 
   it("treats a missing MIME type as not an image", () => {
     expect(isImageMimeType(null)).toBe(false);
+  });
+});
+
+// @see US-060, US-031 — human-readable size display
+describe("formatByteSize", () => {
+  it("shows an exact count with no unit conversion below 1024 bytes", () => {
+    expect(formatByteSize(512, "en-US")).toBe("512 bytes");
+  });
+
+  it("shows a one-decimal KB figure alongside the exact byte count", () => {
+    expect(formatByteSize(4300, "en-US")).toBe("4.2 KB (4,300 bytes)");
+  });
+
+  it("rounds to one decimal place", () => {
+    expect(formatByteSize(1536, "en-US")).toBe("1.5 KB (1,536 bytes)");
+  });
+
+  it("steps up through MB/GB/TB for larger sizes", () => {
+    expect(formatByteSize(5 * 1024 * 1024, "en-US")).toBe(
+      "5.0 MB (5,242,880 bytes)",
+    );
+    expect(formatByteSize(3 * 1024 * 1024 * 1024, "en-US")).toBe(
+      "3.0 GB (3,221,225,472 bytes)",
+    );
+    expect(formatByteSize(2 * 1024 * 1024 * 1024 * 1024, "en-US")).toBe(
+      "2.0 TB (2,199,023,255,552 bytes)",
+    );
+  });
+
+  it("caps at TB rather than inventing a larger unit", () => {
+    expect(formatByteSize(2048 * 1024 * 1024 * 1024 * 1024, "en-US")).toBe(
+      "2,048.0 TB (2,251,799,813,685,248 bytes)",
+    );
+  });
+
+  it("is locale-aware for both the rounded figure and the exact count", () => {
+    expect(formatByteSize(4300, "de-DE")).toBe("4,2 KB (4.300 bytes)");
+  });
+
+  it("treats exactly 1024 bytes as 1.0 KB, not 1024 bytes", () => {
+    expect(formatByteSize(1024, "en-US")).toBe("1.0 KB (1,024 bytes)");
+  });
+
+  it("treats zero bytes as an exact count", () => {
+    expect(formatByteSize(0, "en-US")).toBe("0 bytes");
   });
 });

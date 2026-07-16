@@ -12,6 +12,41 @@ export function isImageMimeType(mimeType: string | null): boolean {
   return mimeType !== null && mimeType.startsWith("image/");
 }
 
+/** Binary (1024-based) magnitude labels for `formatByteSize`, using the
+ * common "KB"/"MB" names rather than the strictly-correct "KiB"/"MiB" —
+ * matches this app's existing byte-rate display convention (the
+ * receiver/sender throughput panels' "KB/s"). */
+const BYTE_SIZE_UNITS = ["KB", "MB", "GB", "TB"] as const;
+
+/**
+ * Formats a byte count for display as a human-readable size alongside the
+ * exact count, e.g. `"4.2 KB (4,300 bytes)"` — the human-readable figure
+ * is rounded to one decimal place and both figures use
+ * `Intl.NumberFormat` for locale-aware grouping/decimal separators
+ * (`locale` defaults to the runtime's own locale, same as omitting a
+ * locale argument to `Intl.NumberFormat` itself). Below 1024 bytes, the
+ * exact count is shown on its own with no redundant parenthetical.
+ */
+export function formatByteSize(bytes: number, locale?: string): string {
+  const exact = `${new Intl.NumberFormat(locale).format(bytes)} bytes`;
+  if (bytes < 1024) {
+    return exact;
+  }
+
+  let value = bytes;
+  let unitIndex = -1;
+  do {
+    value /= 1024;
+    unitIndex += 1;
+  } while (value >= 1024 && unitIndex < BYTE_SIZE_UNITS.length - 1);
+
+  const rounded = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value);
+  return `${rounded} ${BYTE_SIZE_UNITS[unitIndex] as string} (${exact})`;
+}
+
 /**
  * Computes the SHA-256 of the full payload bytes, using the browser-native
  * `SubtleCrypto` (`crypto.subtle`), per SI-1's processing step 3 ("compute

@@ -6,6 +6,7 @@
 // or `collection.ts`, whose `"collecting"`/`"complete"` states both carry
 // the same header) — this module is presentation only. @see US-031, US-032
 
+import { formatByteSize } from "../../core/io";
 import type { HeaderFrame } from "../../core/protocol";
 
 /** The minimal shape this panel needs: any status plus an optional header
@@ -63,7 +64,7 @@ export function renderTransferDetection(
 
     addField(fields, "Transfer ID", String(header.id));
     addField(fields, "Payload type", header.pt === "text" ? "Text" : "File");
-    addField(fields, "Size", `${header.sz} bytes`);
+    addField(fields, "Size", formatByteSize(header.sz));
     if (header.pt === "file" && header.n) {
       addField(fields, "File name", header.n);
     }
