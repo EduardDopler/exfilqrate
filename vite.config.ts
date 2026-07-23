@@ -9,9 +9,20 @@ const packageJson = JSON.parse(
   ),
 ) as { version: string };
 
+// Use external base path when provided (e.g. for GH Pages), otherwise use default.
+// Ensure base path starts and ends with a slash, and contains no duplicate slashes
+let base = process.env.VITE_PUBLIC_PATH || "/";
+if (!base.startsWith("/")) {
+  base = "/" + base;
+}
+if (!base.endsWith("/")) {
+  base = base + "/";
+}
+base = base.replace(/\/+/g, "/");
+
 export default defineConfig({
   root: "src/app",
-  base: "./",
+  base,
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
   },
