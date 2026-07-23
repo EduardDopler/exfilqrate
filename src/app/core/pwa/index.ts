@@ -59,7 +59,11 @@ export async function registerServiceWorker(
     location.reload();
   });
 
-  const registration = await navigator.serviceWorker.register("/sw.js");
+  // BASE_URL env var is needed for deployments where the app is not served
+  // from the root directory (e.g. GitHub Pages).
+  const registration = await navigator.serviceWorker.register(
+    `${import.meta.env.BASE_URL}sw.js`,
+  );
 
   notifyIfUpdate(registration.waiting);
 
