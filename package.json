@@ -18,13 +18,13 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.61.1",
-    "@types/node": "^26.1.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
-    "prettier": "^3.9.6",
+    "prettier": "^3.10.3",
     "typescript": "^7.0.2",
-    "vite": "^8.1.5",
-    "vitest": "^4.1.10"
+    "vite": "^8.4.3",
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "luby-transform": "^0.2.0",
